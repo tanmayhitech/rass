@@ -422,7 +422,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   Thank You For Your Patronage
                 </span>
                 <h3 className="font-sans text-[24px] sm:text-[30px] text-[#292624] mb-2 font-semibold tracking-tight">
-                  Heirloom in the making.
+                  Your piece is in the making.
                 </h3>
                 <p className="text-[13px] text-[#77716F] max-w-md mx-auto leading-relaxed font-normal">
                   Your order <strong className="font-semibold text-[#292624]">{completedOrder.id}</strong> has been confirmed. Our master karigars are preparing your piece with hallmarked packaging.

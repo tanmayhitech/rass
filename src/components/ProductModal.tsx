@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   Heart, 
@@ -7,10 +7,10 @@ import {
   Truck, 
   RefreshCw, 
   ChevronDown, 
-  Sparkles, 
   Gem, 
   ArrowRight,
-  Award
+  ZoomIn,
+  ZoomOut
 } from 'lucide-react';
 import { Product } from '../types';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
@@ -35,15 +35,205 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   onToggleWishlist,
 }) => {
   const [quantity, setQuantity] = useState(1);
-  const [activeAccordion, setActiveAccordion] = useState<string | null>('specs');
+  const [activeAccordion, setActiveAccordion] = useState<string | null>(null);
 
-  // Reset quantity and accordion state when new product opens
+  // Interactive Zoom States (Laptop & Mobile)
+  const [isDesktopZoomed, setIsDesktopZoomed] = useState(false);
+  const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
+  const [mobileScale, setMobileScale] = useState(1);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [isTouchInteracting, setIsTouchInteracting] = useState(false);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const lastTapRef = useRef<number>(0);
+  const panStartRef = useRef<{ x: number; y: number } | null>(null);
+  const pinchStartRef = useRef<{ dist: number; scale: number; panX: number; panY: number } | null>(null);
+  const imageContainerRef = useRef<HTMLDivElement>(null);
+
+  const isMobileZoomed = mobileScale > 1.05;
+
+  // Derived list of unique product images
+  const allImages = React.useMemo(() => {
+    if (!product) return [];
+    const imgs = [product.cleanImage, product.image, ...(product.additionalImages || [])].filter(Boolean);
+    return Array.from(new Set(imgs));
+  }, [product]);
+
+  const activeImage = allImages[selectedImageIndex] || product?.cleanImage || product?.image || '';
+
+  // Deduplicate repetitive skin-safety details already displayed in the Skin Safety spec row
+  const curatedDetails = React.useMemo(() => {
+    if (!product?.details) return [];
+    return product.details.filter((item) => {
+      const lower = item.toLowerCase();
+      return !(
+        (lower.includes('skin-safe') || lower.includes('skin safe')) &&
+        (lower.includes('hypoallergenic') || lower.includes('nickel-free') || lower.includes('nickel free'))
+      );
+    });
+  }, [product?.details]);
+
+  // Clamp pan cleanly to exact visible image boundaries for the given scale
+  const clampMobilePan = (x: number, y: number, scale: number) => {
+    if (!imageContainerRef.current || scale <= 1) return { x: 0, y: 0 };
+    const rect = imageContainerRef.current.getBoundingClientRect();
+    const maxX = Math.max(0, (rect.width * (scale - 1)) / 2);
+    const maxY = Math.max(0, (rect.height * (scale - 1)) / 2);
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-maxY, Math.min(maxY, y)),
+    };
+  };
+
+  const resetMobileZoom = () => {
+    setMobileScale(1);
+    setPanOffset({ x: 0, y: 0 });
+    setIsTouchInteracting(false);
+    panStartRef.current = null;
+    pinchStartRef.current = null;
+  };
+
+  // Reset quantity, zoom, and accordion state when new product opens
   useEffect(() => {
     if (isOpen) {
       setQuantity(1);
-      setActiveAccordion('specs');
+      setActiveAccordion(null);
+      setIsDesktopZoomed(false);
+      setMobileScale(1);
+      setPanOffset({ x: 0, y: 0 });
+      setIsTouchInteracting(false);
+      setZoomPos({ x: 50, y: 50 });
+      setSelectedImageIndex(0);
     }
   }, [isOpen, product?.id]);
+
+  // Desktop Mouse Move for Precision Lens Zoom when activated
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDesktopZoomed || !imageContainerRef.current) return;
+    const rect = imageContainerRef.current.getBoundingClientRect();
+    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    setZoomPos({ x, y });
+  };
+
+  const toggleDesktopZoom = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    // Only handle desktop click-zoom on md+ viewports; mobile uses double-tap, pinch, and zoom button
+    if (typeof window !== 'undefined' && window.innerWidth < 768) return;
+    if (!imageContainerRef.current) return;
+    const rect = imageContainerRef.current.getBoundingClientRect();
+    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    setZoomPos({ x, y });
+    setIsDesktopZoomed((prev) => !prev);
+  };
+
+  // Mobile Pinch-to-Zoom, Double-Tap-at-Point, and Bounded 1-Finger Pan
+  const getTouchDistance = (t1: React.Touch, t2: React.Touch) => {
+    const dx = t1.clientX - t2.clientX;
+    const dy = t1.clientY - t2.clientY;
+    return Math.hypot(dx, dy);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      setIsTouchInteracting(true);
+      panStartRef.current = null;
+      pinchStartRef.current = {
+        dist: getTouchDistance(e.touches[0], e.touches[1]),
+        scale: mobileScale,
+        panX: panOffset.x,
+        panY: panOffset.y,
+      };
+      return;
+    }
+
+    if (e.touches.length === 1) {
+      const touch = e.touches[0];
+      const now = Date.now();
+      const isDoubleTap = now - lastTapRef.current < 300;
+      lastTapRef.current = now;
+
+      if (isDoubleTap && imageContainerRef.current) {
+        setIsTouchInteracting(false);
+        panStartRef.current = null;
+        if (mobileScale > 1.05) {
+          resetMobileZoom();
+        } else {
+          const targetScale = 2.4;
+          const rect = imageContainerRef.current.getBoundingClientRect();
+          const dx = touch.clientX - rect.left - rect.width / 2;
+          const dy = touch.clientY - rect.top - rect.height / 2;
+          const focusedPan = clampMobilePan(-(targetScale - 1) * dx, -(targetScale - 1) * dy, targetScale);
+          setMobileScale(targetScale);
+          setPanOffset(focusedPan);
+        }
+        return;
+      }
+
+      if (mobileScale > 1.05) {
+        setIsTouchInteracting(true);
+        panStartRef.current = {
+          x: touch.clientX - panOffset.x,
+          y: touch.clientY - panOffset.y,
+        };
+      }
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && pinchStartRef.current) {
+      const newDist = getTouchDistance(e.touches[0], e.touches[1]);
+      const ratio = newDist / Math.max(1, pinchStartRef.current.dist);
+      const nextScale = Math.max(1, Math.min(3.5, pinchStartRef.current.scale * ratio));
+      setMobileScale(nextScale);
+      setPanOffset(clampMobilePan(pinchStartRef.current.panX, pinchStartRef.current.panY, nextScale));
+      return;
+    }
+
+    if (e.touches.length === 1 && mobileScale > 1.05 && panStartRef.current) {
+      const touch = e.touches[0];
+      const nextPan = clampMobilePan(
+        touch.clientX - panStartRef.current.x,
+        touch.clientY - panStartRef.current.y,
+        mobileScale
+      );
+      setPanOffset(nextPan);
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length < 2) {
+      pinchStartRef.current = null;
+    }
+    if (e.touches.length === 0) {
+      setIsTouchInteracting(false);
+      panStartRef.current = null;
+      if (mobileScale < 1.08) {
+        resetMobileZoom();
+      }
+    } else if (e.touches.length === 1 && mobileScale > 1.05) {
+      const touch = e.touches[0];
+      panStartRef.current = {
+        x: touch.clientX - panOffset.x,
+        y: touch.clientY - panOffset.y,
+      };
+    }
+  };
+
+  const toggleMobileZoom = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsTouchInteracting(false);
+    if (isMobileZoomed) {
+      resetMobileZoom();
+    } else {
+      const targetScale = 2.3;
+      const rect = imageContainerRef.current?.getBoundingClientRect();
+      const maxY = rect ? (rect.height * (targetScale - 1)) / 2 : 0;
+      // Gently bias upward (upper bust / jewellery focal zone) while staying cleanly within frame
+      setMobileScale(targetScale);
+      setPanOffset(clampMobilePan(0, maxY * 0.35, targetScale));
+    }
+  };
 
   // Lock body scroll when Quick View modal is active
   useEffect(() => {
@@ -93,293 +283,403 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       />
 
       {/* 2. Main Modal Container */}
-      {/* 2. Main Modal Container */}
-      {/* Mobile: Full-width pull-up sheet (max-h 92vh) | Desktop: Centered fixed-height luxury dialog (640-670px) */}
-      <div className="relative bg-[#FAF8F5] rounded-t-[24px] md:rounded-[22px] max-w-4xl lg:max-w-5xl w-full max-h-[92vh] md:max-h-[88vh] md:h-[640px] lg:h-[670px] overflow-hidden shadow-2xl border-t md:border border-[#E7E0DA] flex flex-col z-10 animate-slideUp md:animate-fadeIn">
+      {/* Mobile: Full-width pull-up sheet (max-h 92vh) | Desktop: Centered luxury split dialog */}
+      <div className="relative bg-[#FAF8F5] rounded-t-[24px] md:rounded-[20px] max-w-4xl lg:max-w-5xl w-full max-h-[92vh] md:max-h-[88vh] md:h-[650px] lg:h-[680px] overflow-hidden shadow-[0_28px_80px_-16px_rgba(28,24,20,0.38)] border-t md:border border-[#E7E0DA] flex flex-col z-10 animate-slideUp md:animate-fadeIn">
         
         {/* Mobile Pull-up Grabber Handle */}
-        <div className="md:hidden w-12 h-1 bg-[#D6CDC5] rounded-full mx-auto my-2.5 shrink-0" />
+        <div className="md:hidden w-10 h-1 bg-[#D6CDC5] rounded-full mx-auto mt-2 mb-1 shrink-0" />
 
         {/* Mobile Header Bar */}
         <div className="md:hidden px-4 py-2 border-b border-[#E7E0DA]/80 flex items-center justify-between bg-[#FAF8F5]/95 shrink-0">
-          <div className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.2em] text-[#8C827A] uppercase">
-            <span className="text-[#A783A2]">✦</span>
-            <span>Quick View • {product.categoryDisplay}</span>
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-[#7A716A] uppercase truncate pr-2">
+            <span className="text-[#8E6D87]">✦</span>
+            <span className="truncate">{product.categoryDisplay} • Ready to Ship</span>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white text-[#292624] flex items-center justify-center border border-[#E7E0DA] shadow-xs active:scale-90"
+            className="w-8 h-8 rounded-full bg-white text-[#292624] flex items-center justify-center border border-[#E7E0DA] shadow-xs active:scale-90 shrink-0"
             aria-label="Close Quick View"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Desktop Close Button (Floating Top Right) */}
-        <button
-          onClick={onClose}
-          className="hidden md:flex absolute top-4 right-4 z-30 w-10 h-10 rounded-full bg-white/95 hover:bg-white text-[#292624] items-center justify-center shadow-xs border border-[#E7E0DA] transition-all hover:scale-105 active:scale-95"
-          aria-label="Close Quick View"
-        >
-          <X className="w-4.5 h-4.5" />
-        </button>
-
         {/* SCROLLABLE BODY ON MOBILE (< md), SPLIT COLUMNS ON DESKTOP (md+) */}
         <div className="flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:flex-row md:h-full overscroll-contain">
           {/* ======================================================== */}
-          {/* LEFT COLUMN: STATIC IMAGE PRESENTATION                   */}
+          {/* LEFT COLUMN: FULL BLEED EDGE-TO-EDGE LUXURY PHOTOGRAPHY  */}
           {/* ======================================================== */}
-          <div className="w-full md:w-[48%] lg:w-[46%] bg-[#F5F2ED]/70 p-4 sm:p-6 md:p-8 lg:p-10 flex flex-col items-center justify-center relative border-b md:border-b-0 md:border-r border-[#E7E0DA] shrink-0">
+          <div className="w-full md:w-[48%] lg:w-[50%] md:h-full relative overflow-hidden bg-[#F2EDE7] shrink-0 select-none border-b md:border-b-0 md:border-r border-[#E7E0DA]">
             
-            <div className="relative w-full aspect-[4/3] xs:aspect-[1/1] md:aspect-square max-w-[280px] sm:max-w-[340px] md:max-w-[380px] rounded-[16px] overflow-hidden bg-white shadow-card border border-[#E7E0DA]/85 group">
-            <img
-              src={getOptimizedImageUrl(product.cleanImage || product.image)}
-              alt={product.name}
-              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out"
-              loading="eager"
-              {...({ fetchpriority: 'high' } as any)}
-              decoding="async"
-              onError={(e) => handleImageError(e, product.cleanImage || product.image)}
-            />
-
-            {/* Badges Overlay */}
-            <div className="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none z-10">
-              {product.isBestseller && (
-                <span className="inline-flex items-center gap-1 bg-white/95 backdrop-blur-md text-[#5C5856] text-[9.5px] uppercase tracking-[0.2em] font-medium px-2.5 py-1 rounded-full border border-[#E7E0DA] shadow-xs">
-                  <Sparkles className="w-2.5 h-2.5 text-[#A783A2]" />
-                  Bestseller
-                </span>
-              )}
-              {discountPercent > 0 && (
-                <span className="inline-flex items-center bg-[#EAF0E6] text-[#465E3D] text-[9.5px] font-semibold tracking-wider px-2 py-0.5 rounded-full border border-[#D5E3CC]">
-                  {discountPercent}% OFF
-                </span>
-              )}
-            </div>
-
-            {/* Wishlist Button on Image for Mobile */}
-            <button
-              onClick={() => onToggleWishlist(product)}
-              className={`md:hidden absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 z-10 shadow-xs active:scale-90 ${
-                isWishlisted
-                  ? 'bg-[#EFE8F0] text-[#A783A2] border border-[#A783A2]/40'
-                  : 'bg-white/90 backdrop-blur-md text-[#292624] border border-[#E7E0DA]'
+            {/* Interactive Image Container (Uncropped native portrait on mobile, full-bleed on desktop) */}
+            <div 
+              ref={imageContainerRef}
+              onMouseMove={handleMouseMove}
+              onMouseLeave={() => {
+                if (!isDesktopZoomed) setZoomPos({ x: 50, y: 50 });
+              }}
+              onClick={toggleDesktopZoom}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              className={`relative w-full md:h-full overflow-hidden select-none group ${
+                isMobileZoomed ? 'touch-none' : 'touch-pan-y md:touch-auto'
+              } ${
+                isDesktopZoomed ? 'cursor-zoom-out' : 'md:cursor-zoom-in'
               }`}
-              aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
             >
-              <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#A783A2] text-[#A783A2]' : 'text-[#5C5856]'}`} />
-            </button>
+              <img
+                src={getOptimizedImageUrl(activeImage)}
+                alt={product.name}
+                style={{
+                  transformOrigin: isDesktopZoomed
+                    ? `${zoomPos.x}% ${zoomPos.y}%`
+                    : 'center center',
+                  transform: isDesktopZoomed
+                    ? 'scale(2.35)'
+                    : isMobileZoomed
+                    ? `translate(${panOffset.x}px, ${panOffset.y}px) scale(${mobileScale})`
+                    : 'scale(1)',
+                  transition: isTouchInteracting
+                    ? 'none'
+                    : isDesktopZoomed
+                    ? 'transform 0.14s ease-out'
+                    : 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+                className="w-full h-auto md:h-full block md:object-cover md:object-center will-change-transform"
+                loading="eager"
+                {...({ fetchpriority: 'high' } as any)}
+                decoding="async"
+                onError={(e) => handleImageError(e, activeImage)}
+              />
 
-            {/* Desktop Hallmark Bottom Micro-Bar */}
-            <div className="hidden md:flex absolute inset-x-0 bottom-0 py-2 px-3.5 bg-white/92 backdrop-blur-md border-t border-[#E7E0DA]/70 items-center justify-between text-[9px] tracking-[0.22em] uppercase text-[#77716F]">
-              <span className="flex items-center gap-1">
-                <Award className="w-3 h-3 text-[#A783A2]" />
-                <span>18K Gold Vermeil</span>
-              </span>
-              <span>Handcrafted with Care</span>
-            </div>
-          </div>
-
-          {/* Desktop Subtitle below Image */}
-          <div className="hidden md:flex items-center gap-2 mt-4 text-[#8C827A] text-xs">
-            <span className="text-[#A783A2]">✦</span>
-            <span className="font-playfair italic text-[13px] text-[#77716F]">Curated for the Modern Muse</span>
-          </div>
-
-        </div>
-
-        {/* ======================================================== */}
-        {/* RIGHT COLUMN: SCROLLABLE PRODUCT DETAILS & ACTIONS       */}
-        {/* ======================================================== */}
-        <div className="w-full md:w-[52%] lg:w-[54%] md:h-full md:overflow-y-auto p-4 sm:p-6 md:p-8 lg:p-10 flex flex-col justify-between overscroll-contain">
-          <div>
-            
-            {/* 1. Category & In-Stock Status */}
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10.5px] font-semibold tracking-[0.24em] text-[#8C827A] uppercase">
-                {product.categoryDisplay}
-              </span>
-              <span className="text-[10.5px] font-medium text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                <span>In Stock, Ready to Ship</span>
-              </span>
-            </div>
-
-            {/* 2. Product Name */}
-            <h2 
-              id="quickview-title"
-              className="font-playfair text-[24px] sm:text-[28px] lg:text-[32px] leading-tight text-[#292624] font-medium mb-2.5 pr-8"
-            >
-              {product.name}
-            </h2>
-
-            {/* 3. Pricing Row (NO SERIF in numbers) */}
-            <div className="flex items-baseline flex-wrap gap-2 mb-4 pb-3.5 border-b border-[#E7E0DA]/80">
-              <span className="font-sans text-[22px] sm:text-[26px] text-[#292624] font-bold tracking-tight">
-                ₹{product.price.toLocaleString('en-IN')}
-              </span>
-              {product.originalPrice && (
-                <span className="text-[14px] text-[#9E9793] line-through">
-                  ₹{product.originalPrice.toLocaleString('en-IN')}
-                </span>
+              {/* Multi-Image Angle Switcher Thumbnails (Zero text overlay) */}
+              {allImages.length > 1 && (
+                <div className="absolute bottom-4 left-4 z-20 flex items-center gap-2">
+                  {allImages.map((img, idx) => (
+                    <button
+                      key={idx}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedImageIndex(idx);
+                        setIsDesktopZoomed(false);
+                        resetMobileZoom();
+                      }}
+                      className={`w-11 h-11 rounded-lg overflow-hidden border-2 transition-all duration-200 bg-white shadow-xs cursor-pointer ${
+                        selectedImageIndex === idx 
+                          ? 'border-[#8E6D87] scale-105 shadow-sm ring-2 ring-[#8E6D87]/20' 
+                          : 'border-white/80 opacity-75 hover:opacity-100'
+                      }`}
+                      aria-label={`View angle ${idx + 1}`}
+                    >
+                      <img
+                        src={getOptimizedImageUrl(img)}
+                        alt={`Angle ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
               )}
-              <span className="text-[11px] text-[#A783A2] font-semibold tracking-wide ml-1">
-                Inclusive of all taxes • Free insured shipping
-              </span>
-            </div>
 
-            {/* 4. Gemstone & Metal Highlights Grid */}
-            <div className="grid grid-cols-2 gap-2 mb-4">
-              <div className="bg-white rounded-[10px] p-2.5 border border-[#E7E0DA]/90 flex items-center gap-2">
-                <Gem className="w-4 h-4 text-[#A783A2] shrink-0" />
-                <div className="min-w-0">
-                  <span className="text-[9px] uppercase tracking-wider text-[#8C827A] font-semibold block">Gemstones</span>
-                  <span className="text-[11.5px] text-[#292624] font-medium truncate block">{product.gemstones}</span>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-[10px] p-2.5 border border-[#E7E0DA]/90 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#869E7B] shrink-0" />
-                <div className="min-w-0">
-                  <span className="text-[9px] uppercase tracking-wider text-[#8C827A] font-semibold block">Craftsmanship</span>
-                  <span className="text-[11.5px] text-[#292624] font-medium truncate block">{product.metal}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* 5. Editorial Description */}
-            <p className="font-sans text-[13px] sm:text-[13.5px] leading-relaxed text-[#6E6764] mb-5">
-              {product.description}
-            </p>
-
-            {/* 6. Quantity Selector */}
-            <div className="flex items-center space-x-3 mb-5">
-              <span className="text-[11px] font-semibold text-[#292624] tracking-wider uppercase">Quantity</span>
-              <div className="flex items-center border border-[#E7E0DA] rounded-full bg-white px-2 py-0.5 shadow-xs">
+              {/* Desktop & Mobile Icon-Only Zoom Toggle (Zero text overlay) */}
+              <div className="hidden md:block absolute bottom-4 right-4 z-20">
                 <button
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] font-bold text-base active:scale-90"
-                  aria-label="Decrease quantity"
+                  onClick={toggleDesktopZoom}
+                  className={`w-9 h-9 rounded-full flex items-center justify-center shadow-sm backdrop-blur-md transition-all cursor-pointer ${
+                    isDesktopZoomed
+                      ? 'bg-[#24211E] text-white'
+                      : 'bg-white/85 hover:bg-white text-[#292624] border border-[#E7E0DA]/80 opacity-80 group-hover:opacity-100'
+                  }`}
+                  aria-label={isDesktopZoomed ? 'Exit zoom' : 'Inspect details'}
                 >
-                  -
-                </button>
-                <span className="w-8 text-center text-xs font-semibold text-[#292624]">{quantity}</span>
-                <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] font-bold text-base active:scale-90"
-                  aria-label="Increase quantity"
-                >
-                  +
+                  {isDesktopZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
                 </button>
               </div>
-            </div>
 
-            {/* 7. DESKTOP ACTION BUTTONS */}
-            <div className="hidden md:flex items-center space-x-3 mb-6">
-              <button
-                onClick={() => {
-                  onAddToCart(product, quantity);
-                  onClose();
-                }}
-                className="flex-1 h-12 rounded-full bg-[#A783A2] hover:bg-[#966F91] text-white text-[12px] font-semibold tracking-[0.14em] uppercase transition-all shadow-md hover:shadow-lg hover:shadow-[#A783A2]/20 flex items-center justify-center space-x-2 active:scale-98"
-              >
-                <ShoppingBag className="w-4 h-4" />
-                <span>Add to Bag</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  onBuyNow(product, quantity);
-                  onClose();
-                }}
-                className="flex-1 h-12 rounded-full bg-[#292624] hover:bg-black text-white text-[12px] font-semibold tracking-[0.14em] uppercase transition-all shadow-sm active:scale-98 flex items-center justify-center space-x-1.5"
-              >
-                <span>Buy Now</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                onClick={() => onToggleWishlist(product)}
-                className={`w-12 h-12 rounded-full border border-[#E7E0DA] flex items-center justify-center transition-all shrink-0 hover:scale-105 active:scale-95 ${
-                  isWishlisted 
-                    ? 'bg-[#E2D5E5] text-[#A783A2] border-[#A783A2]' 
-                    : 'bg-white text-[#292624] hover:bg-[#FAF8F5]'
-                }`}
-                aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-              >
-                <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#A783A2] text-[#A783A2]' : 'text-[#5C5856]'}`} />
-              </button>
-            </div>
-
-            {/* 8. Trust Badges Banner */}
-            <div className="grid grid-cols-3 gap-2 py-3.5 border-t border-b border-[#E7E0DA] text-[10.5px] text-[#77716F] mb-4">
-              <div className="flex flex-col items-center text-center space-y-1">
-                <ShieldCheck className="w-4 h-4 text-[#A783A2]" />
-                <span className="font-medium">100% Hypoallergenic</span>
-              </div>
-              <div className="flex flex-col items-center text-center space-y-1">
-                <Truck className="w-4 h-4 text-[#A783A2]" />
-                <span className="font-medium">Free Ship Above ₹3999</span>
-              </div>
-              <div className="flex flex-col items-center text-center space-y-1">
-                <RefreshCw className="w-4 h-4 text-[#A783A2]" />
-                <span className="font-medium">48h Exchange Policy</span>
-              </div>
-            </div>
-
-            {/* 9. Specifications & Care Accordions */}
-            <div className="divide-y divide-[#E7E0DA] text-xs">
-              {/* Specifications */}
-              <div>
+              <div className="md:hidden absolute bottom-3.5 right-3.5 z-20">
                 <button
-                  onClick={() => toggleAccordion('specs')}
-                  className="w-full py-2.5 flex items-center justify-between text-left font-semibold text-[#292624] hover:text-[#A783A2] transition-colors"
+                  onClick={toggleMobileZoom}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center shadow-md backdrop-blur-md transition-all active:scale-90 cursor-pointer ${
+                    isMobileZoomed
+                      ? 'bg-[#24211E] text-white ring-2 ring-white/80'
+                      : 'bg-white/95 text-[#292624] border border-[#E7E0DA]'
+                  }`}
+                  aria-label={isMobileZoomed ? 'Reset zoom' : 'Zoom in on jewellery'}
                 >
-                  <span className="uppercase tracking-wider text-[11px]">Specifications & Materials</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${activeAccordion === 'specs' ? 'rotate-180' : ''}`} />
+                  {isMobileZoomed ? (
+                    <ZoomOut className="w-4.5 h-4.5" />
+                  ) : (
+                    <ZoomIn className="w-4.5 h-4.5 text-[#8E6D87]" />
+                  )}
                 </button>
-                {activeAccordion === 'specs' && (
-                  <div className="pb-3 text-[12.5px] text-[#77716F] space-y-1 animate-fadeIn">
-                    <p><strong className="text-[#292624]">Base Metal:</strong> Solid Brass with 18k/24k Micro Gold Polish & Anti-Tarnish E-Coating / Anti-Tarnish Stainless Steel</p>
-                    <p><strong className="text-[#292624]">Skin Safety:</strong> 100% Skin-safe & Hypoallergenic (Lead & Nickel Free)</p>
-                    <p><strong className="text-[#292624]">Craftsmanship:</strong> Curated from master craftsmanship clusters (Jaipur / Rajkot / Bengal)</p>
-                    {product.dimensions && <p><strong className="text-[#292624]">Dimensions:</strong> {product.dimensions}</p>}
-                    {product.weight && <p><strong className="text-[#292624]">Net Weight:</strong> {product.weight}</p>}
-                    <ul className="list-disc list-inside mt-2 space-y-0.5">
-                      {product.details.map((d, i) => (
-                        <li key={i}>{d}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-
-              {/* Jewellery Care */}
-              <div>
-                <button
-                  onClick={() => toggleAccordion('care')}
-                  className="w-full py-2.5 flex items-center justify-between text-left font-semibold text-[#292624] hover:text-[#A783A2] transition-colors"
-                >
-                  <span className="uppercase tracking-wider text-[11px]">A Little Love & Care ♡</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${activeAccordion === 'care' ? 'rotate-180' : ''}`} />
-                </button>
-                {activeAccordion === 'care' && (
-                  <div className="pb-3 text-[12.5px] text-[#77716F] space-y-1.5 animate-fadeIn">
-                    <p className="text-[#292624] font-medium">Your jewellery is special, and with a little care, you can keep it beautiful for longer:</p>
-                    <p>✨ Keep away from water, perfumes and lotions.</p>
-                    <p>✨ Store each piece separately in a jewellery pouch or airtight box to prevent scratches and tangling.</p>
-                    <p>✨ Keep away from direct sunlight, moisture and humidity.</p>
-                    <p>✨ Clean gently with a soft, dry cloth after every use.</p>
-                    <p>✨ Handle delicate pieces with love and care.</p>
-                    <p className="italic text-[#8B5E86] pt-1">“A little reminder: Jewellery is made to make you shine. Treat every piece with love, and it will remain a beautiful part of your story. With love, Team Rass by Ridhima ♡”</p>
-                  </div>
-                )}
               </div>
             </div>
 
           </div>
+
+          {/* ======================================================== */}
+          {/* RIGHT COLUMN: PINNED HEADER + CLEAN SCROLLABLE DETAILS   */}
+          {/* ======================================================== */}
+          <div className="w-full md:w-[52%] lg:w-[50%] md:h-full flex flex-col md:overflow-hidden bg-[#FAF8F5]">
+            
+            {/* Desktop Pinned Top Bar: Eyebrow + Close Button (Prevents scroll overlap) */}
+            <div className="hidden md:flex items-center justify-between gap-3 px-7 lg:px-9 pt-5 pb-3.5 border-b border-[#E7E0DA]/65 bg-[#FAF8F5] shrink-0">
+              <div className="flex items-center flex-wrap gap-2">
+                <span className="text-[10.5px] font-semibold tracking-[0.22em] text-[#7A716A] uppercase">
+                  {product.categoryDisplay}
+                </span>
+                <span className="text-[#D6CDC5] text-xs select-none" aria-hidden="true">•</span>
+                <span className="text-[10.5px] font-medium tracking-[0.14em] text-[#6E6764] uppercase">
+                  Ready to Ship
+                </span>
+                {product.isBestseller && (
+                  <span className="inline-flex items-center bg-[#24211E] text-white text-[9px] uppercase tracking-[0.16em] font-medium px-2.5 py-0.5 rounded-full">
+                    Bestseller
+                  </span>
+                )}
+              </div>
+
+              <button
+                onClick={onClose}
+                className="w-9 h-9 rounded-full bg-white hover:bg-[#24211E] hover:text-white text-[#292624] flex items-center justify-center border border-[#E7E0DA] transition-all duration-200 cursor-pointer shrink-0 active:scale-95"
+                aria-label="Close Quick View"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 md:overflow-y-auto px-5 py-4 sm:px-7 sm:py-6 lg:px-9 lg:py-7 overscroll-contain">
+              
+              {/* Mobile-only Bestseller Badge (Category & Ready to Ship live in mobile top bar) */}
+              {product.isBestseller && (
+                <div className="flex md:hidden items-center mb-2">
+                  <span className="inline-flex items-center bg-[#24211E] text-white text-[9px] uppercase tracking-[0.16em] font-medium px-2.5 py-0.5 rounded-full">
+                    Bestseller
+                  </span>
+                </div>
+              )}
+
+              {/* 1. Product Title */}
+              <h2 
+                id="quickview-title"
+                className="font-editorial text-[26px] sm:text-[32px] lg:text-[36px] leading-[1.12] text-[#24211E] font-normal mb-2.5 sm:mb-3"
+              >
+                {product.name}
+              </h2>
+
+              {/* 2. Pricing Row */}
+              <div className="flex items-baseline flex-wrap gap-x-2.5 sm:gap-x-3 gap-y-1.5 mb-4 sm:mb-5 pb-3.5 sm:pb-4 border-b border-[#E7E0DA]/75">
+                <span className="font-sans text-[24px] sm:text-[28px] text-[#24211E] font-semibold tracking-tight leading-none">
+                  ₹{product.price.toLocaleString('en-IN')}
+                </span>
+                {product.originalPrice && (
+                  <span className="text-[13.5px] sm:text-[14px] text-[#9E9793] line-through leading-none">
+                    ₹{product.originalPrice.toLocaleString('en-IN')}
+                  </span>
+                )}
+                {discountPercent > 0 && (
+                  <span className="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#7A5875] bg-[#A783A2]/12 px-2.5 py-0.5 rounded-full border border-[#A783A2]/25 self-center">
+                    {discountPercent}% OFF
+                  </span>
+                )}
+                <span className="text-[11px] text-[#7A716A] ml-auto tracking-wide">
+                  Inclusive of taxes
+                </span>
+              </div>
+
+              {/* 3. Editorial Description */}
+              <p className="font-sans text-[13px] sm:text-[13.5px] leading-[1.65] text-[#5C5652] mb-4 sm:mb-5">
+                {product.description}
+              </p>
+
+              {/* 4. Two-Column Editorial Detail Card */}
+              <div className="bg-white/70 rounded-xl border border-[#E7E0DA]/85 p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4 sm:mb-6">
+                <div className="flex items-start gap-2.5">
+                  <div className="w-7 h-7 rounded-full bg-[#F4ECF2] flex items-center justify-center shrink-0 mt-0.5">
+                    <Gem className="w-3.5 h-3.5 text-[#8E6D87]" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-[9.5px] font-semibold tracking-[0.16em] uppercase text-[#8C827A] mb-0.5">
+                      Craft Detail
+                    </span>
+                    <span className="block text-[12px] font-medium text-[#24211E] leading-snug">
+                      {product.gemstones}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5 pt-3 border-t border-[#E7E0DA]/75 sm:border-t-0 sm:pt-0 sm:border-l sm:pl-4">
+                  <div className="w-7 h-7 rounded-full bg-[#F4ECF2] flex items-center justify-center shrink-0 mt-0.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#8E6D87]" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-[9.5px] font-semibold tracking-[0.16em] uppercase text-[#8C827A] mb-0.5">
+                      Base & Finish
+                    </span>
+                    <span className="block text-[12px] font-medium text-[#24211E] leading-snug">
+                      {product.metal || 'Solid Brass with Silver Polish'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. Mobile Quantity Selector (Balanced Full-Width Row) */}
+              <div className="flex md:hidden items-center justify-between py-2.5 px-3.5 bg-white/70 rounded-xl border border-[#E7E0DA]/85 mb-4">
+                <span className="text-[10.5px] font-semibold text-[#292624] tracking-[0.18em] uppercase">Quantity</span>
+                <div className="inline-flex items-center border border-[#E7E0DA] rounded-full bg-white px-1.5 py-0.5">
+                  <button
+                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    className="w-8 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] font-medium text-base active:scale-90 cursor-pointer"
+                    aria-label="Decrease quantity"
+                  >
+                    −
+                  </button>
+                  <span className="w-7 text-center text-xs font-semibold text-[#292624] tabular-nums">{quantity}</span>
+                  <button
+                    onClick={() => setQuantity(quantity + 1)}
+                    className="w-8 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] font-medium text-base active:scale-90 cursor-pointer"
+                    aria-label="Increase quantity"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              {/* 6. DESKTOP ACTION STACK (Soft Mauve Add to Bag + Luxury Hero Buy Now) */}
+              <div className="hidden md:flex flex-col gap-3 mb-6">
+                <div className="flex items-center gap-2.5">
+                  {/* Inline Quantity Pill */}
+                  <div className="inline-flex items-center h-11 border border-[#E7E0DA] rounded-full bg-white px-2 shrink-0">
+                    <button
+                      onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                      className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] font-medium text-base active:scale-90 cursor-pointer transition-colors"
+                      aria-label="Decrease quantity"
+                    >
+                      −
+                    </button>
+                    <span className="w-6 text-center text-xs font-semibold text-[#292624] tabular-nums">{quantity}</span>
+                    <button
+                      onClick={() => setQuantity(quantity + 1)}
+                      className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] font-medium text-base active:scale-90 cursor-pointer transition-colors"
+                      aria-label="Increase quantity"
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  {/* Soft Signature Mauve Add to Bag */}
+                  <button
+                    onClick={() => {
+                      onAddToCart(product, quantity);
+                      onClose();
+                    }}
+                    className="flex-1 h-11 rounded-full bg-[#F3EBF1] hover:bg-[#EAE0E7] text-[#5B3D55] border border-[#8E6D87]/35 hover:border-[#8E6D87]/60 text-[11px] font-semibold tracking-[0.16em] uppercase transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                  >
+                    <ShoppingBag className="w-4 h-4 text-[#8E6D87]" />
+                    <span>Add to Bag</span>
+                  </button>
+
+                  {/* Wishlist */}
+                  <button
+                    onClick={() => onToggleWishlist(product)}
+                    className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all shrink-0 hover:scale-105 active:scale-95 cursor-pointer ${
+                      isWishlisted 
+                        ? 'bg-[#E2D5E5]/60 text-[#8E6D87] border-[#8E6D87]' 
+                        : 'bg-white text-[#292624] border-[#E7E0DA] hover:border-[#8E6D87]/50'
+                    }`}
+                    aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+                  >
+                    <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#8E6D87] text-[#8E6D87]' : 'text-[#5C5856]'}`} />
+                  </button>
+                </div>
+
+                {/* Primary Hero Buy Now Button with Lustre Sheen */}
+                <button
+                  onClick={() => {
+                    onBuyNow(product, quantity);
+                    onClose();
+                  }}
+                  className="group/buy hover-sheen w-full h-12 rounded-full bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] hover:from-[#171513] hover:via-[#24211E] hover:to-[#171513] text-[#FAF8F5] text-[11.5px] font-semibold tracking-[0.2em] uppercase transition-all duration-300 shadow-[0_6px_20px_rgba(36,33,30,0.22)] hover:shadow-[0_10px_28px_rgba(36,33,30,0.32)] cursor-pointer active:scale-[0.99] flex items-center justify-center gap-2"
+                >
+                  <span>Buy Now</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#E7C697] group-hover/buy:translate-x-1 transition-transform duration-300" />
+                </button>
+              </div>
+
+              {/* 7. Balanced 3-Column Trust Strip (Responsive Stack on Mobile, Zero Truncation) */}
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 bg-[#F4EFE9]/75 rounded-xl border border-[#E7E0DA]/60 text-[10.5px] sm:text-[11px] text-[#5C5652] mb-4 sm:mb-5">
+                <div className="flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 leading-tight">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#8E6D87] shrink-0" />
+                  <span>100% Skin-Safe</span>
+                </div>
+                <div className="flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 leading-tight">
+                  <Truck className="w-3.5 h-3.5 text-[#8E6D87] shrink-0" />
+                  <span>Free Ship ₹3999+</span>
+                </div>
+                <div className="flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 leading-tight">
+                  <RefreshCw className="w-3.5 h-3.5 text-[#8E6D87] shrink-0" />
+                  <span>48h Exchange</span>
+                </div>
+              </div>
+
+              {/* 8. Specifications & Care Accordions */}
+              <div className="divide-y divide-[#E7E0DA]/80 border-t border-b border-[#E7E0DA]/80 text-xs">
+                {/* Specifications */}
+                <div>
+                  <button
+                    onClick={() => toggleAccordion('specs')}
+                    className="w-full py-3.5 flex items-center justify-between text-left font-semibold text-[#292624] hover:text-[#8E6D87] transition-colors cursor-pointer"
+                  >
+                    <span className="uppercase tracking-[0.15em] text-[10.5px]">Specifications & Materials</span>
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${activeAccordion === 'specs' ? 'rotate-180' : ''}`} />
+                  </button>
+                  {activeAccordion === 'specs' && (
+                    <div className="pb-4 text-[12px] text-[#5C5652] space-y-1.5 animate-fadeIn">
+                      <p><strong className="text-[#24211E]">Base Metal:</strong> {product.metal || 'Solid Brass with Anti-Tarnish Finish'}</p>
+                      <p><strong className="text-[#24211E]">Skin Safety:</strong> 100% Skin-safe & Hypoallergenic (Lead & Nickel Free)</p>
+                      <p><strong className="text-[#24211E]">Craftsmanship:</strong> Curated from master craftsmanship clusters (Jaipur / Rajkot / Bengal)</p>
+                      {product.dimensions && <p><strong className="text-[#24211E]">Dimensions:</strong> {product.dimensions}</p>}
+                      {product.weight && <p><strong className="text-[#24211E]">Net Weight:</strong> {product.weight}</p>}
+                      {curatedDetails.length > 0 && (
+                        <ul className="list-disc list-inside mt-2 space-y-1 text-[#6E6764]">
+                          {curatedDetails.map((d, i) => (
+                            <li key={i}>{d}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Jewellery Care */}
+                <div>
+                  <button
+                    onClick={() => toggleAccordion('care')}
+                    className="w-full py-3.5 flex items-center justify-between text-left font-semibold text-[#292624] hover:text-[#8E6D87] transition-colors cursor-pointer"
+                  >
+                    <span className="uppercase tracking-[0.15em] text-[10.5px]">A Little Love & Care ♡</span>
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${activeAccordion === 'care' ? 'rotate-180' : ''}`} />
+                  </button>
+                  {activeAccordion === 'care' && (
+                    <div className="pb-4 text-[12px] text-[#5C5652] space-y-1.5 animate-fadeIn">
+                      <p className="text-[#24211E] font-medium">Your jewellery is special, and with a little care, you can keep it beautiful for longer:</p>
+                      <p>✨ Keep away from water, perfumes and lotions.</p>
+                      <p>✨ Store each piece separately in a jewellery pouch or airtight box to prevent scratches and tangling.</p>
+                      <p>✨ Keep away from direct sunlight, moisture and humidity.</p>
+                      <p>✨ Clean gently with a soft, dry cloth after every use.</p>
+                      <p>✨ Handle delicate pieces with love and care.</p>
+                      <p className="italic text-[#8B5E86] pt-1">“A little reminder: Jewellery is made to make you shine. Treat every piece with love, and it will remain a beautiful part of your story. With love, Team Rass by Ridhima ♡”</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+            </div>
+          </div>
         </div>
-      </div>
 
         {/* 3. PINNED MOBILE BOTTOM ACTION BAR (< md) */}
         <div className="md:hidden shrink-0 p-3 bg-white/98 backdrop-blur-md border-t border-[#E7E0DA] flex items-center gap-2 z-30 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
@@ -388,9 +688,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               onAddToCart(product, quantity);
               onClose();
             }}
-            className="flex-[1.2] h-12 rounded-full bg-[#A783A2] hover:bg-[#936E8F] text-white text-[11px] font-semibold tracking-[0.12em] uppercase transition-all shadow-sm flex items-center justify-center gap-1.5 active:scale-95"
+            className="flex-1 h-12 rounded-full bg-[#F3EBF1] hover:bg-[#EAE0E7] text-[#5B3D55] border border-[#8E6D87]/35 text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 active:scale-95"
           >
-            <ShoppingBag className="w-3.5 h-3.5" />
+            <ShoppingBag className="w-3.5 h-3.5 text-[#8E6D87]" />
             <span>Add to Bag</span>
           </button>
 
@@ -399,22 +699,22 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               onBuyNow(product, quantity);
               onClose();
             }}
-            className="flex-1 h-12 rounded-full bg-[#292624] hover:bg-black text-white text-[11px] font-semibold tracking-[0.12em] uppercase transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1"
+            className="flex-[1.2] h-12 rounded-full bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] text-[#FAF8F5] text-[11px] font-semibold tracking-[0.12em] uppercase transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5"
           >
             <span>Buy Now</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 text-[#E7C697]" />
           </button>
 
           <button
             onClick={() => onToggleWishlist(product)}
             className={`w-12 h-12 rounded-full border border-[#E7E0DA] flex items-center justify-center transition-all shrink-0 active:scale-90 ${
               isWishlisted 
-                ? 'bg-[#E2D5E5] text-[#A783A2] border-[#A783A2]' 
+                ? 'bg-[#E2D5E5] text-[#8E6D87] border-[#8E6D87]' 
                 : 'bg-white text-[#292624]'
             }`}
             aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
           >
-            <Heart className={`w-4.5 h-4.5 ${isWishlisted ? 'fill-[#A783A2]' : ''}`} />
+            <Heart className={`w-4.5 h-4.5 ${isWishlisted ? 'fill-[#8E6D87]' : ''}`} />
           </button>
         </div>
 

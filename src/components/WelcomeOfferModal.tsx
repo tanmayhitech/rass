@@ -28,7 +28,7 @@ export const WelcomeOfferModal: React.FC<WelcomeOfferModalProps> = ({
     ? `${linkedCoupon.discountType === 'percentage' ? `Flat ${linkedCoupon.discountValue}% OFF` : `Flat ₹${linkedCoupon.discountValue.toLocaleString('en-IN')} OFF`} • ${linkedCoupon.minOrderValue > 0 ? `Min. cart ₹${linkedCoupon.minOrderValue.toLocaleString('en-IN')}` : 'No minimum spend'}`
     : 'Flat 20% OFF • Min. cart ₹2,999';
 
-  if (!isOpen) return null;
+  if (!isOpen || (typeof window !== 'undefined' && window.location.search.includes('nopopup'))) return null;
 
   const handleCopy = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();

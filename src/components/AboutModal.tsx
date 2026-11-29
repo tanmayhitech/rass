@@ -393,9 +393,14 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                 <div className="p-4 sm:p-5 bg-[#FAF5F9] rounded-xl border border-[#A783A2]/25 flex flex-col sm:flex-row gap-4 items-center sm:items-start">
                   <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 border-[#A783A2]/40 shrink-0 shadow-xs">
                     <img
-                      src="/images/founder-photo-real.jpeg"
+                      src="/images/founder-photo-real.webp?v=2"
                       alt="Ridhima — Founder"
-                      className="w-full h-full object-cover object-top"
+                      className="w-full h-full object-cover object-center"
+                      onError={(e) => {
+                        if (!e.currentTarget.src.includes('.jpeg')) {
+                          e.currentTarget.src = '/images/founder-photo-real.jpeg?v=2';
+                        }
+                      }}
                     />
                   </div>
                   <div className="space-y-2 flex-1">

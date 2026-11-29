@@ -30,7 +30,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreSho
   const [activeTab, setActiveTab] = useState<'craft' | 'care' | 'sizing'>('craft');
 
   return (
-    <div className="w-full bg-[#FAF8F5] min-h-screen text-[#292624] animate-fadeIn pb-16 relative overflow-hidden">
+    <div className="w-full bg-[#FAF8F5] min-h-screen text-[#292624] animate-fadeIn pb-16 relative overflow-x-clip">
       
       {/* Subtle Botanical Sprig Background Accents */}
       <div className="absolute top-10 left-0 pointer-events-none opacity-25 select-none" aria-hidden="true">
@@ -90,76 +90,77 @@ export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreSho
 
       </div>
 
-      {/* 2. MAIN STORY SECTION: ARCHITECTURAL FRAME & FOUNDER'S NOTE */}
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-12 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
+      {/* 2. MAIN STORY SECTION: EDITORIAL PORTRAIT & FOUNDER'S STORY */}
+      <div className="max-w-[1240px] mx-auto px-4 sm:px-8 lg:px-12 pt-4 pb-10 sm:pt-8 sm:pb-16 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           
-          {/* Left Column: Mughal Architectural Frame */}
-          <div className="lg:col-span-6 relative">
-            <div className="relative mx-auto max-w-[480px]">
-              {/* Fine Gold / Mauve Halo Border */}
-              <div className="absolute -inset-2.5 rounded-tl-[130px] sm:rounded-tl-[160px] rounded-tr-3xl rounded-b-3xl border border-[#A783A2]/25 pointer-events-none hidden sm:block" />
-              
-              <div className="relative rounded-tl-[120px] sm:rounded-tl-[150px] rounded-tr-3xl rounded-b-3xl overflow-hidden shadow-[0_12px_36px_rgba(41,38,36,0.08)] border border-[#E7E0DA] bg-white group">
+          {/* Left Column: Clean Unobstructed Portrait + Editorial Caption Below (Sticky on Desktop) */}
+          <div className="lg:col-span-5 lg:sticky lg:top-28">
+            <div className="mx-auto max-w-[440px]">
+              {/* Pure Unobstructed Portrait Frame (Zero overlaid badges/stickers) */}
+              <div className="rounded-tl-[110px] sm:rounded-tl-[135px] rounded-tr-2xl rounded-b-2xl overflow-hidden shadow-[0_18px_48px_-12px_rgba(36,33,30,0.14)] border border-[#E7E0DA] bg-white group">
                 <img
-                  src="/images/founder-photo-real.jpeg"
+                  src="/images/founder-photo-real.webp?v=2"
                   alt="Ridhima — Founder & Creative Director of Rass by Ridhima"
-                  className="w-full h-[380px] sm:h-[490px] object-cover object-top group-hover:scale-105 transition-transform duration-700 ease-out"
+                  className="w-full aspect-[4/4.3] object-cover object-center group-hover:scale-[1.03] transition-transform duration-700 ease-out block"
+                  onError={(e) => {
+                    if (!e.currentTarget.src.includes('.jpeg')) {
+                      e.currentTarget.src = '/images/founder-photo-real.jpeg?v=2';
+                    }
+                  }}
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
-                
-                {/* Floating Glass Studio Tag */}
-                <div className="absolute bottom-4 left-4 right-4 p-3.5 bg-white/95 backdrop-blur-md rounded-2xl border border-[#E7E0DA] flex items-center justify-between shadow-xs">
-                  <div>
-                    <span className="text-[10px] uppercase tracking-[0.16em] text-[#A783A2] font-semibold block">Rass by Ridhima • Founder</span>
-                    <span className="font-cormorant text-[16px] sm:text-[17px] text-[#292624] font-medium leading-snug">Ridhima — Head of Design &amp; Founder</span>
-                  </div>
-                  <Sparkles className="w-4 h-4 text-[#A783A2] shrink-0" />
-                </div>
               </div>
 
-              {/* Floating Mini Accent Badge */}
-              <div className="absolute -bottom-5 -right-2 sm:-right-4 hidden sm:flex items-center gap-2 px-4 py-2 bg-white rounded-full border border-[#E7E0DA] shadow-sm">
-                <ShieldCheck className="w-4 h-4 text-[#6E8B62]" />
-                <span className="text-[11px] font-sans font-medium text-[#292624] tracking-wider uppercase">Handcrafted with Love</span>
+              {/* Clean Editorial Portrait Caption Below Image */}
+              <div className="mt-4 pt-3.5 border-t border-[#E7E0DA] flex items-center justify-between gap-4 px-1">
+                <div>
+                  <span className="font-cormorant text-[20px] sm:text-[22px] text-[#24211E] font-medium block leading-tight">
+                    Ridhima
+                  </span>
+                  <span className="text-[11px] uppercase tracking-[0.18em] text-[#8E6D87] font-semibold mt-0.5 block">
+                    Founder &amp; Head of Design
+                  </span>
+                </div>
+                <span className="text-[10.5px] uppercase tracking-[0.16em] text-[#7A716A] font-medium text-right">
+                  Hyderabad · Est. 2024
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Exact Client Story & Founder's Letter */}
-          <div className="lg:col-span-6 space-y-5 lg:pl-2">
-            <div className="flex items-center space-x-2 text-[#A783A2]">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.22em]">Our Story</span>
+          {/* Right Column: Editorial Brand Story & Founder Note */}
+          <div className="lg:col-span-7 space-y-6 lg:pt-1">
+            <div>
+              <div className="flex items-center gap-3 mb-2.5">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.26em] text-[#8E6D87]">Our Story</span>
+                <div className="w-10 h-[1px] bg-[#8E6D87]/35" />
+              </div>
+
+              <h2 className="font-editorial font-normal text-[34px] sm:text-[42px] lg:text-[46px] text-[#24211E] leading-[1.1] tracking-[-0.015em]">
+                The Brand Story &amp; <span className="font-serif italic font-normal text-[#8E6D87]">Founder</span>
+              </h2>
             </div>
 
-            <h2 className="font-cormorant font-normal text-[30px] sm:text-[40px] text-[#292624] leading-[1.12] tracking-[0.01em]">
-              The Brand Story &amp; Founder
-            </h2>
+            {/* Lead Statement */}
+            <p className="font-editorial text-[20px] sm:text-[23px] leading-[1.45] text-[#24211E] border-l-2 border-[#A783A2]/55 pl-4 sm:pl-5 py-0.5">
+              “Rass was born out of my love for jewellery, fashion and the richness of Indian culture.”
+            </p>
 
-            <div className="space-y-3.5 text-[14px] sm:text-[15px] text-[#5C5855] leading-relaxed font-sans">
-              <p>
-                Rass was born out of my love for jewellery, fashion and the richness of Indian culture.
-              </p>
+            {/* Balanced Story Prose */}
+            <div className="space-y-3.5 text-[14.5px] sm:text-[15.5px] text-[#5C5652] leading-[1.75] font-sans">
               <p>
                 Inspired by the beauty of traditions, timeless artistry and the little details that make every piece special, I wanted to create a space where culture meets contemporary expression.
               </p>
               <p>
-                To me, jewellery is more than just an accessory. It's an emotion, a form of self-expression and a beautiful way of celebrating individuality.
+                To me, jewellery is more than just an accessory. It’s an emotion, a form of self-expression and a beautiful way of celebrating individuality. Through Rass, I hope to bring together the charm of tradition and modern aesthetics—creating pieces that tell a story and make every moment feel special.
               </p>
-              <p>
-                Through Rass, I hope to bring together the charm of tradition and the beauty of modern aesthetics, creating pieces that tell a story and make every moment feel special.
-              </p>
-              <p className="font-medium text-[#292624]">
+              <p className="text-[#24211E] font-medium">
                 A reflection of my passion, my creativity and my love for all things beautiful.
-              </p>
-              <p className="font-cormorant text-[19px] sm:text-[21px] text-[#8E6789] italic font-semibold pt-1">
-                RASS — An expression of culture, crafted with love.
               </p>
             </div>
 
             {/* Founder Ridhima's Stationery Letter */}
-            <div className="p-6 sm:p-7 bg-white rounded-2xl border border-[#E7E0DA] relative shadow-2xs overflow-hidden">
+            <div className="p-6 sm:p-8 bg-white rounded-2xl border border-[#E7E0DA] relative shadow-subtle overflow-hidden">
               {/* Subtle Lotus Emblem Watermark */}
               <div className="absolute -right-6 -bottom-6 pointer-events-none opacity-10 select-none">
                 <img
@@ -169,37 +170,37 @@ export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreSho
                 />
               </div>
 
-              <div className="flex items-center justify-between mb-3 text-[#8B5E86]">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#A783A2]">The Founder Note</span>
+              <div className="flex items-center justify-between mb-3.5 text-[#8B5E86]">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#8E6D87]">The Founder Note</span>
                 <span className="text-[#B49A6C] text-xs">✦</span>
               </div>
 
-              <div className="space-y-3 text-[13.5px] sm:text-[14.5px] text-[#5C5855] leading-relaxed font-sans">
+              <div className="space-y-3.5 text-[13.5px] sm:text-[14.5px] text-[#5C5652] leading-[1.75] font-sans relative z-10">
                 <p>
                   Rass by Ridhima was born out of Ridhima’s love for jewellery and her belief that the right piece can make a woman feel beautiful, confident and effortlessly elegant. She wanted to create a brand that brings together traditional Indian craftsmanship, contemporary designs and everyday wearability.
                 </p>
                 <p>
-                  Her personal philosophy is simple: Jewellery is not just an accessory; it is an expression of who you are. It should make you feel confident, special and connected to your personal style. Through Rass by Ridhima, she hopes to make every woman feel that a little piece of jewellery can carry a lot of beauty, personality and emotion.
+                  Her personal philosophy is simple: Jewellery is not just an accessory; it is an expression of who you are. Through Rass by Ridhima, she hopes to make every woman feel that a little piece of jewellery can carry a lot of beauty, personality and emotion.
                 </p>
               </div>
 
-              <div className="mt-4 flex items-center justify-between pt-3 border-t border-[#E7E0DA]">
+              <div className="mt-5 flex items-center justify-between pt-4 border-t border-[#E7E0DA]">
                 <div>
-                  <span className="font-cormorant text-lg text-[#292624] font-medium block leading-none">— Ridhima</span>
-                  <span className="text-[11px] text-[#8C827A] font-sans mt-0.5 block">Founder, Rass by Ridhima</span>
+                  <span className="font-cormorant text-[19px] text-[#24211E] font-medium block leading-none">— Ridhima</span>
+                  <span className="text-[11px] text-[#8C827A] font-sans mt-1 block">Founder, Rass by Ridhima</span>
                 </div>
-                <span className="text-xs text-[#A783A2] font-serif italic">Crafted with love ♡</span>
+                <span className="text-xs text-[#8E6D87] font-serif italic">Crafted with love ♡</span>
               </div>
             </div>
 
             {/* Direct CTA */}
-            <div className="pt-2">
+            <div className="pt-1">
               <button
                 onClick={onExploreShop}
-                className="inline-flex items-center space-x-2.5 px-8 py-3.5 rounded-full bg-[#292624] hover:bg-black text-white text-[11.5px] font-medium tracking-[0.16em] uppercase transition-all shadow-md hover:shadow-lg hover:scale-[1.01] active:scale-98 cursor-pointer"
+                className="group inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-[#24211E] hover:bg-black text-white text-[11.5px] font-semibold tracking-[0.18em] uppercase transition-all shadow-md hover:shadow-lg cursor-pointer active:scale-[0.98]"
               >
                 <span>Explore Curated Collections</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 text-[#E7C697] group-hover:translate-x-1 transition-transform" />
               </button>
             </div>
           </div>
@@ -403,7 +404,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreSho
 
             {/* Layered Metallurgy Anatomy */}
             <div className="p-6 bg-[#FAF5F9] rounded-2xl border border-[#A783A2]/25">
-              <span className="text-[10px] uppercase tracking-[0.2em] text-[#8E6789] font-semibold block mb-2">Anatomy of a Rass Heirloom</span>
+              <span className="text-[10px] uppercase tracking-[0.2em] text-[#8E6789] font-semibold block mb-2">Anatomy of a Rass Creation</span>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-center">
                 <div className="p-3 bg-white/80 rounded-xl border border-[#E7E0DA]">
                   <span className="text-xs font-semibold text-[#292624] block">1. Solid Base</span>

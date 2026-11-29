@@ -103,8 +103,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
       <header 
         className={`sticky top-0 z-30 transition-all duration-500 ease-out select-none ${
           isScrolled 
-            ? 'bg-[#FAF8F3]/90 backdrop-blur-md shadow-xs border-b border-[#E7E0DA]/80' 
-            : 'bg-[#FAF8F3]/98 backdrop-blur-none border-b border-transparent'
+            ? 'bg-[#FAF8F5]/92 backdrop-blur-md shadow-xs border-b border-[#E7E0DA]/80' 
+            : 'bg-[#FAF8F5]/98 backdrop-blur-none border-b border-transparent'
         }`}
       >
         {/* DESKTOP & MOBILE MAIN NAVIGATION ROW */}
@@ -152,7 +152,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                 >
                   <span
                     className={`transition-colors duration-200 ${
-                      isTargeted ? 'text-[#A18AA5]' : 'text-[#292725] group-hover:text-[#A18AA5]'
+                      isTargeted ? 'text-[#A783A2]' : 'text-[#292624] group-hover:text-[#A783A2]'
                     }`}
                   >
                     {item.label}
@@ -160,7 +160,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
 
                   {/* ACTIVE INDICATOR: TINY DUSTY-LAVENDER SPARKLE (✦) */}
                   <span
-                    className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 pointer-events-none select-none transition-all duration-200 text-[#A18AA5] ${
+                    className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 pointer-events-none select-none transition-all duration-300 text-[#A783A2] ${
                       isCurrent
                         ? 'opacity-100 scale-100 translate-y-0'
                         : isTargeted
@@ -169,7 +169,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                     }`}
                     aria-hidden="true"
                   >
-                    {/* SVG 4-Pointed Sparkle in Dusty Lavender #A18AA5 */}
+                    {/* SVG 4-Pointed Sparkle in Dusty Mauve #A783A2 */}
                     <svg width="8" height="8" viewBox="0 0 16 16" fill="currentColor">
                       <path d="M8 0 C8 4.2 9 7 16 8 C9 9 8 11.8 8 16 C8 11.8 7 9 0 8 C7 7 8 4.2 8 0 Z" />
                     </svg>
@@ -185,7 +185,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             {/* Search Icon */}
             <button
               onClick={onOpenSearch}
-              className="p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-[#292725] hover:text-[#A18AA5] hover:bg-[#FAF8F3] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 cursor-pointer"
+              className="p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-[#292624] hover:text-[#A783A2] hover:bg-[#FAF8F5] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 cursor-pointer"
               aria-label="Search handcrafted jewellery"
               title="Search"
             >
@@ -195,7 +195,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             {/* Account Icon (Desktop) */}
             <button
               onClick={onOpenAccount}
-              className="hidden sm:flex p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] items-center justify-center text-[#292725] hover:text-[#A18AA5] hover:bg-[#FAF8F3] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 cursor-pointer"
+              className="hidden sm:flex p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] items-center justify-center text-[#292624] hover:text-[#A783A2] hover:bg-[#FAF8F5] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 cursor-pointer"
               aria-label="Customer Account & Orders"
               title="Account"
             >
@@ -205,7 +205,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             {/* Wishlist Icon with subtle badge */}
             <button
               onClick={onOpenWishlist}
-              className="p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-[#292725] hover:text-[#A18AA5] hover:bg-[#FAF8F3] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 relative cursor-pointer"
+              className="p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-[#292624] hover:text-[#A783A2] hover:bg-[#FAF8F5] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 relative cursor-pointer"
               aria-label={`Wishlist, ${wishlistCount} saved items`}
               title="Wishlist"
             >
@@ -214,7 +214,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                 {wishlistCount > 0 && (
                   <span 
                     key={wishlistCount}
-                    className="absolute -top-1.5 -right-2 w-4 h-4 rounded-full bg-[#A18AA5] text-white text-[9px] font-semibold flex items-center justify-center ring-2 ring-[#FAF8F3] animate-badge-pop"
+                    className="absolute -top-1.5 -right-2 w-4 h-4 rounded-full bg-[#A783A2] text-white text-[9px] font-semibold flex items-center justify-center ring-2 ring-[#FAF8F5] animate-badge-pop"
                   >
                     {wishlistCount}
                   </span>
@@ -222,10 +222,10 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
               </div>
             </button>
 
-            {/* Shopping Bag Icon with Dusty-Lavender Badge */}
+            {/* Shopping Bag Icon with Dusty-Mauve Badge */}
             <button
               onClick={onOpenCart}
-              className="p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-[#292725] hover:text-[#A18AA5] hover:bg-[#FAF8F3] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 relative cursor-pointer"
+              className="p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-[#292624] hover:text-[#A783A2] hover:bg-[#FAF8F5] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 relative cursor-pointer"
               aria-label={`Shopping Bag, ${cartCount} items in cart`}
               title="Shopping Bag"
             >
@@ -233,7 +233,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                 <ShoppingBag className="w-5 h-5 stroke-[1.65]" />
                 <span 
                   key={cartCount}
-                  className="absolute -top-1.5 -right-2 min-w-[17px] h-[17px] px-1 rounded-full bg-[#A18AA5] text-white text-[9.5px] font-bold flex items-center justify-center leading-none ring-2 ring-[#FAF8F3] shadow-xs animate-badge-pop"
+                  className="absolute -top-1.5 -right-2 min-w-[17px] h-[17px] px-1 rounded-full bg-[#A783A2] text-white text-[9.5px] font-bold flex items-center justify-center leading-none ring-2 ring-[#FAF8F5] shadow-xs animate-badge-pop"
                 >
                   {cartCount}
                 </span>
@@ -243,7 +243,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             {/* Mobile Menu Trigger (Hamburger) */}
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden p-1.5 sm:p-2 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-[#292725] hover:text-[#A18AA5] focus:outline-none outline-none border-none ring-0 cursor-pointer ml-0.5"
+              className="md:hidden p-1.5 sm:p-2 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-[#292624] hover:text-[#A783A2] focus:outline-none outline-none border-none ring-0 cursor-pointer ml-0.5"
               aria-label="Open mobile navigation menu"
               aria-expanded={mobileMenuOpen}
             >

@@ -175,13 +175,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 Your bag is empty
               </p>
               <p className="text-[12.5px] text-[#77716F] mb-6 max-w-xs leading-relaxed font-sans font-normal">
-                Discover our handcrafted heirlooms curated with fine pearls, gemstones, and precious gold.
+                Discover our handcrafted creations curated with fine pearls, gemstones, and artisan finishes.
               </p>
               <button
                 onClick={onClose}
                 className="px-7 py-3 rounded-full bg-[#24211E] hover:bg-black text-white text-[11px] font-sans font-medium tracking-[0.14em] uppercase transition-all shadow-sm active:scale-98 cursor-pointer"
               >
-                Explore Heirlooms
+                Explore Collection
               </button>
             </div>
           ) : (

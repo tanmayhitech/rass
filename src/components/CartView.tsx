@@ -182,13 +182,13 @@ export const CartView: React.FC<CartViewProps> = ({
               Your bag is currently empty
             </p>
             <p className="text-[13px] text-[#7A7471] mb-6 max-w-xs mx-auto leading-relaxed font-sans">
-              Discover our handcrafted heirlooms curated with fine pearls, gemstones, and precious gold.
+              Discover our handcrafted creations curated with fine pearls, gemstones, and artisan finishes.
             </p>
             <button
               onClick={onContinueShopping}
               className="px-8 py-3.5 rounded-full bg-[#24211E] hover:bg-black text-white text-[11.5px] font-sans font-medium tracking-[0.16em] uppercase transition-all shadow-sm active:scale-98 cursor-pointer"
             >
-              Explore Heirlooms
+              Explore Collection
             </button>
           </div>
         ) : (

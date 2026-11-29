@@ -1735,7 +1735,7 @@ export const PRODUCTS: Product[] = [
           "Solid brass construction with deep oxidised silver patina & protective lacquer",
           "Traditional rigid torque collar with soft adjustable silk cord for bespoke fit",
           "100% skin-safe & hypoallergenic (nickel-free and lead-free)",
-          "Single exclusive heirloom creation (1 piece only)"
+          "Single exclusive artisan creation (1 piece only)"
     ],
     metal: 'Solid Brass with Antique Silver Oxidised Polish',
     gemstones: 'Embossed Maa Durga Talisman & Filigree Drops',
@@ -2149,10 +2149,10 @@ export const PRODUCTS: Product[] = [
     costPrice: 1450,
     image: '/images/tribal/magnificent-tribal-choker.webp',
     cleanImage: '/images/tribal/magnificent-tribal-choker.webp',
-    description: "A heavyweight heirloom collar featuring embossed tribal chevron plates linked in harmony, finished with rhythmic chiming drop charms.",
+    description: "A heavyweight statement collar featuring embossed tribal chevron plates linked in harmony, finished with rhythmic chiming drop charms.",
     details: [
           "Interlocking chevron plates sculpted with Rajasthani tribal motifs",
-          "Substantial heirloom heft with velvety smooth skin-contact backing",
+          "Substantial artisan weight with velvety smooth skin-contact backing",
           "Durable dual clasp with security extender chain",
           "100% skin-safe & hypoallergenic (nickel-free and lead-free)",
           "Single exclusive creation (1 piece only)"
