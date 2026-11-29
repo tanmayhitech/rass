@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Heart, Eye, Sparkles, Check, Plus } from 'lucide-react';
+import { Heart, Eye, Check, Plus } from 'lucide-react';
 import { Product } from '../types';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
 
@@ -26,10 +26,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const rawImage = product.cleanImage || product.image;
   const optimizedImage = getOptimizedImageUrl(rawImage);
 
-  const discountPercent = product.originalPrice
-    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-    : 0;
-
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
     onAddToCart(product, 1);
@@ -38,12 +34,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   };
 
   return (
-    <div className={`group relative bg-white rounded-[12px] sm:rounded-[14px] border border-[#E7E0DA]/70 shadow-2xs hover:shadow-lg hover:-translate-y-1 transition-all duration-500 ease-out overflow-hidden flex flex-col justify-between w-full`}>
+    <div className={`group relative bg-white rounded-[12px] sm:rounded-[14px] border border-[#E7E0DA]/70 shadow-subtle hover:shadow-lg hover:-translate-y-1 transition-all duration-500 ease-out overflow-hidden flex flex-col justify-between w-full`}>
       
-      {/* 1. PHOTOGRAPHY AREA (PORTRAIT ASPECT RATIO 4/5) */}
+      {/* 1. PHOTOGRAPHY AREA (PORTRAIT ASPECT RATIO 3/4) */}
       <div 
         onClick={() => onSelectProduct(product)}
-        className="relative aspect-[4/5] overflow-hidden bg-[#F4F1EC] cursor-pointer select-none hover-sheen"
+        className="relative aspect-[3/4] overflow-hidden bg-[#F4F1EC] cursor-pointer select-none hover-sheen"
       >
         <img
           src={optimizedImage}
@@ -61,38 +57,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           aria-hidden="true" 
         />
 
-        {/* SINGLE CLEAN LUXURY BADGE */}
-        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10 pointer-events-none">
-          {product.isBestseller ? (
-            <span className="inline-flex items-center gap-1 bg-white/95 backdrop-blur-md text-[#24211E] text-[8px] sm:text-[9.5px] uppercase tracking-[0.14em] sm:tracking-[0.16em] font-medium px-2 sm:px-2.5 py-0.5 rounded-full shadow-2xs">
-              <Sparkles className="w-2.5 h-2.5 text-[#A783A2]" />
-              <span>Bestseller</span>
-            </span>
-          ) : product.isNew ? (
-            <span className="inline-flex items-center bg-[#24211E] text-white text-[8px] sm:text-[9.5px] uppercase tracking-[0.14em] sm:tracking-[0.16em] font-medium px-2 sm:px-2.5 py-0.5 rounded-full shadow-2xs">
-              New Arrival
-            </span>
-          ) : discountPercent > 0 ? (
-            <span className="inline-flex items-center bg-white/95 backdrop-blur-md text-[#24211E] text-[8px] sm:text-[9.5px] font-semibold tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full shadow-2xs">
-              {discountPercent}% OFF
-            </span>
-          ) : null}
-        </div>
-
         {/* Floating Wishlist Heart */}
         <button
           onClick={(e) => {
             e.stopPropagation();
             onToggleWishlist(product);
           }}
-          className={`absolute top-2 right-2 sm:top-3 sm:right-3 w-7 h-7 sm:w-8.5 sm:h-8.5 rounded-full flex items-center justify-center transition-all duration-200 z-10 shadow-2xs active:scale-90 cursor-pointer ${
+          className={`absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all duration-200 z-10 border shadow-sm backdrop-blur-sm active:scale-90 cursor-pointer ${
             isWishlisted
-              ? 'bg-white text-[#A783A2]'
-              : 'bg-white/85 hover:bg-white text-[#292624] backdrop-blur-xs'
+              ? 'bg-white border-[#8E6D87]/35 text-[#8E6D87]'
+              : 'bg-white/90 hover:bg-white border-[#E7E0DA]/80 text-[#292624]'
           }`}
           aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
         >
-          <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-200 ${isWishlisted ? 'fill-[#A783A2] text-[#A783A2] animate-heart-snap' : 'text-[#292624]'}`} />
+          <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[1.75] transition-transform duration-200 ${isWishlisted ? 'fill-[#8E6D87] text-[#8E6D87] animate-heart-snap' : 'text-[#292624]'}`} />
         </button>
 
         {/* Desktop Quick View Overlay on Hover */}
@@ -143,14 +121,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {/* Sleek + Add CTA */}
           <button
             onClick={handleAddToCart}
-            className={`h-7 sm:h-7.5 rounded-full text-[10.5px] font-sans font-medium tracking-[0.06em] uppercase transition-all duration-200 active:scale-90 flex items-center justify-center shrink-0 cursor-pointer ${
+            className={`h-7 sm:h-8 rounded-full text-[10.5px] font-sans font-medium tracking-[0.06em] uppercase transition-all duration-200 active:scale-90 flex items-center justify-center shrink-0 cursor-pointer ${
               isSingleColumnMobile 
                 ? 'px-3 gap-1' 
                 : 'w-7 sm:w-auto px-0 sm:px-3 sm:gap-1'
             } ${
               isAdded 
-                ? 'bg-[#A783A2] text-white' 
-                : 'bg-[#24211E] hover:bg-[#A783A2] text-white shadow-2xs hover:shadow-xs'
+                ? 'bg-[#8E6D87] text-white' 
+                : 'bg-[#24211E] hover:bg-[#8E6D87] text-white shadow-sm'
             }`}
             aria-label={`Add ${product.name} to bag`}
           >

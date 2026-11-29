@@ -19,7 +19,7 @@
   html {
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
-    overflow-x: hidden;
+    overflow-x: clip;
     width: 100%;
     max-width: 100%;
   }
@@ -27,7 +27,7 @@
   body {
     background-color: var(--color-background);
     color: var(--color-text);
-    overflow-x: hidden;
+    overflow-x: clip;
     width: 100%;
     max-width: 100%;
   }
@@ -421,6 +421,16 @@
 
 .animate-glint-star {
   animation: glintStar 0.6s ease-in-out 0.9s forwards;
+}
+
+/* Luxury Carousel Auto-Scroll Progress Bar */
+@keyframes carouselProgress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
 }
 
 

@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { ChevronLeft, ChevronRight, ArrowRight, Sparkles } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Product } from '../types';
 import { ProductCard } from './ProductCard';
 
@@ -20,13 +20,78 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
   onAddToCart,
   onExploreAll,
 }) => {
-  // Filter for tribal creations in their curated order
-  const tribalProducts = products.filter((p) => p.category === 'tribal');
+  const [activeTab, setActiveTab] = useState<'bestsellers' | 'new'>('new');
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+  
+  // Auto-scroll loop states
+  const [isPaused, setIsPaused] = useState(false);
+  const [scrollCycle, setScrollCycle] = useState(0);
+  const resumeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  if (tribalProducts.length === 0) return null;
+  // Desktop Drag-to-Scroll
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartXRef = useRef(0);
+  const scrollStartXRef = useRef(0);
+  const hasDraggedRef = useRef(false);
+
+  // Derived filtered product lists
+  const tribalProducts = products.filter((p) => p.category === 'tribal');
+  const bestsellerProducts = products.filter((p) => p.isBestseller);
+  
+  const displayProducts = activeTab === 'bestsellers'
+    ? (bestsellerProducts.length > 0 ? bestsellerProducts : tribalProducts)
+    : tribalProducts;
+
+  if (displayProducts.length === 0) return null;
+
+  // Auto-scroll loop: automatically advances cards to the left every 3.4 seconds
+  useEffect(() => {
+    if (isPaused || isDragging) return;
+
+    const interval = setInterval(() => {
+      if (!scrollRef.current) return;
+      const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
+      
+      // If at or near the end, loop back smoothly to the beginning
+      if (scrollLeft + clientWidth >= scrollWidth - 25) {
+        scrollRef.current.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        const firstCard = scrollRef.current.firstElementChild as HTMLElement | null;
+        const scrollDistance = firstCard 
+          ? firstCard.offsetWidth + (window.innerWidth >= 640 ? 24 : 16) 
+          : clientWidth / 3;
+
+        scrollRef.current.scrollBy({ left: scrollDistance, behavior: 'smooth' });
+      }
+      setScrollCycle((c) => c + 1);
+    }, 3400);
+
+    return () => clearInterval(interval);
+  }, [isPaused, isDragging, activeTab, displayProducts.length]);
+
+  const handleUserInteractionStart = () => {
+    if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
+    setIsPaused(true);
+  };
+
+  const handleUserInteractionEnd = () => {
+    if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
+    resumeTimeoutRef.current = setTimeout(() => {
+      setIsPaused(false);
+    }, 3500);
+  };
+
+  const handleTabChange = (tab: 'bestsellers' | 'new') => {
+    handleUserInteractionStart();
+    setActiveTab(tab);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({ left: 0, behavior: 'smooth' });
+    }
+    setScrollCycle((c) => c + 1);
+    handleUserInteractionEnd();
+  };
 
   const handleScroll = () => {
     if (scrollRef.current) {
@@ -36,108 +101,173 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
     }
   };
 
-  const scroll = (direction: 'left' | 'right') => {
-    if (scrollRef.current) {
-      const cardWidth = scrollRef.current.clientWidth >= 1024 
-        ? scrollRef.current.clientWidth / 3 
-        : scrollRef.current.clientWidth >= 640 
-        ? scrollRef.current.clientWidth / 2 
-        : scrollRef.current.clientWidth * 0.85;
+  // Desktop Mouse Drag Handlers
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (!scrollRef.current) return;
+    setIsDragging(true);
+    hasDraggedRef.current = false;
+    dragStartXRef.current = e.pageX - scrollRef.current.offsetLeft;
+    scrollStartXRef.current = scrollRef.current.scrollLeft;
+    handleUserInteractionStart();
+  };
 
-      const offset = direction === 'left' ? -cardWidth : cardWidth;
-      scrollRef.current.scrollBy({ left: offset, behavior: 'smooth' });
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging || !scrollRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - scrollRef.current.offsetLeft;
+    const walk = (x - dragStartXRef.current) * 1.35;
+    if (Math.abs(walk) > 6) {
+      hasDraggedRef.current = true;
+    }
+    scrollRef.current.scrollLeft = scrollStartXRef.current - walk;
+  };
+
+  const handleMouseUpOrLeave = () => {
+    if (isDragging) {
+      setIsDragging(false);
+      handleUserInteractionEnd();
     }
   };
 
+  const handleCardClick = (product: Product) => {
+    if (hasDraggedRef.current) return;
+    onSelectProduct(product);
+  };
+
+  const scroll = (direction: 'left' | 'right') => {
+    handleUserInteractionStart();
+    if (scrollRef.current) {
+      const firstCard = scrollRef.current.firstElementChild as HTMLElement | null;
+      const scrollDistance = firstCard 
+        ? firstCard.offsetWidth + (window.innerWidth >= 640 ? 24 : 16) 
+        : clientWidthRatio(scrollRef.current.clientWidth);
+
+      const offset = direction === 'left' ? -scrollDistance : scrollDistance;
+      scrollRef.current.scrollBy({ left: offset, behavior: 'smooth' });
+      setScrollCycle((c) => c + 1);
+    }
+    handleUserInteractionEnd();
+  };
+
+  const clientWidthRatio = (width: number) => {
+    if (width >= 1024) return width / 3;
+    if (width >= 640) return width / 2;
+    return width * 0.85;
+  };
+
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-12 py-10 sm:py-16">
-      {/* Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 sm:mb-12 pb-4 border-b border-[#292725]/10 gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#A18AA5] mb-2 select-none">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Curated Creations · New Tribal Edit</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif text-[#292725] tracking-tight">
-            Heirloom Tribal Masterpieces
-          </h2>
-          <p className="text-[13px] sm:text-[14.5px] text-[#77736F] mt-1.5 max-w-xl font-normal leading-relaxed">
-            Handcrafted hasalis, coin drop chokers, and silver malas curated from heritage artisan clusters.
-          </p>
+    <section 
+      className="w-full max-w-[1280px] mx-auto px-3 xs:px-4 sm:px-8 lg:px-12 pt-14 xs:pt-16 sm:pt-20 lg:pt-24 pb-12 sm:pb-20"
+      onMouseEnter={handleUserInteractionStart}
+      onMouseLeave={handleUserInteractionEnd}
+      onTouchStart={handleUserInteractionStart}
+      onTouchEnd={handleUserInteractionEnd}
+    >
+      {/* Symmetrically Centered Luxury Minimal Editorial Header */}
+      <div className="text-center max-w-3xl mx-auto mb-9 sm:mb-14 px-2 sm:px-4">
+        
+        {/* Eyebrow: Subtle Gradient Hairline Rules with Editorial Spacing */}
+        <div className="flex items-center justify-center gap-2 sm:gap-4 mb-3.5 sm:mb-5">
+          <div className="w-4 sm:w-16 h-[1px] bg-gradient-to-r from-transparent to-[#8E6D87]/45 shrink-0" />
+          <span className="font-sans font-semibold text-[9.5px] sm:text-[11px] tracking-[0.16em] sm:tracking-[0.28em] text-[#8E6D87] uppercase select-none whitespace-nowrap">
+            {activeTab === 'new' ? 'CURATED CREATIONS • NEW TRIBAL EDIT' : 'CURATED CREATIONS • SIGNATURE EDIT'}
+          </span>
+          <div className="w-4 sm:w-16 h-[1px] bg-gradient-to-l from-transparent to-[#8E6D87]/45 shrink-0" />
         </div>
 
-        <div className="flex items-center gap-3 self-start md:self-end">
-          {/* Explore All Link */}
-          <button
-            onClick={onExploreAll}
-            className="group inline-flex items-center gap-1.5 text-[13px] font-medium tracking-[0.04em] text-[#292725] hover:text-[#A18AA5] transition-colors py-2 px-1 cursor-pointer select-none"
-          >
-            <span>View All ({tribalProducts.length} Designs)</span>
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1 text-[#A18AA5]" />
-          </button>
+        {/* Main Title with Generous Breathing Room & Editorial Serif Accent */}
+        <h2 className="font-editorial text-[32px] sm:text-[46px] lg:text-[52px] leading-[1.1] text-[#24211E] font-normal tracking-[-0.015em] transition-all duration-300">
+          {activeTab === 'new' ? (
+            <>The Rass <span className="font-serif italic font-normal text-[#8E6D87]">Collection</span></>
+          ) : (
+            <>Signature <span className="font-serif italic font-normal text-[#8E6D87]">Bestsellers</span></>
+          )}
+        </h2>
 
-          {/* Desktop Slider Controls */}
-          <div className="hidden sm:flex items-center gap-2">
-            <button
-              onClick={() => scroll('left')}
-              disabled={!canScrollLeft}
-              className={`w-9 h-9 rounded-full border border-[#292725]/20 flex items-center justify-center transition-all ${
-                canScrollLeft
-                  ? 'hover:bg-[#292725] hover:text-white text-[#292725] cursor-pointer'
-                  : 'opacity-30 cursor-not-allowed text-[#77736F]'
+        {/* Subtitle with Balanced Measure & Airy Vertical Rhythm */}
+        <p className="font-sans text-[13.5px] sm:text-[15.5px] text-[#635C58] mt-3.5 sm:mt-4 font-normal leading-[1.7] max-w-[330px] sm:max-w-lg mx-auto text-balance transition-all duration-300">
+          {activeTab === 'new'
+            ? 'Handcrafted hasalis, coin drop chokers, and silver malas curated from heritage artisan clusters in Rajasthan and Bengal.'
+            : 'Our most coveted statement hasalis, chokers, and everyday earrings adored by patrons.'}
+        </p>
+
+        {/* Minimal Luxury Capsule Switcher with Animated Sliding Pill */}
+        <div className="flex justify-center mt-7 sm:mt-10">
+          <div className="relative inline-grid grid-cols-2 items-center p-1 sm:p-1.5 bg-[#F3EEE8] rounded-full border border-[#E4DDD4] shadow-sm select-none">
+            {/* Smooth Sliding Pill Indicator (GPU-accelerated 60fps) */}
+            <div
+              className={`absolute top-1 bottom-1 sm:top-1.5 sm:bottom-1.5 w-[calc(50%-4px)] sm:w-[calc(50%-6px)] rounded-full bg-[#24211E] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] pointer-events-none ${
+                activeTab === 'new'
+                  ? 'translate-x-1 sm:translate-x-1.5'
+                  : 'translate-x-[calc(100%+4px)] sm:translate-x-[calc(100%+6px)]'
               }`}
-              aria-label="Previous creations"
+              aria-hidden="true"
+            />
+
+            <button
+              onClick={() => handleTabChange('new')}
+              className={`relative z-10 flex items-center justify-center gap-1.5 xs:gap-2 px-4 xs:px-5 sm:px-6 py-2 rounded-full text-[11.5px] sm:text-[12.5px] font-sans font-medium tracking-wide transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+                activeTab === 'new'
+                  ? 'text-[#FAF8F5]'
+                  : 'text-[#6D6764] hover:text-[#24211E]'
+              }`}
             >
-              <ChevronLeft className="w-4 h-4" />
+              <span>Newly Added</span>
             </button>
+
             <button
-              onClick={() => scroll('right')}
-              disabled={!canScrollRight}
-              className={`w-9 h-9 rounded-full border border-[#292725]/20 flex items-center justify-center transition-all ${
-                canScrollRight
-                  ? 'hover:bg-[#292725] hover:text-white text-[#292725] cursor-pointer'
-                  : 'opacity-30 cursor-not-allowed text-[#77736F]'
+              onClick={() => handleTabChange('bestsellers')}
+              className={`relative z-10 flex items-center justify-center px-4 xs:px-5 sm:px-6 py-2 rounded-full text-[11.5px] sm:text-[12.5px] font-sans font-medium tracking-wide transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+                activeTab === 'bestsellers'
+                  ? 'text-[#FAF8F5]'
+                  : 'text-[#6D6764] hover:text-[#24211E]'
               }`}
-              aria-label="Next creations"
             >
-              <ChevronRight className="w-4 h-4" />
+              <span>Bestsellers</span>
             </button>
           </div>
         </div>
+
       </div>
 
       {/* Carousel Container */}
       <div className="relative group/carousel">
-        {/* Floating Left Carousel Arrow for Exact User Mockup Visual Match */}
+        {/* Floating Left Carousel Arrow (Desktop Only - Smooth Slide & Reveal on Hover) */}
         {canScrollLeft && (
           <button
             onClick={() => scroll('left')}
-            className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-black text-white shadow-lg backdrop-blur-md flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+            className="hidden md:flex absolute -left-3 lg:-left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/95 hover:bg-[#292624] text-[#292624] hover:text-white border border-[#E7E0DA] shadow-lg backdrop-blur-md items-center justify-center transition-all duration-300 opacity-0 group-hover/carousel:opacity-100 hover:scale-105 active:scale-95 cursor-pointer -translate-x-2 group-hover/carousel:translate-x-0"
             aria-label="Scroll left"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="w-5 h-5 stroke-[1.75]" />
           </button>
         )}
 
-        {/* Floating Right Carousel Arrow for Exact User Mockup Visual Match */}
+        {/* Floating Right Carousel Arrow (Desktop Only - Smooth Slide & Reveal on Hover) */}
         {canScrollRight && (
           <button
             onClick={() => scroll('right')}
-            className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-black text-white shadow-lg backdrop-blur-md flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+            className="hidden md:flex absolute -right-3 lg:-right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/95 hover:bg-[#292624] text-[#292624] hover:text-white border border-[#E7E0DA] shadow-lg backdrop-blur-md items-center justify-center transition-all duration-300 opacity-0 group-hover/carousel:opacity-100 hover:scale-105 active:scale-95 cursor-pointer translate-x-2 group-hover/carousel:translate-x-0"
             aria-label="Scroll right"
           >
-            <ChevronRight className="w-5 h-5" />
+            <ChevronRight className="w-5 h-5 stroke-[1.75]" />
           </button>
         )}
 
-        {/* Horizontal Track */}
+        {/* Horizontal Track with Drag-to-Scroll & Touch Snap */}
         <div
           ref={scrollRef}
+          key={activeTab}
           onScroll={handleScroll}
-          className="flex gap-4 sm:gap-6 overflow-x-auto no-scrollbar scroll-smooth pb-4 px-1"
-          style={{ scrollSnapType: 'x mandatory' }}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUpOrLeave}
+          className={`flex gap-4 sm:gap-6 overflow-x-auto no-scrollbar scroll-smooth pb-4 px-1 animate-fadeIn cursor-grab active:cursor-grabbing ${
+            isDragging ? 'select-none pointer-events-auto' : ''
+          }`}
+          style={{ scrollSnapType: isDragging ? 'none' : 'x mandatory' }}
         >
-          {tribalProducts.map((product, idx) => (
+          {displayProducts.map((product, idx) => (
             <div
               key={product.id}
               className="w-[82vw] sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] shrink-0"
@@ -147,7 +277,7 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
                 product={product}
                 isWishlisted={wishlistIds.includes(product.id)}
                 onToggleWishlist={onToggleWishlist}
-                onSelectProduct={onSelectProduct}
+                onSelectProduct={handleCardClick}
                 onAddToCart={onAddToCart}
                 priority={idx < 3}
               />

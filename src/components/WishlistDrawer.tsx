@@ -31,7 +31,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
           <div className="p-6 border-b border-[#E7E0DA] flex items-center justify-between bg-white">
             <div className="flex items-center space-x-2">
               <Heart className="w-5 h-5 text-[#A783A2] fill-[#A783A2]" />
-              <h2 className="font-playfair text-[22px] text-[#292624] font-medium">Saved Heirlooms</h2>
+              <h2 className="font-playfair text-[22px] text-[#292624] font-medium">Saved Pieces</h2>
               <span className="text-xs text-[#77716F]">({items.length})</span>
             </div>
             <button
