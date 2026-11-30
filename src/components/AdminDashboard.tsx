@@ -56,7 +56,9 @@ import {
   Smartphone,
   Monitor,
   Sun,
-  Moon
+  Moon,
+  LayoutDashboard,
+  ShoppingBag
 } from 'lucide-react';
 import { 
   Product, 
@@ -1190,14 +1192,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             <div>
-              <div className={`hidden sm:flex items-center space-x-1.5 text-[10px] uppercase tracking-widest font-mono font-medium ${
-                isDark ? 'text-stone-400' : 'text-[#8C847E]'
-              }`}>
-                <span>Console</span>
-                <span>/</span>
-                <span className={isDark ? 'text-[#C5A880] font-semibold' : 'text-[#8E6D87] font-semibold'}>Workspace</span>
-              </div>
-              <h2 className={`text-xs sm:text-sm font-serif font-bold capitalize tracking-wide truncate max-w-[130px] sm:max-w-none ${
+              <h2 className={`text-sm sm:text-base font-serif font-bold capitalize tracking-wide truncate max-w-[160px] sm:max-w-none ${
                 isDark ? 'text-white' : 'text-[#1E1B18]'
               }`}>
                 {activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media Manager' : activeTab === 'products' ? 'Products & Stock' : activeTab.replace('_', ' ')}
@@ -1206,6 +1201,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
 
           <div className="flex items-center space-x-2 sm:space-x-3">
+            {/* Live Refresh Button */}
+            <button
+              type="button"
+              onClick={() => {
+                refreshAllData(true);
+                showNotification('Live store & cloud data refreshed');
+              }}
+              className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs active:scale-95 ${
+                isDark
+                  ? 'border-white/[0.1] bg-white/[0.06] hover:bg-white/[0.12] text-stone-200'
+                  : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
+              }`}
+              title="Refresh live cloud data"
+              aria-label="Refresh live store data"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin text-[#C5A880]' : isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'}`} />
+              <span className="hidden sm:inline font-sans">{isSyncingCloud ? 'Syncing...' : 'Refresh'}</span>
+            </button>
+
             {/* Light / Dark Mode Toggle */}
             <button
               type="button"
@@ -1562,22 +1576,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {(orders.filter(o => o.status === 'Processing').length > 0 || stockValuation.lowStockSKUs > 0) && (
                 <div className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs text-xs transition-colors ${
                   isDark
-                    ? 'bg-amber-950/20 border-amber-800/40 text-stone-200'
-                    : 'bg-amber-50/70 border-amber-200 text-stone-800'
+                    ? 'bg-[#181615] border-white/[0.1] text-stone-200'
+                    : 'bg-white border-[#E8E2D9] text-[#1E1B18]'
                 }`}>
                   <div className="flex items-center space-x-3.5">
                     <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
-                      isDark ? 'bg-amber-900/30 border-amber-700/50 text-amber-400' : 'bg-amber-100/80 border-amber-300 text-amber-800'
+                      isDark ? 'bg-white/[0.06] border-white/[0.1] text-[#C5A880]' : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#8E6D87]'
                     }`}>
                       <AlertTriangle className="w-4 h-4" />
                     </div>
                     <div className="space-y-0.5">
                       <span className={`font-semibold text-xs uppercase tracking-wider block ${
-                        isDark ? 'text-amber-300' : 'text-amber-900'
+                        isDark ? 'text-white' : 'text-[#1E1B18]'
                       }`}>
                         Action Required Today
                       </span>
-                      <p className={`text-[11.5px] ${isDark ? 'text-stone-300' : 'text-stone-600'}`}>
+                      <p className={`text-[11.5px] ${isDark ? 'text-stone-400' : 'text-stone-600'}`}>
                         {orders.filter(o => o.status === 'Processing').length > 0 && (
                           <span>{orders.filter(o => o.status === 'Processing').length} order{orders.filter(o => o.status === 'Processing').length === 1 ? '' : 's'} waiting to be packed &amp; shipped. </span>
                         )}
@@ -1764,16 +1778,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               {pendingDispatch.length > 0 && (
                                 <div className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
                                   isDark 
-                                    ? 'bg-amber-950/30 border-amber-800/40 text-amber-200' 
-                                    : 'bg-amber-50/70 border-amber-200 text-amber-900'
+                                    ? 'bg-white/[0.03] border-white/[0.08] text-stone-200' 
+                                    : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#1E1B18]'
                                 }`}>
                                   <div className="flex items-center space-x-2.5 min-w-0">
-                                    <Truck className="w-4 h-4 text-amber-500 shrink-0" />
+                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
+                                      isDark ? 'bg-white/[0.05] border-white/[0.1] text-[#C5A880]' : 'bg-white border-[#E8E2D9] text-[#8E6D87]'
+                                    }`}>
+                                      <Truck className="w-4 h-4 shrink-0" />
+                                    </div>
                                     <div className="truncate">
-                                      <span className="font-semibold text-xs block">
+                                      <span className={`font-semibold text-xs block ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
                                         {pendingDispatch.length} Orders Need Packing
                                       </span>
-                                      <span className={`text-[10.5px] block truncate ${isDark ? 'text-amber-300/70' : 'text-amber-800/70'}`}>
+                                      <span className={`text-[10.5px] block truncate ${isDark ? 'text-stone-400' : 'text-stone-500'}`}>
                                         Payment captured • Ready for dispatch
                                       </span>
                                     </div>
@@ -2171,9 +2189,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </div>
                             </td>
                             <td className="py-3.5 px-4">
-                              <span className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold uppercase ${
-                                p.status === 'published' ? 'bg-[#EEF3EC] text-emerald-300 border border-[#D3E0CE]' :
-                                p.status === 'archived' ? 'bg-[#F2EFEA] text-[#6E6761] border border-[#E4DFD8]' : 'bg-[#1C1814] text-[#E0C086] border border-[#EFE3CF]'
+                              <span className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold uppercase tracking-wider ${
+                                p.status === 'published' 
+                                  ? (isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200')
+                                  : p.status === 'archived' 
+                                    ? (isDark ? 'bg-white/[0.05] text-stone-400 border border-white/[0.08]' : 'bg-[#F2EFEA] text-[#6E6761] border border-[#E4DFD8]') 
+                                    : (isDark ? 'bg-amber-950/40 text-amber-300 border border-amber-800/40' : 'bg-amber-50 text-amber-800 border border-amber-200')
                               }`}>
                                 {p.status || 'published'}
                               </span>
@@ -4762,6 +4783,96 @@ Tracking Number: ${o.awbNumber}` : '') +
         campaign={festiveCampaign}
       />
 
+          {/* ===================================================================== */}
+      {/* 4. MOBILE BOTTOM ACTION BAR (Sticky luxury quick navigation for mobile) */}
+      {/* ===================================================================== */}
+      <nav aria-label="Mobile Admin Navigation" className={`fixed bottom-0 left-0 right-0 z-40 md:hidden border-t backdrop-blur-xl transition-colors duration-200 px-3 py-2 ${
+        isDark ? 'bg-[#100F0E]/95 border-white/[0.1] text-stone-300' : 'bg-white/95 border-[#E8E2D9] text-[#1E1B18]'
+      }`}>
+        <div className="flex items-center justify-around max-w-lg mx-auto">
+          {/* 1. Overview */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            className={`flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors cursor-pointer ${
+              activeTab === 'overview'
+                ? isDark ? 'text-[#C5A880] font-bold' : 'text-[#8E6D87] font-bold'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <LayoutDashboard className="w-5 h-5 mb-0.5" />
+            <span className="text-[10px] tracking-tight">Overview</span>
+          </button>
+
+          {/* 2. Orders */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('orders')}
+            className={`flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors relative cursor-pointer ${
+              activeTab === 'orders'
+                ? isDark ? 'text-[#C5A880] font-bold' : 'text-[#8E6D87] font-bold'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <ShoppingBag className="w-5 h-5 mb-0.5" />
+            {orders.filter(o => o.status === 'Processing').length > 0 && (
+              <span className="absolute -top-1 right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
+                {orders.filter(o => o.status === 'Processing').length}
+              </span>
+            )}
+            <span className="text-[10px] tracking-tight">Orders</span>
+          </button>
+
+          {/* 3. CENTER ELEVATED: + Add Product Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setNewProductForm(getInitialProductForm());
+              setIsNewProductModalOpen(true);
+            }}
+            className="flex flex-col items-center justify-center -mt-5 cursor-pointer group"
+          >
+            <div className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 border-2 ${
+              isDark
+                ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] border-[#100F0E] shadow-[#C5A880]/20'
+                : 'bg-[#181615] text-[#C5A880] border-white shadow-stone-800/20'
+            }`}>
+              <Plus className="w-6 h-6 stroke-[2.5]" />
+            </div>
+            <span className={`text-[9.5px] font-bold mt-1 ${isDark ? 'text-[#C5A880]' : 'text-[#1E1B18]'}`}>
+              + Product
+            </span>
+          </button>
+
+          {/* 4. Stock / Products */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('products')}
+            className={`flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors cursor-pointer ${
+              activeTab === 'products'
+                ? isDark ? 'text-[#C5A880] font-bold' : 'text-[#8E6D87] font-bold'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <Boxes className="w-5 h-5 mb-0.5" />
+            <span className="text-[10px] tracking-tight">Stock</span>
+          </button>
+
+          {/* 5. Coupons / More */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('coupons')}
+            className={`flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors cursor-pointer ${
+              activeTab === 'coupons'
+                ? isDark ? 'text-[#C5A880] font-bold' : 'text-[#8E6D87] font-bold'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <Tag className="w-5 h-5 mb-0.5" />
+            <span className="text-[10px] tracking-tight">Coupons</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 };
