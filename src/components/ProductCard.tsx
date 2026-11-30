@@ -6,6 +6,7 @@ import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer'
 interface ProductCardProps {
   product: Product;
   isWishlisted: boolean;
+  isInCart?: boolean;
   onToggleWishlist: (product: Product) => void;
   onSelectProduct: (product: Product) => void;
   onAddToCart: (product: Product, quantity: number) => void;
@@ -16,21 +17,24 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   isWishlisted,
+  isInCart = false,
   onToggleWishlist,
   onSelectProduct,
   onAddToCart,
   isSingleColumnMobile = false,
   priority = false,
 }) => {
-  const [isAdded, setIsAdded] = useState(false);
+  const [isJustAdded, setIsJustAdded] = useState(false);
   const rawImage = product.cleanImage || product.image;
   const optimizedImage = getOptimizedImageUrl(rawImage);
+
+  const isAdded = isInCart || isJustAdded;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
     onAddToCart(product, 1);
-    setIsAdded(true);
-    setTimeout(() => setIsAdded(false), 1200);
+    setIsJustAdded(true);
+    setTimeout(() => setIsJustAdded(false), 1200);
   };
 
   return (
@@ -127,10 +131,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 : 'w-7 sm:w-auto px-0 sm:px-3 sm:gap-1'
             } ${
               isAdded 
-                ? 'bg-[#8E6D87] text-white' 
+                ? 'bg-[#8E6D87] text-white shadow-sm ring-1 ring-[#8E6D87]/40' 
                 : 'bg-[#24211E] hover:bg-[#8E6D87] text-white shadow-sm'
             }`}
-            aria-label={`Add ${product.name} to bag`}
+            aria-label={isAdded ? `${product.name} is in your bag` : `Add ${product.name} to bag`}
           >
             {isAdded ? (
               <>

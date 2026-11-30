@@ -23,6 +23,7 @@ interface ShopViewProps {
   onAddToCart: (product: Product, quantity: number) => void;
   onToggleWishlist: (product: Product) => void;
   wishlistIds: string[];
+  cartProductIds?: string[];
   onBackToHome: () => void;
 }
 
@@ -38,6 +39,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
   onAddToCart,
   onToggleWishlist,
   wishlistIds,
+  cartProductIds = [],
   onBackToHome,
 }) => {
   // Filter States
@@ -613,6 +615,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                     key={product.id}
                     product={product}
                     isWishlisted={isWishlisted}
+                    isInCart={cartProductIds.includes(product.id)}
                     onToggleWishlist={onToggleWishlist}
                     onSelectProduct={onSelectProduct}
                     onAddToCart={onAddToCart}

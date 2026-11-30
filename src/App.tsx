@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { AnnouncementBar } from './components/AnnouncementBar';
 import { SiteHeader } from './components/SiteHeader';
 import { ToranDecoration } from './components/ToranDecoration';
@@ -127,6 +127,7 @@ export const App: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>(() => orderService.getOrders());
 
   // Modals & Drawers Visibility
+  const cartProductIds = useMemo(() => cart.map((item) => item.product.id), [cart]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -375,6 +376,7 @@ export const App: React.FC = () => {
             <FeaturedCreationsCarousel
               products={products}
               wishlistIds={wishlistIds}
+              cartProductIds={cartProductIds}
               onToggleWishlist={handleToggleWishlist}
               onSelectProduct={setSelectedProduct}
               onAddToCart={handleAddToCart}
@@ -417,6 +419,7 @@ export const App: React.FC = () => {
               onAddToCart={handleAddToCart}
               onToggleWishlist={handleToggleWishlist}
               wishlistIds={wishlistIds}
+              cartProductIds={cartProductIds}
               onBackToHome={() => {
                 setActivePage('home');
                 window.scrollTo({ top: 0, behavior: 'smooth' });

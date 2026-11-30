@@ -15,6 +15,55 @@
   --color-border: #E7E0DA;
 }
 
+/* Admin Console Theme Definitions (Persistent Dark & Light Mode) */
+.admin-theme-dark {
+  --adm-canvas: #0C0B0A;
+  --adm-header: rgba(16, 15, 14, 0.95);
+  --adm-card: #141312;
+  --adm-card-sub: #1A1918;
+  --adm-well: #181716;
+  --adm-border: rgba(255, 255, 255, 0.08);
+  --adm-border-subtle: rgba(255, 255, 255, 0.05);
+  --adm-text-primary: #FFFFFF;
+  --adm-text-body: #EDE8E1;
+  --adm-text-secondary: #A39E97;
+  --adm-text-muted: #706B65;
+  --adm-table-th: #181716;
+  --adm-table-th-text: #A39E97;
+  --adm-table-hover: rgba(255, 255, 255, 0.03);
+  --adm-input-bg: #1A1918;
+  --adm-input-border: rgba(255, 255, 255, 0.12);
+  --adm-input-text: #FFFFFF;
+  --adm-btn-sec-bg: rgba(255, 255, 255, 0.05);
+  --adm-btn-sec-hover: rgba(255, 255, 255, 0.1);
+  --adm-btn-sec-text: #EDE8E1;
+  --adm-btn-sec-border: rgba(255, 255, 255, 0.1);
+}
+
+.admin-theme-light {
+  --adm-canvas: #F8F6F2;
+  --adm-header: rgba(255, 255, 255, 0.95);
+  --adm-card: #FFFFFF;
+  --adm-card-sub: #FAF8F5;
+  --adm-well: #F5F2EC;
+  --adm-border: #E8E2D9;
+  --adm-border-subtle: #F2ECE5;
+  --adm-text-primary: #1E1B18;
+  --adm-text-body: #292624;
+  --adm-text-secondary: #78716C;
+  --adm-text-muted: #9E9793;
+  --adm-table-th: #F5F2EC;
+  --adm-table-th-text: #78716C;
+  --adm-table-hover: rgba(250, 248, 245, 0.85);
+  --adm-input-bg: #FFFFFF;
+  --adm-input-border: #E8E2D9;
+  --adm-input-text: #1E1B18;
+  --adm-btn-sec-bg: #FFFFFF;
+  --adm-btn-sec-hover: #F8F6F2;
+  --adm-btn-sec-text: #1E1B18;
+  --adm-btn-sec-border: #E8E2D9;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
