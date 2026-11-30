@@ -255,10 +255,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  // Initial Mount: Instant 0ms memory render + non-blocking background cloud sync
+  // Initial Mount & Live Subscription: Instant memory render + realtime reactive cross-device updates
   useEffect(() => {
     loadLocalData();
     refreshAllData(true);
+
+    const unsubStore = storeService.subscribe(() => {
+      loadLocalData();
+    });
+    const unsubOrder = orderService.subscribe(() => {
+      loadLocalData();
+    });
+
+    return () => {
+      unsubStore();
+      unsubOrder();
+    };
   }, []);
 
   // Update rankings instantly in-memory without firing network requests

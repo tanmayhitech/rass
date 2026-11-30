@@ -1,3 +1,4 @@
+import { broadcastCatalogChange } from './realtimeSync';
 import { 
   Product, 
   ProductVariant, 
@@ -1028,10 +1029,31 @@ const INITIAL_PRODUCTS: Product[] = PRODUCTS.map((p) => {
   };
 });
 
+
+type StoreChangeListener = () => void;
 class StoreService {
   private products: Product[] = [];
   private variants: ProductVariant[] = [];
   private movements: InventoryMovement[] = [];
+  private listeners: Set<StoreChangeListener> = new Set();
+
+  public subscribe(listener: StoreChangeListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public notifyListeners() {
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch (e) {
+        console.error('[StoreService] Listener error:', e);
+      }
+    }
+  }
+
 
   constructor() {
     this.loadState();
@@ -1151,8 +1173,56 @@ class StoreService {
    * Bi-directional synchronization with remote Supabase PostgreSQL catalog
    */
   public async syncWithSupabase(): Promise<void> {
-    if (!isSupabaseConfigured) return;
     try {
+      // 1. Primary: Pull authoritative catalog via serverless API (service-role backed)
+      if (typeof window !== 'undefined' && window.location?.host) {
+        try {
+          const resp = await fetch('/api/catalog', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'get_catalog' }),
+          });
+          if (resp.ok) {
+            const result = await resp.json();
+            if (result.success && Array.isArray(result.products) && result.products.length > 0) {
+              const remoteProducts = result.products as Product[];
+              const remoteVariants = (result.variants || []) as ProductVariant[];
+
+              const validProducts = remoteProducts.filter(
+                (p) => !DEPRECATED_LEGACY_IDS.has(p.id) && !p.id.startsWith('rass-seed-')
+              );
+
+              this.products = validProducts.map((p) => {
+                const canonical = PRODUCTS.find((cp) => cp.id === p.id);
+                if (canonical) {
+                  return {
+                    ...canonical,
+                    ...p,
+                    image: p.image && !p.image.includes('scarlet-bee-necklace') ? p.image : canonical.image,
+                    cleanImage: p.cleanImage && !p.cleanImage.includes('scarlet-bee-necklace') ? p.cleanImage : canonical.cleanImage,
+                    category: canonical.category,
+                    categoryDisplay: canonical.categoryDisplay,
+                  };
+                }
+                return p;
+              });
+
+              if (remoteVariants.length > 0) {
+                this.variants = remoteVariants;
+              }
+
+              this.saveState();
+              this.notifyListeners();
+              return;
+            }
+          }
+        } catch (apiErr) {
+          console.warn('[StoreService] Serverless catalog sync error, falling back to direct query:', apiErr);
+        }
+      }
+
+      // 2. Direct Supabase query fallback
+      if (!isSupabaseConfigured) return;
       const { data: remoteProducts, error } = await supabase.from('products').select('*');
       if (error || !remoteProducts || !remoteProducts.length) return;
 
@@ -1196,42 +1266,44 @@ class StoreService {
         }
       }
 
-      const currentIds = new Set(this.products.map((p) => p.id));
+      const remoteIds = new Set(remoteProducts.map((p) => p.id));
       let stateChanged = false;
 
       for (const remote of remoteProducts) {
-        // Strictly ignore deprecated legacy non-client dummy products
-        if (DEPRECATED_LEGACY_IDS.has(remote.id)) continue;
-        if (remote.id.startsWith('rass-seed-')) continue;
-        if (ZERO_PRODUCT_CATEGORIES.has(remote.category_id) && !remote.id.startsWith('rass-prod-')) {
-          continue;
-        }
+        if (DEPRECATED_LEGACY_IDS.has(remote.id) || remote.id.startsWith('rass-seed-')) continue;
 
-        // If it's a canonical product (e.g. the 17 earrings), ensure category is synced from canonical PRODUCTS
-        const canonical = PRODUCTS.find((p) => p.id === remote.id);
-        if (canonical) {
-          const localIdx = this.products.findIndex((p) => p.id === remote.id);
-          if (localIdx !== -1) {
-            if (this.products[localIdx].category !== canonical.category || this.products[localIdx].categoryDisplay !== canonical.categoryDisplay) {
-              this.products[localIdx] = {
-                ...this.products[localIdx],
-                category: canonical.category,
-                categoryDisplay: canonical.categoryDisplay,
-              };
-              stateChanged = true;
-            }
+        const attachedVariants = variantMap.get(remote.id) || [];
+        const totalStock = attachedVariants.length > 0
+          ? attachedVariants.reduce((sum, v) => sum + v.stockQuantity, 0)
+          : (remote.base_price > 0 ? 10 : 0);
+
+        const existingIdx = this.products.findIndex((p) => p.id === remote.id);
+        if (existingIdx !== -1) {
+          const current = this.products[existingIdx];
+          const newPrice = Number(remote.base_price) || current.price;
+          const newStatus = (remote.status || current.status) as ProductStatus;
+          const newInStock = newStatus === 'published' && totalStock > 0;
+
+          if (
+            current.price !== newPrice ||
+            current.stockCount !== totalStock ||
+            current.status !== newStatus ||
+            current.inStock !== newInStock
+          ) {
+            this.products[existingIdx] = {
+              ...current,
+              price: newPrice,
+              stockCount: totalStock,
+              status: newStatus,
+              inStock: newInStock,
+              variants: attachedVariants.length > 0 ? attachedVariants : current.variants,
+              updatedAt: remote.updated_at || current.updatedAt,
+            };
+            stateChanged = true;
           }
-          continue;
-        }
-
-        // Only allow new custom admin products from remote
-        if (remote.id.startsWith('rass-prod-') && !currentIds.has(remote.id)) {
+        } else if (remote.id.startsWith('rass-prod-')) {
           const category = (remote.category_id || 'western') as ProductCategory;
           const imgInfo = imageMap.get(remote.id);
-          const attachedVariants = variantMap.get(remote.id) || [];
-          const totalStock = attachedVariants.length > 0
-            ? attachedVariants.reduce((sum, v) => sum + v.stockQuantity, 0)
-            : 10;
           const primarySku = attachedVariants[0]?.sku || `RASS-SKU-${remote.id.toUpperCase()}`;
 
           const newProduct: Product = {
@@ -1240,7 +1312,7 @@ class StoreService {
             title: remote.title,
             slug: remote.slug,
             category,
-            categoryDisplay: remote.category_id || 'Western Jewellery',
+            categoryDisplay: remote.category_id ? remote.category_id.replace('-', ' ') : 'Western Jewellery',
             price: Number(remote.base_price) || 0,
             originalPrice: remote.compare_at_price ? Number(remote.compare_at_price) : undefined,
             costPrice: remote.cost_price ? Number(remote.cost_price) : undefined,
@@ -1261,27 +1333,25 @@ class StoreService {
             createdAt: remote.created_at || new Date().toISOString(),
             updatedAt: remote.updated_at || new Date().toISOString(),
           };
-          this.products.push(newProduct);
-          for (const v of attachedVariants) {
-            if (!this.variants.some((existing) => existing.id === v.id)) {
-              this.variants.push(v);
-            }
-          }
+          this.products.unshift(newProduct);
           stateChanged = true;
         }
       }
 
-      // Ensure no deprecated products remain in this.products
-      const initialCount = this.products.length;
-      this.products = this.products.filter(
-        (p) => !DEPRECATED_LEGACY_IDS.has(p.id) && (PRODUCTS.some((cp) => cp.id === p.id) || p.id.startsWith('rass-prod-'))
-      );
-      if (this.products.length !== initialCount) {
+      const filtered = this.products.filter((p) => {
+        if (p.id.startsWith('rass-prod-')) {
+          return remoteIds.has(p.id);
+        }
+        return true;
+      });
+      if (filtered.length !== this.products.length) {
+        this.products = filtered;
         stateChanged = true;
       }
 
       if (stateChanged) {
         this.saveState();
+        this.notifyListeners();
       }
     } catch (err) {
       console.warn('[StoreService] Cloud product synchronization failed:', err);
@@ -1399,7 +1469,7 @@ class StoreService {
 
     this.saveState();
 
-    // Asynchronously synchronize new product to Supabase Cloud Database
+    // Asynchronously synchronize new product to Supabase Cloud Database & Broadcast Live
     if (typeof window !== 'undefined' && window.location?.host) {
       (async () => {
         try {
@@ -1413,67 +1483,15 @@ class StoreService {
           });
           if (apiResp.ok) {
             console.log('[StoreService] Product successfully synced to Supabase via serverless API');
+            await broadcastCatalogChange();
             return;
           }
         } catch (apiErr) {
-          console.warn('[StoreService] Serverless catalog sync error, attempting direct client fallback:', apiErr);
-        }
-
-        // Client-side fallback if API route unavailable
-        if (isSupabaseConfigured) {
-          try {
-            await supabase.from('products').upsert([{
-              id: newId,
-              category_id: data.category,
-              title: data.name.trim(),
-              slug,
-              short_description: data.description,
-              long_description: data.description,
-              base_price: data.price,
-              compare_at_price: data.originalPrice || null,
-              cost_price: data.costPrice || Math.round(data.price * 0.45),
-              metal_type: data.metal,
-              gemstones: data.gemstones,
-              dimensions: data.dimensions || '',
-              weight_grams: parseFloat(data.weight || '10') || 10,
-              details: data.details || [],
-              status: data.status || 'published',
-              updated_at: new Date().toISOString(),
-            }]);
-
-            await supabase.from('product_variants').upsert([{
-              id: variantId,
-              product_id: newId,
-              sku: data.sku.trim().toUpperCase(),
-              variant_name: 'Standard',
-              option_type: 'Standard',
-              option_value: 'Standard',
-              is_active: true,
-            }]);
-
-            await supabase.from('inventory_items').upsert([{
-              variant_id: variantId,
-              quantity_on_hand: stockQty,
-              quantity_reserved: 0,
-              low_stock_threshold: threshold,
-            }], { onConflict: 'variant_id' });
-
-            if (data.image) {
-              await supabase.from('product_images').insert([{
-                product_id: newId,
-                image_url: data.image,
-                clean_image_url: data.cleanImage || data.image,
-                alt_text: data.name.trim(),
-                display_order: 0,
-                is_primary: true,
-              }]);
-            }
-          } catch (err) {
-            console.warn('[StoreService] Direct Supabase product sync deferred:', err);
-          }
+          console.warn('[StoreService] Serverless catalog sync error:', apiErr);
         }
       })();
     }
+    this.notifyListeners();
 
     return newProduct;
   }
@@ -1499,6 +1517,21 @@ class StoreService {
 
     this.products[index] = updated;
     this.saveState();
+
+    if (typeof window !== 'undefined' && window.location?.host) {
+      fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_product',
+          product: updated,
+        }),
+      }).then(() => broadcastCatalogChange()).catch((err) => {
+        console.warn('[StoreService] Cloud product update deferred:', err);
+      });
+    }
+
+    this.notifyListeners();
     return updated;
   }
 
@@ -1553,16 +1586,17 @@ class StoreService {
     this.variants = this.variants.filter((v) => v.productId !== id);
     this.saveState();
 
-    // Asynchronously delete from Supabase via serverless API
+    // Asynchronously delete from Supabase via serverless API & Broadcast Live
     if (typeof window !== 'undefined' && window.location?.host) {
       fetch('/api/catalog', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete_product', productId: id }),
-      }).catch((err) => {
+      }).then(() => broadcastCatalogChange()).catch((err) => {
         console.warn('[StoreService] Cloud delete sync deferred:', err);
       });
     }
+    this.notifyListeners();
 
     return {
       success: true,
@@ -1642,7 +1676,7 @@ class StoreService {
     this.movements.unshift(movement);
     this.saveState();
 
-    // Asynchronously push stock adjustment to Supabase via serverless API
+    // Asynchronously push stock adjustment to Supabase via serverless API & Broadcast Live
     if (typeof window !== 'undefined' && window.location?.host) {
       fetch('/api/catalog', {
         method: 'POST',
@@ -1653,11 +1687,12 @@ class StoreService {
           quantityChange: params.quantityChange,
           notes: params.notes,
         }),
-      }).catch((err) => {
+      }).then(() => broadcastCatalogChange()).catch((err) => {
         console.warn('[StoreService] Cloud stock sync deferred:', err);
       });
     }
 
+    this.notifyListeners();
     return { variant, movement };
   }
 
