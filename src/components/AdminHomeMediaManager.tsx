@@ -399,16 +399,16 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
     return (
       <div
         key={item.id}
-        className={`bg-white rounded-xl border transition-all duration-300 flex flex-col overflow-hidden shadow-subtle hover:shadow-md ${
+        className={`bg-[#141312] rounded-xl border transition-all duration-300 flex flex-col overflow-hidden shadow-subtle hover:shadow-md ${
           !isVisible
-            ? 'border-dashed border-[#D5CEC7] opacity-65 bg-[#FAF8F5]/80'
+            ? 'border-dashed border-white/[0.12] opacity-65 bg-[#1A1918]/80'
             : isCustom
             ? 'border-[#8B5E86]/50 ring-1 ring-[#8B5E86]/25'
-            : 'border-[#E7E0DA]'
+            : 'border-white/[0.08]'
         }`}
       >
         {/* Visual Thumbnail & Aspect Preview */}
-        <div className="relative w-full bg-[#FAF8F5] overflow-hidden group">
+        <div className="relative w-full bg-[#1A1918] overflow-hidden group">
           <div className={`w-full ${item.heightClass} max-h-[220px] overflow-hidden relative`}>
             <img
               src={getOptimizedImageUrl(item.currentImage)}
@@ -435,7 +435,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
           {/* Quick Swap Floating Action Button on Hover */}
           <button
             onClick={() => triggerQuickSwap(item.id)}
-            className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 text-[#292624] hover:bg-[#8B5E86] hover:text-white shadow-md flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 cursor-pointer z-10 hover:scale-105"
+            className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-[#141312]/95 text-stone-100 hover:bg-[#8B5E86] hover:text-white shadow-md flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 cursor-pointer z-10 hover:scale-105"
             title="Fast Photo Swap: Select an image file to swap immediately"
           >
             <Upload className="w-3.5 h-3.5" />
@@ -480,20 +480,20 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
         <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
           <div>
             <div className="flex items-start justify-between gap-1">
-              <h4 className="font-serif font-bold text-sm text-[#292624] tracking-wide">
+              <h4 className="font-serif font-bold text-sm text-stone-100 tracking-wide">
                 {item.title}
               </h4>
               {item.categoryKey && (
-                <span className="px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E7E0DA] text-[10px] font-mono text-[#77716F]">
+                <span className="px-1.5 py-0.5 rounded bg-[#1A1918] border border-white/[0.08] text-[10px] font-mono text-stone-400">
                   /{item.categoryKey}
                 </span>
               )}
             </div>
             {item.subtitle && (
-              <p className="text-[11px] text-[#77716F] line-clamp-1 mt-0.5">{item.subtitle}</p>
+              <p className="text-[11px] text-stone-400 line-clamp-1 mt-0.5">{item.subtitle}</p>
             )}
             <div className="flex items-center gap-1.5 mt-1.5">
-              <span className="inline-block px-1.5 py-0.5 rounded bg-[#FAF8F5] text-[10px] text-[#77716F] font-mono border border-[#EBE5DF]">
+              <span className="inline-block px-1.5 py-0.5 rounded bg-[#1A1918] text-[10px] text-stone-400 font-mono border border-white/[0.08]">
                 {getAspectFriendlyName(item.heightClass)}
               </span>
             </div>
@@ -504,7 +504,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
             {/* Primary Replace Button */}
             <button
               onClick={() => openReplaceModal(item)}
-              className="w-full flex items-center justify-center space-x-1.5 py-2 px-3 rounded-lg bg-[#FAF8F5] hover:bg-[#8B5E86] text-[#292624] hover:text-white border border-[#E7E0DA] hover:border-transparent text-xs font-medium transition-all cursor-pointer group"
+              className="w-full flex items-center justify-center space-x-1.5 py-2 px-3 rounded-lg bg-[#1A1918] hover:bg-[#8B5E86] text-stone-100 hover:text-white border border-white/[0.08] hover:border-transparent text-xs font-medium transition-all cursor-pointer group"
             >
               <Upload className="w-3.5 h-3.5 text-[#8B5E86] group-hover:text-white transition-colors" />
               <span>Replace Image</span>
@@ -516,14 +516,14 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                 onClick={() => handleToggleVisibility(item)}
                 className={`flex items-center justify-center space-x-1 py-1.5 px-2 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
                   isVisible
-                    ? 'border-[#E7E0DA] text-[#77716F] hover:bg-[#FAF8F5] hover:text-[#292624]'
+                    ? 'border-white/[0.08] text-stone-400 hover:bg-[#1A1918] hover:text-stone-100'
                     : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                 }`}
                 title={isVisible ? 'Hide from storefront homepage' : 'Restore visibility on storefront'}
               >
                 {isVisible ? (
                   <>
-                    <EyeOff className="w-3 h-3 text-[#77716F]" />
+                    <EyeOff className="w-3 h-3 text-stone-400" />
                     <span>Hide</span>
                   </>
                 ) : (
@@ -613,21 +613,21 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
       )}
 
       {/* TOP HEADER & STATS STRIP */}
-      <div className="bg-white rounded-xl border border-[#E7E0DA] p-4 sm:p-6 shadow-subtle space-y-4">
+      <div className="bg-[#141312] rounded-xl border border-white/[0.08] p-4 sm:p-6 shadow-subtle space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center space-x-2.5">
-              <span className="p-2 rounded-lg bg-[#FAF8F5] border border-[#E7E0DA] text-[#8B5E86]">
+              <span className="p-2 rounded-lg bg-[#1A1918] border border-white/[0.08] text-[#8B5E86]">
                 <ImageIcon className="w-5 h-5" />
               </span>
               <div>
-                <h1 className="text-base sm:text-lg font-serif font-bold text-[#292624] tracking-wide flex items-center gap-2">
+                <h1 className="text-base sm:text-lg font-serif font-bold text-stone-100 tracking-wide flex items-center gap-2">
                   <span>Home Section Media Manager</span>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold bg-[#8B5E86]/10 text-[#8B5E86] border border-[#8B5E86]/20">
                     Live Storefront Sync
                   </span>
                 </h1>
-                <p className="text-xs text-[#77716F] mt-0.5">
+                <p className="text-xs text-stone-400 mt-0.5">
                   Update, replace, or hide hero category photography (Columns 1-3) and editorial showcases on your homepage.
                 </p>
               </div>
@@ -638,11 +638,11 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
             {onPreviewStorefront && (
               <button
                 onClick={onPreviewStorefront}
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-[#E7E0DA] hover:bg-[#FAF8F5] text-[#292624] text-xs font-medium transition-colors cursor-pointer"
+                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] hover:bg-[#1A1918] text-stone-100 text-xs font-medium transition-colors cursor-pointer"
                 title="View storefront homepage"
               >
                 <span>View Storefront</span>
-                <ExternalLink className="w-3.5 h-3.5 text-[#77716F]" />
+                <ExternalLink className="w-3.5 h-3.5 text-stone-400" />
               </button>
             )}
 
@@ -669,26 +669,26 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
 
         {/* Quick Stats & Storage Health Meter */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#F0EBE6]">
-          <div className="bg-[#FAF8F5] rounded-lg p-2.5 border border-[#EBE5DF]">
-            <span className="text-[10.5px] text-[#77716F] font-medium block">Total Managed Assets</span>
-            <span className="text-lg font-bold text-[#292624] font-serif">{mediaList.length}</span>
+          <div className="bg-[#1A1918] rounded-lg p-2.5 border border-white/[0.08]">
+            <span className="text-[10.5px] text-stone-400 font-medium block">Total Managed Assets</span>
+            <span className="text-lg font-bold text-stone-100 font-serif">{mediaList.length}</span>
           </div>
-          <div className="bg-[#FAF8F5] rounded-lg p-2.5 border border-[#EBE5DF]">
-            <span className="text-[10.5px] text-[#77716F] font-medium block">Visible on Homepage</span>
+          <div className="bg-[#1A1918] rounded-lg p-2.5 border border-white/[0.08]">
+            <span className="text-[10.5px] text-stone-400 font-medium block">Visible on Homepage</span>
             <span className="text-lg font-bold text-emerald-700 font-serif">{visibleCount}</span>
           </div>
-          <div className="bg-[#FAF8F5] rounded-lg p-2.5 border border-[#EBE5DF]">
-            <span className="text-[10.5px] text-[#77716F] font-medium block">Custom Replaced</span>
+          <div className="bg-[#1A1918] rounded-lg p-2.5 border border-white/[0.08]">
+            <span className="text-[10.5px] text-stone-400 font-medium block">Custom Replaced</span>
             <span className="text-lg font-bold text-[#8B5E86] font-serif">{customCount}</span>
           </div>
-          <div className="bg-[#FAF8F5] rounded-lg p-2.5 border border-[#EBE5DF] flex flex-col justify-between">
+          <div className="bg-[#1A1918] rounded-lg p-2.5 border border-white/[0.08] flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-[10.5px] text-[#77716F] font-medium">Storage Quota</span>
+              <span className="text-[10.5px] text-stone-400 font-medium">Storage Quota</span>
               <HardDrive className={`w-3.5 h-3.5 ${storageStats.isNearLimit ? 'text-rose-500' : 'text-emerald-600'}`} />
             </div>
             <div className="flex items-baseline justify-between mt-1">
-              <span className="text-xs font-bold font-mono text-[#292624]">{storageStats.usedFormatted}</span>
-              <span className="text-[10px] text-[#77716F] font-medium">
+              <span className="text-xs font-bold font-mono text-stone-100">{storageStats.usedFormatted}</span>
+              <span className="text-[10px] text-stone-400 font-medium">
                 {storageStats.quotaPercent}% of ~5MB
               </span>
             </div>
@@ -699,13 +699,13 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
       {/* VIEW MODE & FILTER CONTROLS */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* View Mode Toggle: Columns Layout View (Storefront Match) vs Grid View */}
-        <div className="flex items-center space-x-1 bg-white p-1 rounded-xl border border-[#E7E0DA] shadow-2xs self-start">
+        <div className="flex items-center space-x-1 bg-[#141312] p-1 rounded-xl border border-white/[0.08] shadow-2xs self-start">
           <button
             onClick={() => setViewMode('columns')}
             className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
               viewMode === 'columns'
                 ? 'bg-[#292624] text-white shadow-xs'
-                : 'text-[#77716F] hover:text-[#292624] hover:bg-[#FAF8F5]'
+                : 'text-stone-400 hover:text-stone-100 hover:bg-[#1A1918]'
             }`}
           >
             <Columns3 className="w-3.5 h-3.5" />
@@ -716,7 +716,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
             className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
               viewMode === 'grid'
                 ? 'bg-[#292624] text-white shadow-xs'
-                : 'text-[#77716F] hover:text-[#292624] hover:bg-[#FAF8F5]'
+                : 'text-stone-400 hover:text-stone-100 hover:bg-[#1A1918]'
             }`}
           >
             <Grid className="w-3.5 h-3.5" />
@@ -727,7 +727,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
         {/* Search & Filters */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           {viewMode === 'grid' && (
-            <div className="flex items-center space-x-1 bg-white p-1 rounded-xl border border-[#E7E0DA] shadow-2xs overflow-x-auto text-xs">
+            <div className="flex items-center space-x-1 bg-[#141312] p-1 rounded-xl border border-white/[0.08] shadow-2xs overflow-x-auto text-xs">
               {[
                 { id: 'all', label: `All (${mediaList.length})` },
                 { id: 'col1', label: 'Col 1' },
@@ -743,7 +743,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                   className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     activeFilter === tab.id
                       ? 'bg-[#8B5E86] text-white shadow-xs'
-                      : 'text-[#77716F] hover:text-[#292624] hover:bg-[#FAF8F5]'
+                      : 'text-stone-400 hover:text-stone-100 hover:bg-[#1A1918]'
                   }`}
                 >
                   {tab.label}
@@ -753,18 +753,18 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
           )}
 
           <div className="relative w-full sm:w-56">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#77716F]" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by title..."
-              className="w-full pl-8 pr-7 py-1.5 rounded-lg border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#8B5E86]"
+              className="w-full pl-8 pr-7 py-1.5 rounded-lg border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#8B5E86]"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#77716F] hover:text-[#292624]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-100"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -779,16 +779,16 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
       {viewMode === 'columns' && (
         <div className="space-y-8">
           {/* SECTION 1: 3-COLUMN CATEGORY MASONRY GALLERY */}
-          <div className="bg-[#FAF8F5]/60 rounded-2xl border border-[#E7E0DA] p-4 sm:p-6 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E7E0DA] pb-4">
+          <div className="bg-[#1A1918]/60 rounded-2xl border border-white/[0.08] p-4 sm:p-6 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.08] pb-4">
               <div>
-                <h3 className="font-serif font-bold text-base text-[#292624] flex items-center gap-2">
+                <h3 className="font-serif font-bold text-base text-stone-100 flex items-center gap-2">
                   <span>Hero Category Masonry Gallery</span>
-                  <span className="text-xs font-sans font-normal text-[#77716F]">
+                  <span className="text-xs font-sans font-normal text-stone-400">
                     (3 Asymmetrical Staggered Columns)
                   </span>
                 </h3>
-                <p className="text-xs text-[#77716F]">
+                <p className="text-xs text-stone-400">
                   Cards appear on your homepage in this exact 3-column layout. Hover any card for a 1-click quick photo swap.
                 </p>
               </div>
@@ -798,15 +798,15 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
               
               {/* COLUMN 1 (Left - Lowest Stagger) */}
-              <div className="space-y-4 bg-white p-3.5 rounded-xl border border-[#E7E0DA] shadow-xs">
+              <div className="space-y-4 bg-[#141312] p-3.5 rounded-xl border border-white/[0.08] shadow-xs">
                 <div className="flex items-center justify-between border-b border-[#F0EBE6] pb-2">
                   <div className="flex items-center space-x-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-violet-600 inline-block" />
-                    <span className="font-serif font-bold text-xs text-[#292624] uppercase tracking-wider">
+                    <span className="font-serif font-bold text-xs text-stone-100 uppercase tracking-wider">
                       Column 1 · Left
                     </span>
                   </div>
-                  <span className="text-[10.5px] font-mono text-[#77716F] bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#EBE5DF]">
+                  <span className="text-[10.5px] font-mono text-stone-400 bg-[#1A1918] px-2 py-0.5 rounded border border-white/[0.08]">
                     {col1Items.length} items
                   </span>
                 </div>
@@ -816,15 +816,15 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
               </div>
 
               {/* COLUMN 2 (Center - Intermediate Stagger) */}
-              <div className="space-y-4 bg-white p-3.5 rounded-xl border border-[#E7E0DA] shadow-xs">
+              <div className="space-y-4 bg-[#141312] p-3.5 rounded-xl border border-white/[0.08] shadow-xs">
                 <div className="flex items-center justify-between border-b border-[#F0EBE6] pb-2">
                   <div className="flex items-center space-x-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block" />
-                    <span className="font-serif font-bold text-xs text-[#292624] uppercase tracking-wider">
+                    <span className="font-serif font-bold text-xs text-stone-100 uppercase tracking-wider">
                       Column 2 · Center
                     </span>
                   </div>
-                  <span className="text-[10.5px] font-mono text-[#77716F] bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#EBE5DF]">
+                  <span className="text-[10.5px] font-mono text-stone-400 bg-[#1A1918] px-2 py-0.5 rounded border border-white/[0.08]">
                     {col2Items.length} items
                   </span>
                 </div>
@@ -834,15 +834,15 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
               </div>
 
               {/* COLUMN 3 (Right - Top Stagger) */}
-              <div className="space-y-4 bg-white p-3.5 rounded-xl border border-[#E7E0DA] shadow-xs">
+              <div className="space-y-4 bg-[#141312] p-3.5 rounded-xl border border-white/[0.08] shadow-xs">
                 <div className="flex items-center justify-between border-b border-[#F0EBE6] pb-2">
                   <div className="flex items-center space-x-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block" />
-                    <span className="font-serif font-bold text-xs text-[#292624] uppercase tracking-wider">
+                    <span className="font-serif font-bold text-xs text-stone-100 uppercase tracking-wider">
                       Column 3 · Right
                     </span>
                   </div>
-                  <span className="text-[10.5px] font-mono text-[#77716F] bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#EBE5DF]">
+                  <span className="text-[10.5px] font-mono text-stone-400 bg-[#1A1918] px-2 py-0.5 rounded border border-white/[0.08]">
                     {col3Items.length} items
                   </span>
                 </div>
@@ -855,15 +855,15 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
           </div>
 
           {/* SECTION 2: EDITORIAL SHOWCASES & STORYTELLING BANNERS */}
-          <div className="bg-white rounded-2xl border border-[#E7E0DA] p-4 sm:p-6 shadow-subtle space-y-4">
-            <div className="border-b border-[#E7E0DA] pb-3">
-              <h3 className="font-serif font-bold text-base text-[#292624] flex items-center gap-2">
+          <div className="bg-[#141312] rounded-2xl border border-white/[0.08] p-4 sm:p-6 shadow-subtle space-y-4">
+            <div className="border-b border-white/[0.08] pb-3">
+              <h3 className="font-serif font-bold text-base text-stone-100 flex items-center gap-2">
                 <span>Editorial Showcases & Storytelling Banners</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-sans font-medium bg-[#B49A6C]/15 text-[#8A7045]">
                   Architectural Curves
                 </span>
               </h3>
-              <p className="text-xs text-[#77716F] mt-0.5">
+              <p className="text-xs text-stone-400 mt-0.5">
                 The full-width narrative sections displayed further down the homepage.
               </p>
             </div>
@@ -881,10 +881,10 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
       {viewMode === 'grid' && (
         <>
           {filteredItems.length === 0 ? (
-            <div className="bg-white rounded-xl border border-[#E7E0DA] p-12 text-center space-y-3">
+            <div className="bg-[#141312] rounded-xl border border-white/[0.08] p-12 text-center space-y-3">
               <ImageIcon className="w-10 h-10 text-[#C8A97E] mx-auto opacity-70" />
-              <h3 className="font-serif text-base font-semibold text-[#292624]">No media assets found</h3>
-              <p className="text-xs text-[#77716F] max-w-sm mx-auto">
+              <h3 className="font-serif text-base font-semibold text-stone-100">No media assets found</h3>
+              <p className="text-xs text-stone-400 max-w-sm mx-auto">
                 {searchQuery
                   ? `No images match your search for "${searchQuery}".`
                   : 'No images match the selected filter.'}
@@ -892,7 +892,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="px-3 py-1 rounded-md text-xs bg-[#FAF8F5] border border-[#E7E0DA] text-[#292624] hover:bg-white cursor-pointer"
+                  className="px-3 py-1 rounded-md text-xs bg-[#1A1918] border border-white/[0.08] text-stone-100 hover:bg-[#141312] cursor-pointer"
                 >
                   Clear Search
                 </button>
@@ -915,14 +915,14 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white rounded-2xl border border-[#E7E0DA] w-full max-w-xl shadow-2xl overflow-hidden animate-slideUp my-6">
+          <div className="bg-[#141312] rounded-2xl border border-white/[0.08] w-full max-w-xl shadow-2xl overflow-hidden animate-slideUp my-6">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-[#E7E0DA] flex items-center justify-between bg-[#FAF8F5]">
+            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between bg-[#1A1918]">
               <div>
-                <h3 className="font-serif font-bold text-base text-[#292624]">
+                <h3 className="font-serif font-bold text-base text-stone-100">
                   Replace Image for {replacingItem.title}
                 </h3>
-                <p className="text-xs text-[#77716F] mt-0.5">
+                <p className="text-xs text-stone-400 mt-0.5">
                   Slot:{' '}
                   {replacingItem.section === 'category'
                     ? `Category Gallery · Column ${replacingItem.column}`
@@ -935,7 +935,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
               </div>
               <button
                 onClick={() => setReplacingItem(null)}
-                className="p-1.5 rounded-lg hover:bg-white text-[#77716F] hover:text-[#292624] transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-[#141312] text-stone-400 hover:text-stone-100 transition-colors cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
@@ -945,12 +945,12 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
             {/* Modal Body */}
             <div className="p-4 sm:p-6 space-y-5">
               {/* Source Mode Switcher: Upload vs URL vs Presets */}
-              <div className="flex rounded-lg p-1 bg-[#FAF8F5] border border-[#E7E0DA] text-xs">
+              <div className="flex rounded-lg p-1 bg-[#1A1918] border border-white/[0.08] text-xs">
                 <button
                   type="button"
                   onClick={() => setReplaceMode('upload')}
                   className={`flex-1 py-1.5 px-2 rounded-md font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    replaceMode === 'upload' ? 'bg-white shadow-xs text-[#292624]' : 'text-[#77716F] hover:text-[#292624]'
+                    replaceMode === 'upload' ? 'bg-[#141312] shadow-xs text-stone-100' : 'text-stone-400 hover:text-stone-100'
                   }`}
                 >
                   <Upload className="w-3.5 h-3.5 text-[#8B5E86]" />
@@ -960,7 +960,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                   type="button"
                   onClick={() => setReplaceMode('url')}
                   className={`flex-1 py-1.5 px-2 rounded-md font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    replaceMode === 'url' ? 'bg-white shadow-xs text-[#292624]' : 'text-[#77716F] hover:text-[#292624]'
+                    replaceMode === 'url' ? 'bg-[#141312] shadow-xs text-stone-100' : 'text-stone-400 hover:text-stone-100'
                   }`}
                 >
                   <Link2 className="w-3.5 h-3.5 text-[#8B5E86]" />
@@ -970,10 +970,10 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                   type="button"
                   onClick={() => setReplaceMode('presets')}
                   className={`flex-1 py-1.5 px-2 rounded-md font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    replaceMode === 'presets' ? 'bg-white shadow-xs text-[#292624]' : 'text-[#77716F] hover:text-[#292624]'
+                    replaceMode === 'presets' ? 'bg-[#141312] shadow-xs text-stone-100' : 'text-stone-400 hover:text-stone-100'
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#B49A6C]" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#C5A880]" />
                   <span>Curated Presets</span>
                 </button>
               </div>
@@ -999,7 +999,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                       ? 'border-[#8B5E86] bg-[#8B5E86]/5'
                       : imageFileInput
                       ? 'border-emerald-400 bg-emerald-50/40'
-                      : 'border-[#D5CEC7] hover:border-[#8B5E86] hover:bg-[#FAF8F5]'
+                      : 'border-white/[0.12] hover:border-[#8B5E86] hover:bg-[#1A1918]'
                   }`}
                 >
                   <input
@@ -1014,7 +1014,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                     }}
                   />
                   <div className="space-y-2">
-                    <div className="w-10 h-10 rounded-full bg-[#FAF8F5] border border-[#E7E0DA] flex items-center justify-center mx-auto text-[#8B5E86]">
+                    <div className="w-10 h-10 rounded-full bg-[#1A1918] border border-white/[0.08] flex items-center justify-center mx-auto text-[#8B5E86]">
                       {isOptimizing ? (
                         <Loader2 className="w-5 h-5 animate-spin text-[#8B5E86]" />
                       ) : (
@@ -1022,14 +1022,14 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                       )}
                     </div>
                     <div>
-                      <p className="text-xs font-medium text-[#292624]">
+                      <p className="text-xs font-medium text-stone-100">
                         {isOptimizing
                           ? 'Optimizing and compressing image...'
                           : imageFileInput
                           ? 'Photo loaded & compressed! Click to choose another'
                           : 'Drag & drop image here, or click to browse'}
                       </p>
-                      <p className="text-[11px] text-[#77716F] mt-0.5">
+                      <p className="text-[11px] text-stone-400 mt-0.5">
                         Automatic downsampling to crisp WebP/JPEG under 200KB for instant page load.
                       </p>
                     </div>
@@ -1056,15 +1056,15 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
               {/* Mode B: Direct Image URL */}
               {replaceMode === 'url' && (
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-[#292624] block">Image URL (HTTPS)</label>
+                  <label className="text-xs font-medium text-stone-100 block">Image URL (HTTPS)</label>
                   <input
                     type="url"
                     value={imageUrlInput}
                     onChange={(e) => setImageUrlInput(e.target.value)}
                     placeholder="https://images.unsplash.com/... or Supabase storage link"
-                    className="w-full px-3 py-2 rounded-lg border border-[#E7E0DA] text-xs text-[#292624] focus:outline-none focus:border-[#8B5E86]"
+                    className="w-full px-3 py-2 rounded-lg border border-white/[0.08] text-xs text-stone-100 focus:outline-none focus:border-[#8B5E86]"
                   />
-                  <p className="text-[10.5px] text-[#77716F]">
+                  <p className="text-[10.5px] text-stone-400">
                     Paste any public image URL from Unsplash, Shopify CDN, or Supabase Storage.
                   </p>
                 </div>
@@ -1073,7 +1073,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
               {/* Mode C: Curated Presets Selection */}
               {replaceMode === 'presets' && (
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-[#292624] block">
+                  <label className="text-xs font-medium text-stone-100 block">
                     Pick a Curated Luxury Jewellery Photo
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-1">
@@ -1088,7 +1088,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                         className={`group relative rounded-lg border overflow-hidden p-1 text-left transition-all cursor-pointer ${
                           imageUrlInput === preset.url
                             ? 'border-[#8B5E86] ring-2 ring-[#8B5E86]/30 bg-[#8B5E86]/5'
-                            : 'border-[#E7E0DA] hover:border-[#8B5E86]'
+                            : 'border-white/[0.08] hover:border-[#8B5E86]'
                         }`}
                       >
                         <div className="aspect-[1/1] rounded overflow-hidden mb-1">
@@ -1098,7 +1098,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                           />
                         </div>
-                        <span className="block text-[10px] font-medium text-[#292624] truncate">
+                        <span className="block text-[10px] font-medium text-stone-100 truncate">
                           {preset.name}
                         </span>
                       </button>
@@ -1110,8 +1110,8 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
               {/* Side-by-Side Live Comparison Preview */}
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <div className="space-y-1">
-                  <span className="text-[10.5px] text-[#77716F] font-medium block">Current Live on Storefront</span>
-                  <div className="relative h-28 rounded-lg overflow-hidden border border-[#E7E0DA] bg-[#FAF8F5]">
+                  <span className="text-[10.5px] text-stone-400 font-medium block">Current Live on Storefront</span>
+                  <div className="relative h-28 rounded-lg overflow-hidden border border-white/[0.08] bg-[#1A1918]">
                     <img
                       src={getOptimizedImageUrl(replacingItem.currentImage)}
                       alt={replacingItem.title}
@@ -1124,7 +1124,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-[10.5px] text-[#77716F] font-medium block">New Replacement Preview</span>
+                  <span className="text-[10.5px] text-stone-400 font-medium block">New Replacement Preview</span>
                   <div className="relative h-28 rounded-lg overflow-hidden border border-dashed border-[#8B5E86] bg-[#8B5E86]/5 flex items-center justify-center">
                     {replaceMode === 'upload' && imageFileInput ? (
                       <img
@@ -1154,7 +1154,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
               <div className="pt-2 border-t border-[#F0EBE6] space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] font-medium text-[#292624] block mb-1">
+                    <label className="text-[11px] font-medium text-stone-100 block mb-1">
                       Display Title
                     </label>
                     <input
@@ -1162,11 +1162,11 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                       value={customTitle}
                       onChange={(e) => setCustomTitle(e.target.value)}
                       placeholder={replacingItem.title}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#E7E0DA] text-xs text-[#292624] focus:outline-none focus:border-[#8B5E86]"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-white/[0.08] text-xs text-stone-100 focus:outline-none focus:border-[#8B5E86]"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-medium text-[#292624] block mb-1">
+                    <label className="text-[11px] font-medium text-stone-100 block mb-1">
                       Subtitle / Caption
                     </label>
                     <input
@@ -1174,13 +1174,13 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                       value={customSubtitle}
                       onChange={(e) => setCustomSubtitle(e.target.value)}
                       placeholder="Optional caption"
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#E7E0DA] text-xs text-[#292624] focus:outline-none focus:border-[#8B5E86]"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-white/[0.08] text-xs text-stone-100 focus:outline-none focus:border-[#8B5E86]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-medium text-[#292624] block mb-1">
+                  <label className="text-[11px] font-medium text-stone-100 block mb-1">
                     Alt Text (Accessibility & SEO)
                   </label>
                   <input
@@ -1188,18 +1188,18 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                     value={customAltText}
                     onChange={(e) => setCustomAltText(e.target.value)}
                     placeholder={replacingItem.altText}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[#E7E0DA] text-xs text-[#292624] focus:outline-none focus:border-[#8B5E86]"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-white/[0.08] text-xs text-stone-100 focus:outline-none focus:border-[#8B5E86]"
                   />
                 </div>
               </div>
             </div>
 
             {/* Modal Actions */}
-            <div className="p-4 sm:p-5 border-t border-[#E7E0DA] bg-[#FAF8F5] flex items-center justify-end space-x-2.5">
+            <div className="p-4 sm:p-5 border-t border-white/[0.08] bg-[#1A1918] flex items-center justify-end space-x-2.5">
               <button
                 type="button"
                 onClick={() => setReplacingItem(null)}
-                className="px-4 py-2 rounded-lg border border-[#E7E0DA] hover:bg-white text-xs font-medium text-[#292624] transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-white/[0.08] hover:bg-[#141312] text-xs font-medium text-stone-100 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -1235,19 +1235,19 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white rounded-2xl border border-[#E7E0DA] w-full max-w-lg shadow-2xl overflow-hidden animate-slideUp my-6">
-            <div className="p-4 sm:p-5 border-b border-[#E7E0DA] flex items-center justify-between bg-[#FAF8F5]">
+          <div className="bg-[#141312] rounded-2xl border border-white/[0.08] w-full max-w-lg shadow-2xl overflow-hidden animate-slideUp my-6">
+            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between bg-[#1A1918]">
               <div>
-                <h3 className="font-serif font-bold text-base text-[#292624]">
+                <h3 className="font-serif font-bold text-base text-stone-100">
                   Add Custom Card to Category Gallery
                 </h3>
-                <p className="text-xs text-[#77716F]">
+                <p className="text-xs text-stone-400">
                   Add a seasonal showcase or new collection card into the 3-column masonry gallery.
                 </p>
               </div>
               <button
                 onClick={() => setIsNewCardModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-white text-[#77716F] hover:text-[#292624] transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-[#141312] text-stone-400 hover:text-stone-100 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1255,23 +1255,23 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
 
             <div className="p-4 sm:p-6 space-y-4 text-xs">
               <div>
-                <label className="font-medium text-[#292624] block mb-1">Card Title *</label>
+                <label className="font-medium text-stone-100 block mb-1">Card Title *</label>
                 <input
                   type="text"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. BRIDAL NOSE RINGS"
-                  className="w-full px-3 py-2 rounded-lg border border-[#E7E0DA] text-[#292624] focus:outline-none focus:border-[#8B5E86]"
+                  className="w-full px-3 py-2 rounded-lg border border-white/[0.08] text-stone-100 focus:outline-none focus:border-[#8B5E86]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-medium text-[#292624] block mb-1">Target Category Filter</label>
+                  <label className="font-medium text-stone-100 block mb-1">Target Category Filter</label>
                   <select
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value as ProductCategory)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#E7E0DA] text-[#292624] bg-white focus:outline-none focus:border-[#8B5E86]"
+                    className="w-full px-3 py-2 rounded-lg border border-white/[0.08] text-stone-100 bg-[#141312] focus:outline-none focus:border-[#8B5E86]"
                   >
                     <option value="rings">Rings</option>
                     <option value="earrings">Earrings</option>
@@ -1289,11 +1289,11 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                 </div>
 
                 <div>
-                  <label className="font-medium text-[#292624] block mb-1">Gallery Column</label>
+                  <label className="font-medium text-stone-100 block mb-1">Gallery Column</label>
                   <select
                     value={newColumn}
                     onChange={(e) => setNewColumn(Number(e.target.value) as 1 | 2 | 3)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#E7E0DA] text-[#292624] bg-white focus:outline-none focus:border-[#8B5E86]"
+                    className="w-full px-3 py-2 rounded-lg border border-white/[0.08] text-stone-100 bg-[#141312] focus:outline-none focus:border-[#8B5E86]"
                   >
                     <option value={1}>Column 1 (Left Column)</option>
                     <option value={2}>Column 2 (Center Column)</option>
@@ -1303,11 +1303,11 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
               </div>
 
               <div>
-                <label className="font-medium text-[#292624] block mb-1">Aspect Ratio</label>
+                <label className="font-medium text-stone-100 block mb-1">Aspect Ratio</label>
                 <select
                   value={newHeightClass}
                   onChange={(e) => setNewHeightClass(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E7E0DA] text-[#292624] bg-white focus:outline-none focus:border-[#8B5E86]"
+                  className="w-full px-3 py-2 rounded-lg border border-white/[0.08] text-stone-100 bg-[#141312] focus:outline-none focus:border-[#8B5E86]"
                 >
                   <option value="aspect-[1/1]">1:1 Square (Rings style)</option>
                   <option value="aspect-[1/1.36]">1:1.36 Portrait (Earrings style)</option>
@@ -1319,13 +1319,13 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
 
               {/* Image Source Selection */}
               <div className="space-y-2 pt-2 border-t border-[#F0EBE6]">
-                <label className="font-medium text-[#292624] block">Image Source *</label>
-                <div className="flex rounded-lg p-0.5 bg-[#FAF8F5] border border-[#E7E0DA]">
+                <label className="font-medium text-stone-100 block">Image Source *</label>
+                <div className="flex rounded-lg p-0.5 bg-[#1A1918] border border-white/[0.08]">
                   <button
                     type="button"
                     onClick={() => setNewImageSource('upload')}
                     className={`flex-1 py-1 rounded text-xs font-medium cursor-pointer ${
-                      newImageSource === 'upload' ? 'bg-white shadow-xs text-[#292624]' : 'text-[#77716F]'
+                      newImageSource === 'upload' ? 'bg-[#141312] shadow-xs text-stone-100' : 'text-stone-400'
                     }`}
                   >
                     Upload File (Auto-Compressed)
@@ -1334,7 +1334,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                     type="button"
                     onClick={() => setNewImageSource('url')}
                     className={`flex-1 py-1 rounded text-xs font-medium cursor-pointer ${
-                      newImageSource === 'url' ? 'bg-white shadow-xs text-[#292624]' : 'text-[#77716F]'
+                      newImageSource === 'url' ? 'bg-[#141312] shadow-xs text-stone-100' : 'text-stone-400'
                     }`}
                   >
                     Image URL
@@ -1344,7 +1344,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                 {newImageSource === 'upload' ? (
                   <div
                     onClick={() => newFileInputRef.current?.click()}
-                    className="border-2 border-dashed border-[#D5CEC7] hover:border-[#8B5E86] rounded-xl p-4 text-center cursor-pointer bg-[#FAF8F5]"
+                    className="border-2 border-dashed border-white/[0.12] hover:border-[#8B5E86] rounded-xl p-4 text-center cursor-pointer bg-[#1A1918]"
                   >
                     <input
                       ref={newFileInputRef}
@@ -1362,7 +1362,7 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                     ) : (
                       <Upload className="w-5 h-5 mx-auto text-[#8B5E86] mb-1" />
                     )}
-                    <p className="text-[11px] text-[#292624] font-medium">
+                    <p className="text-[11px] text-stone-100 font-medium">
                       {isNewCardOptimizing
                         ? 'Optimizing image...'
                         : newImageFile
@@ -1376,17 +1376,17 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
                     value={newImageUrl}
                     onChange={(e) => setNewImageUrl(e.target.value)}
                     placeholder="https://..."
-                    className="w-full px-3 py-2 rounded-lg border border-[#E7E0DA] text-[#292624] focus:outline-none focus:border-[#8B5E86]"
+                    className="w-full px-3 py-2 rounded-lg border border-white/[0.08] text-stone-100 focus:outline-none focus:border-[#8B5E86]"
                   />
                 )}
               </div>
             </div>
 
-            <div className="p-4 sm:p-5 border-t border-[#E7E0DA] bg-[#FAF8F5] flex items-center justify-end space-x-2.5">
+            <div className="p-4 sm:p-5 border-t border-white/[0.08] bg-[#1A1918] flex items-center justify-end space-x-2.5">
               <button
                 type="button"
                 onClick={() => setIsNewCardModalOpen(false)}
-                className="px-4 py-2 rounded-lg border border-[#E7E0DA] hover:bg-white text-xs font-medium text-[#292624] cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-white/[0.08] hover:bg-[#141312] text-xs font-medium text-stone-100 cursor-pointer"
               >
                 Cancel
               </button>
@@ -1414,14 +1414,14 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
           aria-modal="true"
         >
           <div
-            className="relative max-w-2xl max-h-[85vh] bg-white rounded-xl overflow-hidden shadow-2xl p-2 animate-scaleUp"
+            className="relative max-w-2xl max-h-[85vh] bg-[#141312] rounded-xl overflow-hidden shadow-2xl p-2 animate-scaleUp"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between p-2 border-b border-[#E7E0DA] mb-2">
-              <span className="font-serif font-bold text-sm text-[#292624]">{previewZoomImage.title}</span>
+            <div className="flex items-center justify-between p-2 border-b border-white/[0.08] mb-2">
+              <span className="font-serif font-bold text-sm text-stone-100">{previewZoomImage.title}</span>
               <button
                 onClick={() => setPreviewZoomImage(null)}
-                className="p-1 rounded-md hover:bg-[#FAF8F5] text-[#77716F] hover:text-[#292624] cursor-pointer"
+                className="p-1 rounded-md hover:bg-[#1A1918] text-stone-400 hover:text-stone-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

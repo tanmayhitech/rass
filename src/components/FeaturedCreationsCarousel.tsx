@@ -6,6 +6,7 @@ import { ProductCard } from './ProductCard';
 interface FeaturedCreationsCarouselProps {
   products: Product[];
   wishlistIds: string[];
+  cartProductIds?: string[];
   onToggleWishlist: (product: Product) => void;
   onSelectProduct: (product: Product) => void;
   onAddToCart: (product: Product, quantity: number) => void;
@@ -15,6 +16,7 @@ interface FeaturedCreationsCarouselProps {
 export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps> = ({
   products,
   wishlistIds,
+  cartProductIds = [],
   onToggleWishlist,
   onSelectProduct,
   onAddToCart,
@@ -276,6 +278,7 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
               <ProductCard
                 product={product}
                 isWishlisted={wishlistIds.includes(product.id)}
+                isInCart={cartProductIds.includes(product.id)}
                 onToggleWishlist={onToggleWishlist}
                 onSelectProduct={handleCardClick}
                 onAddToCart={onAddToCart}

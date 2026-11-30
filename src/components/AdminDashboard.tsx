@@ -54,7 +54,9 @@ import {
   Loader2,
   Copy,
   Smartphone,
-  Monitor
+  Monitor,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { 
   Product, 
@@ -107,6 +109,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 }) => {
   // Navigation State
   const [activeTab, setActiveTab] = useState<AdminNavTab>('overview');
+  const [adminTheme, setAdminTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      const saved = localStorage.getItem('rass_admin_theme');
+      return saved === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+  const isDark = adminTheme === 'dark';
+
+  const toggleAdminTheme = () => {
+    const next = adminTheme === 'dark' ? 'light' : 'dark';
+    setAdminTheme(next);
+    try {
+      localStorage.setItem('rass_admin_theme', next);
+    } catch (e) {
+      console.warn('Failed to persist admin theme:', e);
+    }
+  };
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isDiagnosticsOpen, setIsDiagnosticsOpen] = useState(false);
@@ -893,16 +914,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   return (
-    <div className="flex h-screen bg-[#FAF8F5] text-[#292624] font-sans antialiased overflow-hidden selection:bg-[#E2D5E5] selection:text-[#292624]">
+    <div className={`flex h-screen font-sans antialiased overflow-hidden transition-colors duration-200 ${
+      isDark 
+        ? 'admin-theme-dark bg-[#0C0B0A] text-[#EDE8E1] selection:bg-[#8E6D87]/40 selection:text-white' 
+        : 'admin-theme-light bg-[#F8F6F2] text-[#1E1B18] selection:bg-[#8E6D87]/20 selection:text-[#1E1B18]'
+    }`}>
       
       {/* Toast Notification */}
       {notification && (
         <div className={`fixed top-5 right-5 z-50 px-4 py-3 rounded-lg shadow-subtle border text-xs font-medium flex items-center space-x-2.5 animate-slideDown ${
           notification.type === 'error'
-            ? 'bg-[#FDF2F0] border-[#F8D4CF] text-[#8F3B30]'
-            : 'bg-[#EEF3EC] border-[#D3E0CE] text-[#3B5432]'
+            ? 'bg-[#FDF2F0] border-[#F8D4CF] text-rose-300'
+            : 'bg-[#EEF3EC] border-[#D3E0CE] text-emerald-300'
         }`}>
-          {notification.type === 'error' ? <AlertTriangle className="w-4 h-4 shrink-0 text-[#8F3B30]" /> : <CheckCircle className="w-4 h-4 shrink-0 text-[#3B5432]" />}
+          {notification.type === 'error' ? <AlertTriangle className="w-4 h-4 shrink-0 text-rose-300" /> : <CheckCircle className="w-4 h-4 shrink-0 text-emerald-300" />}
           <span>{notification.message}</span>
         </div>
       )}
@@ -913,7 +938,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {isMobileMenuOpen && (
         <div 
           onClick={() => setIsMobileMenuOpen(false)}
-          className="fixed inset-0 bg-black/60 z-50 md:hidden backdrop-blur-xs transition-opacity duration-200"
+          className="fixed inset-0 bg-black/80 z-50 md:hidden backdrop-blur-xs transition-opacity duration-200"
           aria-hidden="true"
         />
       )}
@@ -937,7 +962,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
             <button
               onClick={() => setIsMobileMenuOpen(false)}
-              className="p-1.5 rounded-md text-[#9E9793] hover:text-[#FAF8F5] hover:bg-[#2B2724] transition-colors cursor-pointer"
+              className="p-1.5 rounded-md text-stone-500 hover:text-[#FAF8F5] hover:bg-[#2B2724] transition-colors cursor-pointer"
               aria-label="Close menu"
             >
               <X className="w-5 h-5" />
@@ -967,11 +992,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-[#2B2724] text-[#FAF8F5] font-semibold border-l-2 border-[#B49A6C]'
-                      : 'text-[#9E9793] hover:bg-[#272320] hover:text-[#FAF8F5]'
+                      : 'text-stone-500 hover:bg-[#272320] hover:text-[#FAF8F5]'
                   }`}
                 >
                   <div className="flex items-center space-x-3">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-[#B49A6C]' : 'text-[#77716F]'}`} />
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-[#C5A880]' : 'text-stone-400'}`} />
                     <span className="text-xs">{item.label}</span>
                   </div>
                   {item.badge && (
@@ -998,10 +1023,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <span>Back to Storefront</span>
           </button>
 
-          <div className="px-3 py-2 rounded-lg bg-[#161413] border border-[#2D2926] text-xs text-[#9E9793] flex items-center justify-between">
+          <div className="px-3 py-2 rounded-lg bg-[#161413] border border-[#2D2926] text-xs text-stone-500 flex items-center justify-between">
             <div>
               <span className="font-medium text-[#FAF8F5] block">Store Console</span>
-              <span className="text-[10px] text-[#B49A6C]">Live & Secure</span>
+              <span className="text-[10px] text-[#C5A880]">Live & Secure</span>
             </div>
             <button
               onClick={() => {
@@ -1009,7 +1034,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 showNotification('Store data refreshed');
               }}
               title="Refresh Data"
-              className="p-1.5 rounded text-[#9E9793] hover:text-[#FAF8F5] transition-colors cursor-pointer"
+              className="p-1.5 rounded text-stone-500 hover:text-[#FAF8F5] transition-colors cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -1039,12 +1064,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             ) : (
               <div className="w-full flex justify-center py-1">
-                <Sparkles className="w-4 h-4 text-[#B49A6C]" />
+                <Sparkles className="w-4 h-4 text-[#C5A880]" />
               </div>
             )}
             <button
               onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              className="p-1 rounded text-[#9E9793] hover:text-[#FAF8F5] transition-colors cursor-pointer"
+              className="p-1 rounded text-stone-500 hover:text-[#FAF8F5] transition-colors cursor-pointer"
               title="Toggle sidebar"
             >
               <Sliders className="w-3.5 h-3.5" />
@@ -1071,12 +1096,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-md transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-[#2B2724] text-[#FAF8F5] font-medium border-l-2 border-[#B49A6C]'
-                      : 'text-[#9E9793] hover:bg-[#272320] hover:text-[#FAF8F5]'
+                      : 'text-stone-500 hover:bg-[#272320] hover:text-[#FAF8F5]'
                   }`}
                   title={item.label}
                 >
                   <div className="flex items-center space-x-2.5">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-[#B49A6C]' : 'text-[#77716F]'}`} />
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-[#C5A880]' : 'text-stone-400'}`} />
                     {!isSidebarCollapsed && <span>{item.label}</span>}
                   </div>
                   {!isSidebarCollapsed && item.badge && (
@@ -1101,18 +1126,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </button>
 
           {!isSidebarCollapsed && (
-            <div className="px-3 py-2 rounded-md bg-[#161413] border border-[#2D2926] text-[11px] text-[#9E9793] flex items-center justify-between">
+            <div className="px-3 py-2 rounded-md bg-[#161413] border border-[#2D2926] text-[11px] text-stone-500 flex items-center justify-between">
               <div>
                 <span className="font-medium text-[#FAF8F5] block">Store Console</span>
-                <span className="text-[10px] text-[#B49A6C]">Live & Secure</span>
+                <span className="text-[10px] text-[#C5A880]">Live & Secure</span>
               </div>
               <button
                 type="button"
                 onClick={() => refreshAllData(true)}
                 title="Refresh Live Data"
-                className="p-1 text-[#9E9793] hover:text-[#FAF8F5] transition-colors cursor-pointer"
+                className="p-1 text-stone-500 hover:text-[#FAF8F5] transition-colors cursor-pointer"
               >
-                <RefreshCw className={`w-3 h-3 ${isSyncingCloud ? 'animate-spin text-[#B49A6C]' : ''}`} />
+                <RefreshCw className={`w-3 h-3 ${isSyncingCloud ? 'animate-spin text-[#C5A880]' : ''}`} />
               </button>
             </div>
           )}
@@ -1125,44 +1150,88 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div className="flex-1 flex flex-col overflow-hidden relative">
         
         {/* Minimal Clean Top Toolbar */}
-        <header className="h-14 bg-white border-b border-[#E7E0DA] px-3 sm:px-6 flex items-center justify-between shrink-0">
+        <header className={`h-16 px-4 sm:px-6 flex items-center justify-between shrink-0 z-20 backdrop-blur-md border-b transition-colors duration-200 ${
+          isDark ? 'bg-[#100F0E]/95 border-white/[0.08]' : 'bg-white/95 border-[#E8E2D9]'
+        }`}>
           <div className="flex items-center space-x-2 sm:space-x-3">
             {/* Mobile Hamburger Toggle */}
             <button
               onClick={() => setIsMobileMenuOpen(true)}
-              className="md:hidden p-1.5 -ml-1 rounded-lg text-[#292624] hover:bg-[#FAF8F5] cursor-pointer transition-colors"
+              className={`md:hidden p-2 -ml-1.5 rounded-xl cursor-pointer transition-colors ${
+                isDark ? 'text-stone-100 hover:bg-white/[0.06]' : 'text-[#1E1B18] hover:bg-[#F5F2EC]'
+              }`}
               aria-label="Open navigation menu"
             >
-              <Menu className="w-5 h-5 text-[#292624]" />
+              <Menu className="w-5 h-5" />
             </button>
 
             {/* Mobile Wordmark Pill */}
-            <div className="md:hidden flex items-center pr-2 border-r border-[#E7E0DA]">
+            <div className={`md:hidden flex items-center pr-2 border-r ${isDark ? 'border-white/[0.08]' : 'border-[#E8E2D9]'}`}>
               <img
                 src={getOptimizedImageUrl('/images/Rass by Ridhima Wordmark.png')}
                 alt="Rass"
-                className="h-4 sm:h-5 w-auto object-contain"
+                className={`h-4 sm:h-5 w-auto object-contain ${isDark ? 'brightness-0 invert' : ''}`}
                 loading="eager"
                 {...({ fetchpriority: "high" } as any)}
                 decoding="async"
               />
             </div>
 
-            <h2 className="text-xs sm:text-sm font-semibold text-[#292624] capitalize tracking-wide truncate max-w-[130px] sm:max-w-none">
-              {activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media Manager' : activeTab === 'products' ? 'Products & Stock' : activeTab.replace('_', ' ')}
-            </h2>
+            <div>
+              <div className={`hidden sm:flex items-center space-x-1.5 text-[10px] uppercase tracking-widest font-mono font-medium ${
+                isDark ? 'text-stone-400' : 'text-[#8C847E]'
+              }`}>
+                <span>Console</span>
+                <span>/</span>
+                <span className={isDark ? 'text-[#C5A880] font-semibold' : 'text-[#8E6D87] font-semibold'}>Workspace</span>
+              </div>
+              <h2 className={`text-xs sm:text-sm font-serif font-bold capitalize tracking-wide truncate max-w-[130px] sm:max-w-none ${
+                isDark ? 'text-white' : 'text-[#1E1B18]'
+              }`}>
+                {activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media Manager' : activeTab === 'products' ? 'Products & Stock' : activeTab.replace('_', ' ')}
+              </h2>
+            </div>
           </div>
 
           <div className="flex items-center space-x-2 sm:space-x-3">
+            {/* Light / Dark Mode Toggle */}
+            <button
+              type="button"
+              onClick={toggleAdminTheme}
+              className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
+                isDark
+                  ? 'border-white/[0.1] bg-white/[0.06] hover:bg-white/[0.12] text-stone-200'
+                  : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
+              }`}
+              title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              aria-label="Toggle admin color theme"
+            >
+              {isDark ? (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-[#C5A880]" />
+                  <span className="hidden sm:inline">Light Mode</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5 text-[#8E6D87]" />
+                  <span className="hidden sm:inline">Dark Mode</span>
+                </>
+              )}
+            </button>
+
             {(activeTab === 'orders' || activeTab === 'overview') && (
               <button
                 onClick={() => {
                   setManualOrderForm(prev => ({ ...prev, productId: products[0]?.id || '' }));
                   setIsManualOrderModalOpen(true);
                 }}
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-md bg-[#292624] hover:bg-[#1C1A18] text-white text-xs font-medium cursor-pointer transition-colors shadow-xs"
+                className={`inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-sm ${
+                  isDark
+                    ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
+                    : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
+                }`}
               >
-                <Plus className="w-3.5 h-3.5 text-[#B49A6C]" />
+                <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                 <span className="hidden sm:inline">Create Order</span>
                 <span className="sm:hidden text-xs">Order</span>
               </button>
@@ -1174,9 +1243,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setNewProductForm(getInitialProductForm());
                   setIsNewProductModalOpen(true);
                 }}
-                className="inline-flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-md bg-[#292624] hover:bg-[#1C1A18] text-white text-xs font-medium cursor-pointer transition-colors shadow-xs"
+                className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-sm ${
+                  isDark
+                    ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
+                    : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
+                }`}
               >
-                <Plus className="w-3.5 h-3.5 text-[#B49A6C]" />
+                <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                 <span className="hidden sm:inline">Add Product</span>
                 <span className="sm:hidden text-xs">Add</span>
               </button>
@@ -1185,9 +1258,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {activeTab === 'coupons' && (
               <button
                 onClick={() => setIsNewCouponModalOpen(true)}
-                className="inline-flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-md bg-[#292624] hover:bg-[#1C1A18] text-white text-xs font-medium cursor-pointer transition-colors shadow-xs"
+                className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-sm ${
+                  isDark
+                    ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
+                    : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
+                }`}
               >
-                <Plus className="w-3.5 h-3.5 text-[#B49A6C]" />
+                <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                 <span className="hidden sm:inline">Create Coupon</span>
                 <span className="sm:hidden text-xs">New</span>
               </button>
@@ -1195,39 +1272,51 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <button
               onClick={() => AnalyticsService.downloadLedgerCSV(orders)}
-              className="inline-flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-md border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-xs font-medium text-[#292624] cursor-pointer transition-colors shadow-xs"
+              className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors shadow-2xs ${
+                isDark
+                  ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
+                  : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
+              }`}
             >
-              <Download className="w-3.5 h-3.5 text-[#77716F]" />
+              <Download className="w-3.5 h-3.5 text-stone-400" />
               <span className="hidden sm:inline">Export CSV</span>
               <span className="sm:hidden text-xs">CSV</span>
             </button>
 
             {/* Sleek System Health & Diagnostic Quick Triggers */}
-            <div className="hidden sm:flex items-center space-x-1.5 bg-[#FAF8F5] p-1 rounded-xl border border-[#E7E0DA]">
+            <div className={`hidden sm:flex items-center space-x-1.5 p-1 rounded-xl border ${
+              isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-[#FAF6F2] border-[#EFE5D8]'
+            }`}>
               <button
                 onClick={() => setIsDiagnosticsOpen(true)}
-                className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg hover:bg-white text-[11px] font-medium text-[#77716F] hover:text-[#292624] cursor-pointer transition-all shadow-2xs"
+                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-all shadow-2xs ${
+                  isDark ? 'text-stone-300 hover:text-white hover:bg-white/[0.08]' : 'text-[#77716F] hover:text-[#1E1B18] hover:bg-white'
+                }`}
                 title="PostgreSQL database diagnostics & RLS status"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 <span>DB Online</span>
               </button>
 
               <button
                 onClick={handleSendTestEmail}
                 disabled={isSendingTestMail}
-                className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg hover:bg-white text-[11px] font-medium text-[#77716F] hover:text-[#292624] cursor-pointer transition-all shadow-2xs disabled:opacity-40"
+                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-all shadow-2xs disabled:opacity-40 ${
+                  isDark ? 'text-stone-300 hover:text-white hover:bg-white/[0.08]' : 'text-[#77716F] hover:text-[#1E1B18] hover:bg-white'
+                }`}
                 title="Send test status email via Resend"
               >
-                <Mail className="w-3 h-3 text-[#A783A2]" />
+                <Mail className="w-3 h-3 text-[#C5A880]" />
                 <span>{isSendingTestMail ? 'Sending...' : 'Mail Test'}</span>
               </button>
             </div>
 
             {/* Admin User Pill */}
-            <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 bg-[#FAF8F5] rounded-md border border-[#E7E0DA] text-xs">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#B49A6C]" />
-              <span className="font-medium text-[#292624] truncate max-w-[130px]" title={currentUser?.email || 'admin@rassbyriddhima.com'}>
+            <div className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs ${
+              isDark ? 'bg-white/[0.04] border-white/[0.08] text-stone-200' : 'bg-[#FAF6F2] border-[#E8E2D9] text-[#1E1B18]'
+            }`}>
+              <ShieldCheck className="w-3.5 h-3.5 text-[#C5A880]" />
+              <span className="font-medium truncate max-w-[130px]" title={currentUser?.email || 'admin@rassbyriddhima.com'}>
                 {currentUser?.email ? currentUser.email.split('@')[0] : 'admin'}
               </span>
             </div>
@@ -1240,7 +1329,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onLogout();
                   }
                 }}
-                className="inline-flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-md border border-[#E7E0DA] bg-white hover:bg-red-50 hover:border-red-200 text-xs font-medium text-[#77716F] hover:text-red-700 cursor-pointer transition-colors shadow-xs"
+                className="inline-flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-md border border-white/[0.08] bg-[#141312] hover:bg-red-50 hover:border-red-200 text-xs font-medium text-stone-400 hover:text-red-700 cursor-pointer transition-colors shadow-xs"
                 title="Log Out"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -1262,26 +1351,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-6">
               
               {/* 1. Serene Executive Greeting Banner */}
-              <div className="bg-white rounded-2xl border border-[#E7E0DA] shadow-2xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className={`rounded-2xl border shadow-2xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+              }`}>
                 <div className="flex items-center space-x-3.5">
-                  <div className="w-12 h-12 rounded-xl bg-[#FAF8F5] border border-[#E7E0DA] flex items-center justify-center shrink-0 p-2 shadow-2xs">
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 p-2 shadow-2xs border transition-colors ${
+                    isDark ? 'bg-[#1A1918] border-white/[0.08]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
+                  }`}>
                     <img
                       src={getOptimizedImageUrl('/images/Rass by Ridhima Wordmark.png')}
                       alt="Rass by Riddhima"
-                      className="w-full h-auto object-contain select-none"
+                      className={`w-full h-auto object-contain select-none transition-all ${
+                        isDark ? 'brightness-0 invert opacity-95' : 'opacity-90'
+                      }`}
                     />
                   </div>
                   <div>
-                    <div className="flex items-center space-x-2.5">
-                      <h2 className="text-base sm:text-lg font-serif font-bold text-[#292624]">
+                    <div className="flex items-center space-x-2.5 flex-wrap gap-y-1">
+                      <h2 className={`text-base sm:text-lg font-serif font-bold whitespace-nowrap ${
+                        isDark ? 'text-white' : 'text-[#1E1B18]'
+                      }`}>
                         Store Overview
                       </h2>
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold whitespace-nowrap shrink-0 ${
+                        isDark 
+                          ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' 
+                          : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      }`}>
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                         <span>Storefront Live</span>
                       </span>
                     </div>
-                    <p className="text-xs text-[#77716F] mt-0.5">
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                       Real-time snapshot of your jewellery sales, orders, and stock.
                     </p>
                   </div>
@@ -1294,17 +1395,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       setNewProductForm(getInitialProductForm());
                       setIsNewProductModalOpen(true);
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#292624] hover:bg-[#1C1A18] text-white text-xs font-semibold cursor-pointer transition-all shadow-xs active:scale-95 flex items-center space-x-1.5"
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs active:scale-95 flex items-center space-x-1.5 ${
+                      isDark
+                        ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110 font-bold'
+                        : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
+                    }`}
                   >
-                    <Plus className="w-3.5 h-3.5 text-[#B49A6C]" />
+                    <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                     <span>Add Product</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onBackToStore()}
-                    className="px-4 py-2 rounded-xl border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-xs font-semibold text-[#292624] cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5"
+                    className={`px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5 ${
+                      isDark
+                        ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
+                        : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
+                    }`}
                   >
-                    <ExternalLink className="w-3.5 h-3.5 text-[#77716F]" />
+                    <ExternalLink className="w-3.5 h-3.5 opacity-70" />
                     <span>View Storefront</span>
                   </button>
                 </div>
@@ -1314,82 +1423,122 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 
                 {/* 1. Today's Net Sales */}
-                <div className="p-5 bg-white rounded-2xl border border-[#E7E0DA] shadow-2xs hover:border-[#B49A6C]/40 hover:shadow-subtle transition-all duration-300 flex flex-col justify-between space-y-3">
-                  <div className="flex items-center justify-between text-[#77716F]">
-                    <span className="text-[10.5px] uppercase font-bold tracking-wider">Today's Sales</span>
-                    <div className="w-8 h-8 rounded-xl bg-[#FAF5EC] border border-[#EFE3CF] flex items-center justify-center text-[#B49A6C]">
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
+                  isDark 
+                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
+                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
+                }`}>
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Today's Sales</span>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
+                      isDark
+                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
+                    }`}>
                       <DollarSign className="w-4 h-4" />
                     </div>
                   </div>
                   <div>
-                    <span className="text-2xl sm:text-3xl font-bold font-mono text-[#292624] tracking-tight block">
+                    <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight block ${
+                      isDark ? 'text-white' : 'text-[#1E1B18]'
+                    }`}>
                       ₹{metrics.netSalesToday.toLocaleString('en-IN')}
                     </span>
-                    <span className="text-[11px] text-[#77716F] mt-1 block">
+                    <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                       Gross sales: ₹{metrics.grossSalesToday.toLocaleString('en-IN')}
                     </span>
                   </div>
                 </div>
 
                 {/* 2. Total Captured Revenue */}
-                <div className="p-5 bg-white rounded-2xl border border-[#E7E0DA] shadow-2xs hover:border-[#B49A6C]/40 hover:shadow-subtle transition-all duration-300 flex flex-col justify-between space-y-3">
-                  <div className="flex items-center justify-between text-[#77716F]">
-                    <span className="text-[10.5px] uppercase font-bold tracking-wider">Total Sales</span>
-                    <div className="w-8 h-8 rounded-xl bg-[#FAF5EC] border border-[#EFE3CF] flex items-center justify-center text-[#B49A6C]">
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
+                  isDark 
+                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
+                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
+                }`}>
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Total Sales</span>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
+                      isDark
+                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
+                    }`}>
                       <ShieldCheck className="w-4 h-4" />
                     </div>
                   </div>
                   <div>
-                    <span className="text-2xl sm:text-3xl font-bold font-mono text-[#292624] tracking-tight block">
+                    <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight block ${
+                      isDark ? 'text-white' : 'text-[#1E1B18]'
+                    }`}>
                       ₹{metrics.paidRevenueTotal.toLocaleString('en-IN')}
                     </span>
-                    <span className="text-[11px] text-[#77716F] mt-1 block">
+                    <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                       Across all {orders.length} orders
                     </span>
                   </div>
                 </div>
 
                 {/* 3. Total Orders */}
-                <div className="p-5 bg-white rounded-2xl border border-[#E7E0DA] shadow-2xs hover:border-[#B49A6C]/40 hover:shadow-subtle transition-all duration-300 flex flex-col justify-between space-y-3">
-                  <div className="flex items-center justify-between text-[#77716F]">
-                    <span className="text-[10.5px] uppercase font-bold tracking-wider">Total Orders</span>
-                    <div className="w-8 h-8 rounded-xl bg-[#FAF5EC] border border-[#EFE3CF] flex items-center justify-center text-[#B49A6C]">
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
+                  isDark 
+                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
+                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
+                }`}>
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Total Orders</span>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
+                      isDark
+                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
+                    }`}>
                       <ShoppingCart className="w-4 h-4" />
                     </div>
                   </div>
                   <div>
-                    <span className="text-2xl sm:text-3xl font-bold font-mono text-[#292624] tracking-tight block">
-                      {metrics.totalOrdersCount} <span className="text-sm font-normal text-[#77716F] font-sans">orders</span>
+                    <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight block ${
+                      isDark ? 'text-white' : 'text-[#1E1B18]'
+                    }`}>
+                      {metrics.totalOrdersCount} <span className={`text-sm font-normal font-sans ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>orders</span>
                     </span>
-                    <span className="text-[11px] text-[#77716F] mt-1 block">
+                    <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                       Avg. order: ₹{metrics.averageOrderValue.toLocaleString('en-IN')}
                     </span>
                   </div>
                 </div>
 
                 {/* 4. Ready Stock on Hand */}
-                <div className="p-5 bg-white rounded-2xl border border-[#E7E0DA] shadow-2xs hover:border-[#B49A6C]/40 hover:shadow-subtle transition-all duration-300 flex flex-col justify-between space-y-3">
-                  <div className="flex items-center justify-between text-[#77716F]">
-                    <span className="text-[10.5px] uppercase font-bold tracking-wider">Stock on Hand</span>
-                    <div className="w-8 h-8 rounded-xl bg-[#FAF5EC] border border-[#EFE3CF] flex items-center justify-center text-[#B49A6C]">
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
+                  isDark 
+                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
+                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
+                }`}>
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Stock on Hand</span>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
+                      isDark
+                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
+                    }`}>
                       <Package className="w-4 h-4" />
                     </div>
                   </div>
                   <div>
                     <div className="flex items-baseline space-x-1.5">
-                      <span className="text-2xl sm:text-3xl font-bold font-mono text-[#292624] tracking-tight">
+                      <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight ${
+                        isDark ? 'text-white' : 'text-[#1E1B18]'
+                      }`}>
                         {stockValuation.totalUnits}
                       </span>
-                      <span className="text-xs text-[#77716F]">pieces</span>
+                      <span className={`text-xs ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>pieces</span>
                     </div>
-                    <div className="text-[11px] text-[#77716F] mt-1 flex items-center justify-between">
+                    <div className={`text-[11px] mt-1 flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                       <span>Val: ₹{stockValuation.retailValuation.toLocaleString('en-IN')}</span>
                       {stockValuation.lowStockSKUs > 0 ? (
-                        <span className="text-[#8F3B30] font-semibold">
+                        <span className="text-rose-400 font-semibold">
                           {stockValuation.lowStockSKUs} low
                         </span>
                       ) : (
-                        <span className="text-emerald-700 font-semibold">Healthy</span>
+                        <span className="text-emerald-500 font-semibold">Healthy</span>
                       )}
                     </div>
                   </div>
@@ -1399,16 +1548,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               {/* 3. Action Required Notice Strip (Atelier Attention) */}
               {(orders.filter(o => o.status === 'Processing').length > 0 || stockValuation.lowStockSKUs > 0) && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-[#FDFBF7] border border-[#E9DFD1] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs text-xs">
+                <div className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs text-xs transition-colors ${
+                  isDark
+                    ? 'bg-amber-950/20 border-amber-800/40 text-stone-200'
+                    : 'bg-amber-50/70 border-amber-200 text-stone-800'
+                }`}>
                   <div className="flex items-center space-x-3.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#F6EFE6] border border-[#E5DACB] text-[#9E6D28] flex items-center justify-center shrink-0">
+                    <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                      isDark ? 'bg-amber-900/30 border-amber-700/50 text-amber-400' : 'bg-amber-100/80 border-amber-300 text-amber-800'
+                    }`}>
                       <AlertTriangle className="w-4 h-4" />
                     </div>
                     <div className="space-y-0.5">
-                      <span className="font-semibold text-xs text-[#292624] uppercase tracking-wider block">
+                      <span className={`font-semibold text-xs uppercase tracking-wider block ${
+                        isDark ? 'text-amber-300' : 'text-amber-900'
+                      }`}>
                         Action Required Today
                       </span>
-                      <p className="text-[11px] text-[#77716F]">
+                      <p className={`text-[11.5px] ${isDark ? 'text-stone-300' : 'text-stone-600'}`}>
                         {orders.filter(o => o.status === 'Processing').length > 0 && (
                           <span>{orders.filter(o => o.status === 'Processing').length} order{orders.filter(o => o.status === 'Processing').length === 1 ? '' : 's'} waiting to be packed &amp; shipped. </span>
                         )}
@@ -1427,7 +1584,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           setActiveTab('orders');
                           setOrderStatusFilter('Processing');
                         }}
-                        className="px-4 py-2 rounded-xl bg-[#292624] text-white text-xs font-semibold cursor-pointer hover:bg-black transition-all shadow-xs"
+                        className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs ${
+                          isDark 
+                            ? 'bg-[#C5A880] text-[#0C0B0A] hover:bg-[#D4BC96]' 
+                            : 'bg-[#181615] text-white hover:bg-[#8E6D87]'
+                        }`}
                       >
                         Pack Orders →
                       </button>
@@ -1439,7 +1600,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           setActiveTab('products');
                           setProductSortBy('stock_asc');
                         }}
-                        className="px-4 py-2 rounded-xl border border-[#DCD5CB] bg-white text-[#292624] text-xs font-semibold cursor-pointer hover:bg-[#FAF8F5] transition-all shadow-2xs"
+                        className={`px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
+                          isDark
+                            ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
+                            : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
+                        }`}
                       >
                         View Low Stock →
                       </button>
@@ -1447,33 +1612,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
               )}
-
-              {/* 4. Two-Column Calm Split: Recent Orders (Left) + Top Creation & Quick Shortcuts (Right) */}
+{/* 4. Two-Column Calm Split: Recent Orders (Left) + Top Creation & Quick Shortcuts (Right) */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
                 {/* LEFT COLUMN (2 Cols): Recent Customer Orders */}
-                <div className="lg:col-span-2 bg-white rounded-2xl border border-[#E7E0DA] shadow-2xs p-5 sm:p-6 flex flex-col justify-between space-y-4">
+                <div className="lg:col-span-2 bg-[#141312] rounded-2xl border border-white/[0.08] shadow-2xs p-5 sm:p-6 flex flex-col justify-between space-y-4">
                   <div>
-                    <div className="flex items-center justify-between pb-3.5 border-b border-[#F2ECE5]">
+                    <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.06]">
                       <div>
-                        <h3 className="font-semibold text-xs text-[#292624] uppercase tracking-wider">
+                        <h3 className="font-semibold text-xs text-stone-100 uppercase tracking-wider">
                           Recent Customer Orders
                         </h3>
-                        <p className="text-[11px] text-[#77716F] mt-0.5">
+                        <p className="text-[11px] text-stone-400 mt-0.5">
                           Latest purchases from website &amp; concierge
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setActiveTab('orders')}
-                        className="text-xs font-semibold text-[#B49A6C] hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[#C5A880] hover:underline cursor-pointer"
                       >
                         View All Orders →
                       </button>
                     </div>
 
                     {/* Calm Orders List */}
-                    <div className="divide-y divide-[#F2ECE5] text-xs mt-1">
+                    <div className="divide-y divide-white/[0.06] text-xs mt-1">
                       {orders.slice(0, 4).map((o) => {
                         const snapshots = o.itemSnapshots && o.itemSnapshots.length > 0 ? o.itemSnapshots : [];
                         const safeItems = Array.isArray(o.items) ? o.items : [];
@@ -1491,31 +1655,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setActiveTab('orders');
                               setOrderSearch(o.id);
                             }}
-                            className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#FAF8F5] px-3 rounded-xl transition-all cursor-pointer group"
+                            className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#1A1918] px-3 rounded-xl transition-all cursor-pointer group"
                             title="Click to view full order details in Orders tab"
                           >
                             <div className="space-y-0.5">
                               <div className="flex items-center space-x-2">
-                                <span className="font-semibold text-sm text-[#292624] group-hover:text-[#B49A6C] transition-colors">{o.customerName}</span>
+                                <span className="font-semibold text-sm text-stone-100 group-hover:text-[#C5A880] transition-colors">{o.customerName}</span>
                                 <span className="text-[#C2BCB6]">•</span>
-                                <span className="text-[#77716F]">{o.city}</span>
+                                <span className="text-stone-400">{o.city}</span>
                                 <span className="text-[#C2BCB6]">•</span>
-                                <span className="font-mono text-xs text-[#9E9792]">{o.id}</span>
+                                <span className="font-mono text-xs text-stone-500">{o.id}</span>
                               </div>
-                              <p className="text-[11px] text-[#77716F] truncate max-w-md">
+                              <p className="text-[11px] text-stone-400 truncate max-w-md">
                                 {pieceCount} piece{pieceCount !== 1 ? 's' : ''} {pieceTitles ? `(${pieceTitles})` : ''} • {o.date}
                               </p>
                             </div>
 
                             <div className="flex items-center space-x-3 shrink-0">
-                              <span className="font-bold text-sm font-mono text-[#292624]">
+                              <span className="font-bold text-sm font-mono text-stone-100">
                                 ₹{o.total.toLocaleString('en-IN')}
                               </span>
                               <span className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold uppercase ${
-                                o.status === 'Delivered' ? 'bg-[#EEF3EC] text-[#3B5432] border border-[#D3E0CE]' :
-                                o.status === 'Shipped' ? 'bg-[#F5F0F5] text-[#694868] border border-[#E5D7E5]' :
-                                o.status === 'Cancelled' ? 'bg-[#FDF2F0] text-[#8F3B30] border border-[#F8D4CF]' :
-                                'bg-[#FAF5EC] text-[#785E2F] border border-[#EFE3CF]'
+                                o.status === 'Delivered' ? 'bg-[#EEF3EC] text-emerald-300 border border-[#D3E0CE]' :
+                                o.status === 'Shipped' ? 'bg-[#F5F0F5] text-[#C4A5C2] border border-[#E5D7E5]' :
+                                o.status === 'Cancelled' ? 'bg-[#FDF2F0] text-rose-300 border border-[#F8D4CF]' :
+                                'bg-[#1C1814] text-[#E0C086] border border-[#EFE3CF]'
                               }`}>
                                 {o.status}
                               </span>
@@ -1526,36 +1690,46 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-[#F2ECE5]">
+                  <div className="pt-3 border-t border-white/[0.06]">
                     <button
                       type="button"
                       onClick={() => setActiveTab('orders')}
-                      className="w-full py-2.5 rounded-xl border border-[#E7E0DA] bg-[#FAF8F5] hover:bg-white text-xs font-semibold text-[#292624] text-center cursor-pointer transition-all shadow-2xs hover:shadow-xs"
+                      className="w-full py-2.5 rounded-xl border border-white/[0.08] bg-[#1A1918] hover:bg-[#141312] text-xs font-semibold text-stone-100 text-center cursor-pointer transition-all shadow-2xs hover:shadow-xs"
                     >
                       Open Full Customer Orders Console ({orders.length} total orders) →
                     </button>
                   </div>
                 </div>
 
-                {/* RIGHT COLUMN (1 Col): Dynamic Operations Pulse & Atelier Command */}
-                <div className="space-y-4">
+                {/* RIGHT COLUMN (1 Col): Executive Atelier Operations & Performance */}
+                <div className="space-y-5">
                   
-                  {/* 1. ACTION REQUIRED: Real-Time Order Operations */}
+                  {/* 1. OPERATIONS PULSE: Fulfillment & Dispatch Radar */}
                   {(() => {
                     const pendingDispatch = orders.filter(
                       o => o.status === 'Processing' || (o.paymentStatus === 'captured' && o.fulfilmentStatus !== 'delivered' && o.fulfilmentStatus !== 'cancelled')
                     );
                     const pendingPayment = orders.filter(o => o.paymentStatus === 'pending');
                     const hasAction = pendingDispatch.length > 0 || pendingPayment.length > 0;
+                    const sortedByStock = [...products].sort((a, b) => (a.stockCount ?? 0) - (b.stockCount ?? 0));
+                    const lowestPiece = sortedByStock[0];
+                    const stockRemaining = lowestPiece ? (lowestPiece.stockCount ?? 0) : 0;
 
                     return (
-                      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs p-4.5 space-y-3">
-                        <div className="flex items-center justify-between pb-2 border-b border-[#F1F5F9]">
-                          <div className="flex items-center space-x-1.5">
-                            <span className={`w-2 h-2 rounded-full ${hasAction ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
-                            <span className="text-[10.5px] uppercase font-bold tracking-wider text-[#18181B]">
-                              Action Required
-                            </span>
+                      <div className={`rounded-2xl border shadow-subtle p-5 space-y-4 transition-colors ${
+                        isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+                      }`}>
+                        {/* Header */}
+                        <div className={`flex items-center justify-between pb-3 border-b ${
+                          isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
+                        }`}>
+                          <div className="flex items-center space-x-2">
+                            <span className={`w-2 h-2 rounded-full ${hasAction ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}`} />
+                            <h3 className={`text-xs font-mono font-bold uppercase tracking-wider ${
+                              isDark ? 'text-white' : 'text-[#1E1B18]'
+                            }`}>
+                              Operations Pulse
+                            </h3>
                           </div>
                           <button
                             type="button"
@@ -1563,91 +1737,94 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setActiveTab('orders');
                               setOrderStatusFilter('Processing');
                             }}
-                            className="text-[11px] font-semibold text-[#64748B] hover:text-[#18181B] cursor-pointer"
+                            className={`text-[11px] font-semibold hover:underline cursor-pointer ${
+                              isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
+                            }`}
                           >
                             Orders Console →
                           </button>
                         </div>
 
-                        {hasAction ? (
-                          <div className="space-y-2">
-                            {pendingDispatch.length > 0 && (
+                        {/* Fulfillment Section */}
+                        <div className="space-y-2.5">
+                          {hasAction ? (
+                            <>
+                              {pendingDispatch.length > 0 && (
+                                <div className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
+                                  isDark 
+                                    ? 'bg-amber-950/30 border-amber-800/40 text-amber-200' 
+                                    : 'bg-amber-50/70 border-amber-200 text-amber-900'
+                                }`}>
+                                  <div className="flex items-center space-x-2.5 min-w-0">
+                                    <Truck className="w-4 h-4 text-amber-500 shrink-0" />
+                                    <div className="truncate">
+                                      <span className="font-semibold text-xs block">
+                                        {pendingDispatch.length} Orders Need Packing
+                                      </span>
+                                      <span className={`text-[10.5px] block truncate ${isDark ? 'text-amber-300/70' : 'text-amber-800/70'}`}>
+                                        Payment captured • Ready for dispatch
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveTab('orders');
+                                      setOrderStatusFilter('Processing');
+                                    }}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all shrink-0 ${
+                                      isDark
+                                        ? 'bg-[#C5A880] text-[#0C0B0A] hover:bg-[#D4BC96]'
+                                        : 'bg-[#181615] text-white hover:bg-[#8E6D87]'
+                                    }`}
+                                  >
+                                    Pack Now
+                                  </button>
+                                </div>
+                              )}
+                              {pendingPayment.length > 0 && (
+                                <div className={`px-3 py-2 rounded-lg border flex items-center justify-between text-xs ${
+                                  isDark ? 'bg-white/[0.03] border-white/[0.06] text-stone-400' : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#78716C]'
+                                }`}>
+                                  <span>{pendingPayment.length} orders awaiting payment</span>
+                                  <span className="font-mono text-[11px] font-medium opacity-80">Patron Pending</span>
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className={`p-3 rounded-xl border flex items-center space-x-2 text-xs ${
+                              isDark ? 'bg-emerald-950/30 border-emerald-800/40 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            }`}>
+                              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                              <span>All customer orders fulfilled & dispatched.</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Critical Stock Alert Row */}
+                        {lowestPiece && (
+                          <div className={`pt-3 border-t ${isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'}`}>
+                            <div className="flex items-center justify-between mb-2">
+                              <span className={`text-[10.5px] font-mono uppercase font-bold tracking-wider ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                                Critical Stock Radar
+                              </span>
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setActiveTab('orders');
-                                  setOrderStatusFilter('Processing');
+                                  setActiveTab('products');
+                                  setProductSortBy('stock_asc');
                                 }}
-                                className="w-full p-2.5 rounded-xl border border-amber-200/80 bg-amber-50/60 hover:bg-amber-50 text-left transition-all cursor-pointer flex items-center justify-between group"
+                                className={`text-[11px] font-semibold hover:underline cursor-pointer ${
+                                  isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
+                                }`}
                               >
-                                <div className="flex items-center space-x-2.5 min-w-0">
-                                  <Truck className="w-4 h-4 text-amber-600 shrink-0" />
-                                  <div className="truncate">
-                                    <span className="font-semibold text-xs text-[#18181B] block">
-                                      {pendingDispatch.length} Orders Need Dispatch
-                                    </span>
-                                    <span className="text-[10.5px] text-[#64748B] block truncate">
-                                      Payment confirmed • Package & ship
-                                    </span>
-                                  </div>
-                                </div>
-                                <span className="text-[10.5px] font-bold text-amber-700 bg-white px-2 py-0.5 rounded-md border border-amber-200 shrink-0">
-                                  Ship Now
-                                </span>
+                                Manage Stock →
                               </button>
-                            )}
-                            {pendingPayment.length > 0 && (
-                              <div className="p-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between text-[11px] text-[#64748B]">
-                                <span>{pendingPayment.length} Orders pending payment</span>
-                                <span className="font-mono font-medium text-[#18181B]">Awaiting patron</span>
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 flex items-center space-x-2.5 text-xs text-emerald-800">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                            <div>
-                              <span className="font-semibold block text-[11.5px]">All Dispatches Clear</span>
-                              <span className="text-[10.5px] text-emerald-700">All customer orders have been fulfilled.</span>
                             </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                  {/* 2. LOWEST STOCK: Restock Radar */}
-                  {(() => {
-                    const sortedByStock = [...products].sort((a, b) => (a.stockCount ?? 0) - (b.stockCount ?? 0));
-                    const lowestPiece = sortedByStock[0];
-                    const criticalCount = products.filter(p => (p.stockCount ?? 0) <= (p.lowStockThreshold ?? 1)).length;
-                    const stockRemaining = lowestPiece ? (lowestPiece.stockCount ?? 0) : 0;
-
-                    return (
-                      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs p-4.5 space-y-3">
-                        <div className="flex items-center justify-between pb-2 border-b border-[#F1F5F9]">
-                          <div className="flex items-center space-x-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                            <span className="text-[10.5px] uppercase font-bold tracking-wider text-[#18181B]">
-                              Lowest Stock Radar
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTab('products');
-                              setProductSortBy('stock_asc');
-                            }}
-                            className="text-[11px] font-semibold text-[#64748B] hover:text-[#18181B] cursor-pointer"
-                          >
-                            Manage Stock →
-                          </button>
-                        </div>
-
-                        {lowestPiece ? (
-                          <div className="space-y-2.5">
-                            <div className="flex items-center space-x-3 p-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                              <div className="w-12 h-12 max-w-[48px] max-h-[48px] rounded-lg overflow-hidden bg-white border border-[#E2E8F0] shrink-0">
+                            <div className={`p-2.5 rounded-xl border flex items-center space-x-3 ${
+                              isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
+                            }`}>
+                              <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-white/[0.08]">
                                 <img
                                   src={getOptimizedImageUrl(lowestPiece.image)}
                                   alt={lowestPiece.name}
@@ -1655,221 +1832,127 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <span className="font-semibold text-xs text-[#18181B] block truncate">
+                                <span className={`font-semibold text-xs block truncate ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
                                   {lowestPiece.name}
                                 </span>
-                                <span className="text-[10.5px] text-[#64748B] block truncate">
+                                <span className={`text-[10.5px] block truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                                   {lowestPiece.categoryDisplay} • ₹{lowestPiece.price.toLocaleString('en-IN')}
                                 </span>
-                                <div className="flex items-center space-x-2 pt-0.5">
-                                  <span className={`text-[10.5px] font-bold font-mono px-1.5 py-0.5 rounded ${stockRemaining <= 1 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'}`}>
-                                    {stockRemaining === 0 ? 'Out of Stock' : `Only ${stockRemaining} left`}
-                                  </span>
-                                  <span className="text-[10px] text-[#64748B]">
-                                    (Threshold: {lowestPiece.lowStockThreshold ?? 1})
-                                  </span>
-                                </div>
                               </div>
+                              <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold font-mono shrink-0 ${
+                                stockRemaining <= 1
+                                  ? isDark ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40' : 'bg-rose-50 text-rose-800 border border-rose-200'
+                                  : isDark ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'bg-amber-50 text-amber-800 border border-amber-200'
+                              }`}>
+                                {stockRemaining === 0 ? 'Out of Stock' : `${stockRemaining} Left`}
+                              </span>
                             </div>
-                            {criticalCount > 1 && (
-                              <p className="text-[10.5px] text-[#64748B] text-center">
-                                <span className="font-semibold text-[#18181B]">{criticalCount - 1} other pieces</span> nearing depletion threshold.
-                              </p>
-                            )}
                           </div>
-                        ) : (
-                          <p className="text-xs text-[#64748B]">Inventory balances healthy across catalog.</p>
                         )}
                       </div>
                     );
                   })()}
 
-                  {/* 3. MOST SOLD: Velocity Leader */}
+                  {/* 2. VELOCITY LEADER: #1 Most Sold Creation */}
                   {performance && performance[0] && (
-                    <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs p-4.5 space-y-3">
-                      <div className="flex items-center justify-between pb-2 border-b border-[#F1F5F9]">
-                        <div className="flex items-center space-x-1.5">
-                          <TrendingUp className="w-3.5 h-3.5 text-[#B49A6C]" />
-                          <span className="text-[10.5px] uppercase font-bold tracking-wider text-[#18181B]">
-                            #1 Most Sold Creation
-                          </span>
+                    <div className={`rounded-2xl border shadow-subtle p-5 space-y-3 transition-colors ${
+                      isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+                    }`}>
+                      <div className={`flex items-center justify-between pb-2.5 border-b ${
+                        isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
+                      }`}>
+                        <div className="flex items-center space-x-2">
+                          <TrendingUp className="w-4 h-4 text-[#C5A880]" />
+                          <h3 className={`text-xs font-mono font-bold uppercase tracking-wider ${
+                            isDark ? 'text-white' : 'text-[#1E1B18]'
+                          }`}>
+                            #1 Top Performing Creation
+                          </h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveTab('performance')}
-                          className="text-[11px] font-semibold text-[#64748B] hover:text-[#18181B] cursor-pointer"
+                          className={`text-[11px] font-semibold hover:underline cursor-pointer ${
+                            isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
+                          }`}
                         >
                           Rankings →
                         </button>
                       </div>
 
-                      <div className="flex items-center space-x-3.5">
-                        <div className="w-14 h-14 max-w-[56px] max-h-[56px] rounded-xl overflow-hidden bg-stone-100 border border-[#E2E8F0] shrink-0">
+                      <div className={`p-3 rounded-xl border flex items-center space-x-3.5 ${
+                        isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
+                      }`}>
+                        <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-white/[0.08]">
                           <img
                             src={getOptimizedImageUrl(performance[0].imageUrl)}
                             alt={performance[0].productTitle}
                             className="w-full h-full object-cover"
                           />
                         </div>
-                        <div className="space-y-0.5 truncate flex-1 min-w-0">
-                          <span className="font-semibold text-xs text-[#18181B] block truncate">
+                        <div className="flex-1 min-w-0 space-y-0.5">
+                          <span className={`font-semibold text-xs block truncate ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
                             {performance[0].productTitle}
                           </span>
-                          <span className="text-[11px] text-[#64748B] capitalize block truncate">
+                          <span className={`text-[11px] capitalize block truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                             {performance[0].category.replace('-', ' ')}
                           </span>
-                          <div className="flex items-center justify-between pt-0.5">
-                            <span className="font-mono font-bold text-xs text-[#18181B]">
+                          <div className="flex items-center justify-between pt-1">
+                            <span className={`font-mono font-bold text-xs ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
                               ₹{performance[0].netRevenue.toLocaleString('en-IN')}
                             </span>
-                            <span className="text-[10.5px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60 font-mono">
-                              {performance[0].unitsSold} sold
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono ${
+                              isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            }`}>
+                              {performance[0].unitsSold} Sold
                             </span>
                           </div>
                         </div>
                       </div>
                     </div>
                   )}
-
-                  {/* 4. ATELIER QUICK ACTIONS: Charcoal & White Clean Shortcuts */}
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs p-4.5 space-y-3">
-                    <span className="text-[10.5px] uppercase font-bold tracking-wider text-[#18181B] block pb-2 border-b border-[#F1F5F9]">
-                      Atelier Quick Shortcuts
-                    </span>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      
-                      {/* Shortcut 1: + Add New Creation */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNewProductForm(getInitialProductForm());
-                          setIsNewProductModalOpen(true);
-                        }}
-                        className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white text-left transition-all cursor-pointer flex flex-col justify-between space-y-1.5 group hover:border-[#18181B] hover:shadow-2xs"
-                      >
-                        <div className="w-7 h-7 rounded-lg bg-neutral-900 text-white flex items-center justify-center shrink-0">
-                          <Plus className="w-3.5 h-3.5" />
-                        </div>
-                        <div>
-                          <span className="font-semibold text-[#18181B] block text-[11.5px] group-hover:text-black">
-                            + Add Creation
-                          </span>
-                          <span className="text-[10px] text-[#64748B] block truncate">
-                            Publish new piece
-                          </span>
-                        </div>
-                      </button>
-
-                      {/* Shortcut 2: + Create Client Order */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setManualOrderForm(prev => ({ ...prev, productId: products[0]?.id || '' }));
-                          setIsManualOrderModalOpen(true);
-                        }}
-                        className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white text-left transition-all cursor-pointer flex flex-col justify-between space-y-1.5 group hover:border-[#18181B] hover:shadow-2xs"
-                      >
-                        <div className="w-7 h-7 rounded-lg bg-neutral-900 text-white flex items-center justify-center shrink-0">
-                          <ShoppingCart className="w-3.5 h-3.5" />
-                        </div>
-                        <div>
-                          <span className="font-semibold text-[#18181B] block text-[11.5px] group-hover:text-black">
-                            + Client Order
-                          </span>
-                          <span className="text-[10px] text-[#64748B] block truncate">
-                            WhatsApp concierge
-                          </span>
-                        </div>
-                      </button>
-
-                      {/* Shortcut 3: Products & Stock */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab('products');
-                          setProductSortBy('stock_asc');
-                        }}
-                        className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white text-left transition-all cursor-pointer flex flex-col justify-between space-y-1.5 group hover:border-[#18181B] hover:shadow-2xs"
-                      >
-                        <div className="w-7 h-7 rounded-lg bg-[#E2E8F0] text-[#18181B] flex items-center justify-center shrink-0">
-                          <Package className="w-3.5 h-3.5" />
-                        </div>
-                        <div>
-                          <span className="font-semibold text-[#18181B] block text-[11.5px] group-hover:text-black">
-                            Stock Balances
-                          </span>
-                          <span className="text-[10px] text-[#64748B] block truncate">
-                            {stockValuation.totalUnits} pieces
-                          </span>
-                        </div>
-                      </button>
-
-                      {/* Shortcut 4: Export Ledger CSV */}
-                      <button
-                        type="button"
-                        onClick={() => AnalyticsService.downloadLedgerCSV(orders)}
-                        className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white text-left transition-all cursor-pointer flex flex-col justify-between space-y-1.5 group hover:border-[#18181B] hover:shadow-2xs"
-                      >
-                        <div className="w-7 h-7 rounded-lg bg-[#E2E8F0] text-[#18181B] flex items-center justify-center shrink-0">
-                          <Download className="w-3.5 h-3.5" />
-                        </div>
-                        <div>
-                          <span className="font-semibold text-[#18181B] block text-[11.5px] group-hover:text-black">
-                            Export Ledger
-                          </span>
-                          <span className="text-[10px] text-[#64748B] block truncate">
-                            Instant tax Excel/CSV
-                          </span>
-                        </div>
-                      </button>
-
-                    </div>
-                  </div>
-
                 </div>
-
               </div>
-
             </div>
           )}
-{/* TAB: PRODUCTS & STOCK (UNIFIED MANAGEMENT WITH SORTING)           */}
+
           {/* ----------------------------------------------------------------- */}
           {(activeTab === 'products' || (activeTab as string) === 'inventory') && (
             <div className="space-y-6">
               
               {/* Top Stock Valuation & Health Summary Bar */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 sm:p-5 bg-white rounded-2xl border border-[#E7E0DA] shadow-2xs text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 sm:p-5 bg-[#141312] rounded-2xl border border-white/[0.08] shadow-2xs text-xs">
                 <div>
-                  <span className="text-[#77716F] block font-semibold uppercase text-[10.5px] tracking-wider">
+                  <span className="text-stone-400 block font-semibold uppercase text-[10.5px] tracking-wider">
                     Total Pieces in Stock
                   </span>
-                  <span className="text-xl sm:text-2xl font-bold text-[#292624] mt-0.5 block font-mono">
+                  <span className="text-xl sm:text-2xl font-bold text-stone-100 mt-0.5 block font-mono">
                     {stockValuation.totalUnits} pcs
                   </span>
-                  <span className="text-[11px] text-[#77716F] mt-0.5 block">
+                  <span className="text-[11px] text-stone-400 mt-0.5 block">
                     Across all {products.length} live catalog designs
                   </span>
                 </div>
 
                 <div>
-                  <span className="text-[#77716F] block font-semibold uppercase text-[10.5px] tracking-wider">
+                  <span className="text-stone-400 block font-semibold uppercase text-[10.5px] tracking-wider">
                     Total Stock Value
                   </span>
-                  <span className="text-xl sm:text-2xl font-bold text-[#292624] mt-0.5 block font-mono">
+                  <span className="text-xl sm:text-2xl font-bold text-stone-100 mt-0.5 block font-mono">
                     ₹{stockValuation.retailValuation.toLocaleString('en-IN')}
                   </span>
-                  <span className="text-[11px] text-[#77716F] mt-0.5 block">
+                  <span className="text-[11px] text-stone-400 mt-0.5 block">
                     Current retail value of available jewellery
                   </span>
                 </div>
 
                 <div>
-                  <span className="text-[#77716F] block font-semibold uppercase text-[10.5px] tracking-wider">
+                  <span className="text-stone-400 block font-semibold uppercase text-[10.5px] tracking-wider">
                     Low Stock Alerts
                   </span>
                   <div className="flex items-center space-x-2 mt-0.5">
                     <span className={`text-xl sm:text-2xl font-bold font-mono ${
-                      stockValuation.lowStockSKUs > 0 ? 'text-[#8F3B30]' : 'text-emerald-700'
+                      stockValuation.lowStockSKUs > 0 ? 'text-rose-300' : 'text-emerald-700'
                     }`}>
                       {stockValuation.lowStockSKUs} {stockValuation.lowStockSKUs === 1 ? 'piece' : 'pieces'}
                     </span>
@@ -1880,14 +1963,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold border transition-all cursor-pointer ${
                           productSortBy === 'stock_asc'
                             ? 'bg-[#8F3B30] text-white border-[#8F3B30]'
-                            : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                            : 'bg-amber-950/60 text-amber-300 border-amber-800/40 hover:bg-amber-100'
                         }`}
                       >
                         {productSortBy === 'stock_asc' ? 'Sorting: Least Stock First' : 'Show Low Stock First'}
                       </button>
                     )}
                   </div>
-                  <span className="text-[11px] text-[#77716F] mt-0.5 block">
+                  <span className="text-[11px] text-stone-400 mt-0.5 block">
                     {stockValuation.lowStockSKUs > 0
                       ? 'Designs with 3 or fewer units remaining'
                       : 'All jewellery pieces are well-stocked'}
@@ -1896,22 +1979,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Product Filters & Sorting Bar */}
-              <div className="p-4 bg-white rounded-2xl border border-[#E7E0DA] shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="p-4 bg-[#141312] rounded-2xl border border-white/[0.08] shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
                 
                 {/* Search Input */}
                 <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#77716F]" />
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
                   <input
                     type="text"
                     placeholder="Search by name, SKU or code..."
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C] transition-colors"
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C] transition-colors"
                   />
                   {productSearch && (
                     <button
                       onClick={() => setProductSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#77716F] hover:text-[#292624]"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-100"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1922,11 +2005,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="flex flex-wrap items-center gap-3">
                   {/* Category Filter */}
                   <div className="flex items-center space-x-1.5">
-                    <span className="text-[#77716F] font-semibold uppercase text-[10.5px] tracking-wider">Category:</span>
+                    <span className="text-stone-400 font-semibold uppercase text-[10.5px] tracking-wider">Category:</span>
                     <select
                       value={productCategoryFilter}
                       onChange={(e) => setProductCategoryFilter(e.target.value)}
-                      className="border border-[#E7E0DA] rounded-xl px-3 py-1.5 bg-white text-[#292624] focus:outline-none focus:border-[#B49A6C] font-medium cursor-pointer"
+                      className="border border-white/[0.08] rounded-xl px-3 py-1.5 bg-[#141312] text-stone-100 focus:outline-none focus:border-[#B49A6C] font-medium cursor-pointer"
                     >
                       <option value="all">All Categories</option>
                       <option value="rings">Rings</option>
@@ -1946,11 +2029,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   {/* Status Filter */}
                   <div className="flex items-center space-x-1.5">
-                    <span className="text-[#77716F] font-semibold uppercase text-[10.5px] tracking-wider">Status:</span>
+                    <span className="text-stone-400 font-semibold uppercase text-[10.5px] tracking-wider">Status:</span>
                     <select
                       value={productStatusFilter}
                       onChange={(e) => setProductStatusFilter(e.target.value)}
-                      className="border border-[#E7E0DA] rounded-xl px-3 py-1.5 bg-white text-[#292624] focus:outline-none focus:border-[#B49A6C] font-medium cursor-pointer"
+                      className="border border-white/[0.08] rounded-xl px-3 py-1.5 bg-[#141312] text-stone-100 focus:outline-none focus:border-[#B49A6C] font-medium cursor-pointer"
                     >
                       <option value="all">All Statuses</option>
                       <option value="published">Published</option>
@@ -1961,11 +2044,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   {/* Sort By Filter (USER REQUEST: sort by least unit and max) */}
                   <div className="flex items-center space-x-1.5">
-                    <span className="text-[#77716F] font-semibold uppercase text-[10.5px] tracking-wider">Sort:</span>
+                    <span className="text-stone-400 font-semibold uppercase text-[10.5px] tracking-wider">Sort:</span>
                     <select
                       value={productSortBy}
                       onChange={(e) => setProductSortBy(e.target.value as any)}
-                      className="border border-[#E7E0DA] rounded-xl px-3 py-1.5 bg-white text-[#292624] focus:outline-none focus:border-[#B49A6C] font-semibold cursor-pointer"
+                      className="border border-white/[0.08] rounded-xl px-3 py-1.5 bg-[#141312] text-stone-100 focus:outline-none focus:border-[#B49A6C] font-semibold cursor-pointer"
                     >
                       <option value="default">Default (Newest)</option>
                       <option value="stock_asc">Least Units First (Low Stock)</option>
@@ -1979,10 +2062,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Products Table */}
-              <div className="bg-white rounded-2xl border border-[#E7E0DA] shadow-subtle overflow-hidden">
+              <div className="bg-[#141312] rounded-2xl border border-white/[0.08] shadow-subtle overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs min-w-[700px]">
-                    <thead className="bg-[#FAF8F5] text-[#77716F] uppercase font-semibold text-[11px] tracking-wider border-b border-[#E7E0DA]">
+                    <thead className="bg-[#1A1918] text-stone-400 uppercase font-semibold text-[11px] tracking-wider border-b border-white/[0.08]">
                       <tr>
                         <th className="py-3 px-4">Design &amp; SKU</th>
                         <th className="py-3 px-4">Category</th>
@@ -1990,7 +2073,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => setProductSortBy(prev => prev === 'price_asc' ? 'price_desc' : 'price_asc')}
-                            className="flex items-center space-x-1 uppercase hover:text-[#292624] cursor-pointer"
+                            className="flex items-center space-x-1 uppercase hover:text-stone-100 cursor-pointer"
                           >
                             <span>Selling Price</span>
                             {productSortBy === 'price_asc' && <span>↑</span>}
@@ -2001,11 +2084,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => setProductSortBy(prev => prev === 'stock_asc' ? 'stock_desc' : 'stock_asc')}
-                            className="flex items-center space-x-1 uppercase hover:text-[#292624] cursor-pointer"
+                            className="flex items-center space-x-1 uppercase hover:text-stone-100 cursor-pointer"
                             title="Click to sort by stock units"
                           >
                             <span>Stock on Hand</span>
-                            {productSortBy === 'stock_asc' && <span className="text-[#8F3B30] font-bold">↑ (Least First)</span>}
+                            {productSortBy === 'stock_asc' && <span className="text-rose-300 font-bold">↑ (Least First)</span>}
                             {productSortBy === 'stock_desc' && <span className="text-emerald-700 font-bold">↓ (Most First)</span>}
                           </button>
                         </th>
@@ -2013,16 +2096,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E7E0DA]">
+                    <tbody className="divide-y divide-white/[0.08]">
                       {paginatedProducts.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="py-12 text-center text-[#77716F]">
+                          <td colSpan={6} className="py-12 text-center text-stone-400">
                             No designs found matching your search or filters.
                           </td>
                         </tr>
                       ) : (
                         paginatedProducts.map((p) => (
-                          <tr key={p.id} className="hover:bg-[#FAF8F5]/60 transition-colors">
+                          <tr key={p.id} className="hover:bg-[#1A1918]/60 transition-colors">
                             <td className="py-3.5 px-4 flex items-center space-x-3">
                               <img
                                 src={getOptimizedImageUrl(p.cleanImage || p.image)}
@@ -2030,15 +2113,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 loading="lazy"
                                 decoding="async"
                                 onError={(e) => handleImageError(e, p.cleanImage || p.image)}
-                                className="w-11 h-11 rounded-xl object-cover bg-stone-100 border border-[#E7E0DA] shrink-0"
+                                className="w-11 h-11 rounded-xl object-cover bg-stone-100 border border-white/[0.08] shrink-0"
                               />
                               <div>
-                                <span className="font-semibold text-[#292624] block">{p.name}</span>
-                                <span className="text-[10px] text-[#77716F] font-mono">{p.sku || p.id}</span>
+                                <span className="font-semibold text-stone-100 block">{p.name}</span>
+                                <span className="text-[10px] text-stone-400 font-mono">{p.sku || p.id}</span>
                               </div>
                             </td>
-                            <td className="py-3.5 px-4 uppercase text-[#77716F] font-medium">{p.categoryDisplay}</td>
-                            <td className="py-3.5 px-4 font-bold text-[#292624]">₹{p.price.toLocaleString('en-IN')}</td>
+                            <td className="py-3.5 px-4 uppercase text-stone-400 font-medium">{p.categoryDisplay}</td>
+                            <td className="py-3.5 px-4 font-bold text-stone-100">₹{p.price.toLocaleString('en-IN')}</td>
                             <td className="py-3.5 px-4">
                               <div className="flex items-center space-x-1.5">
                                 <button
@@ -2049,16 +2132,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   }}
                                   disabled={(p.stockCount ?? 0) <= 0}
                                   title="Deduct 1 piece"
-                                  className="w-7 h-7 rounded-lg border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] disabled:opacity-30 text-[#292624] flex items-center justify-center font-bold text-xs cursor-pointer transition-colors active:scale-95 shadow-2xs"
+                                  className="w-7 h-7 rounded-lg border border-white/[0.08] bg-[#141312] hover:bg-[#1A1918] disabled:opacity-30 text-stone-100 flex items-center justify-center font-bold text-xs cursor-pointer transition-colors active:scale-95 shadow-2xs"
                                 >
                                   -
                                 </button>
                                 <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold font-mono ${
                                   (p.stockCount ?? 0) === 0
-                                    ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                                    ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40'
                                     : (p.stockCount ?? 0) <= 3
-                                    ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                                    : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                    ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40'
+                                    : 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40'
                                 }`}>
                                   {p.stockCount ?? 0} {p.stockCount === 1 ? 'unit' : 'units'}
                                 </span>
@@ -2069,7 +2152,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     if (v) handleQuickStockStep(v, 1);
                                   }}
                                   title="Add 1 piece"
-                                  className="w-7 h-7 rounded-lg border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-[#292624] flex items-center justify-center font-bold text-xs cursor-pointer transition-colors active:scale-95 shadow-2xs"
+                                  className="w-7 h-7 rounded-lg border border-white/[0.08] bg-[#141312] hover:bg-[#1A1918] text-stone-100 flex items-center justify-center font-bold text-xs cursor-pointer transition-colors active:scale-95 shadow-2xs"
                                 >
                                   +
                                 </button>
@@ -2077,8 +2160,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </td>
                             <td className="py-3.5 px-4">
                               <span className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold uppercase ${
-                                p.status === 'published' ? 'bg-[#EEF3EC] text-[#3B5432] border border-[#D3E0CE]' :
-                                p.status === 'archived' ? 'bg-[#F2EFEA] text-[#6E6761] border border-[#E4DFD8]' : 'bg-[#FAF5EC] text-[#785E2F] border border-[#EFE3CF]'
+                                p.status === 'published' ? 'bg-[#EEF3EC] text-emerald-300 border border-[#D3E0CE]' :
+                                p.status === 'archived' ? 'bg-[#F2EFEA] text-[#6E6761] border border-[#E4DFD8]' : 'bg-[#1C1814] text-[#E0C086] border border-[#EFE3CF]'
                               }`}>
                                 {p.status || 'published'}
                               </span>
@@ -2088,7 +2171,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleToggleProductStatus(p)}
-                                  className="px-2.5 py-1 rounded-lg border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-[11px] font-medium text-[#292624] transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg border border-white/[0.08] bg-[#141312] hover:bg-[#1A1918] text-[11px] font-medium text-stone-100 transition-colors cursor-pointer"
                                 >
                                   {p.status === 'published' ? 'Deactivate' : 'Publish'}
                                 </button>
@@ -2096,7 +2179,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   type="button"
                                   onClick={() => handleArchiveProduct(p)}
                                   title="Archive product"
-                                  className="p-1.5 rounded-lg hover:bg-[#FAF8F5] text-[#77716F] hover:text-[#B49A6C] transition-colors cursor-pointer"
+                                  className="p-1.5 rounded-lg hover:bg-[#1A1918] text-stone-400 hover:text-[#C5A880] transition-colors cursor-pointer"
                                 >
                                   <Archive className="w-3.5 h-3.5" />
                                 </button>
@@ -2104,7 +2187,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   type="button"
                                   onClick={() => handleDeleteProductSafely(p)}
                                   title="Safe delete"
-                                  className="p-1.5 rounded-lg hover:bg-[#FDF2F0] text-[#8F3B30] transition-colors cursor-pointer"
+                                  className="p-1.5 rounded-lg hover:bg-[#FDF2F0] text-rose-300 transition-colors cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -2119,17 +2202,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* Pagination Controls */}
                 {filteredProducts.length > PRODUCTS_PER_PAGE && (
-                  <div className="p-4 border-t border-[#E7E0DA] flex items-center justify-between text-xs text-[#77716F]">
+                  <div className="p-4 border-t border-white/[0.08] flex items-center justify-between text-xs text-stone-400">
                     <span>
                       Showing {Math.min((productPage - 1) * PRODUCTS_PER_PAGE + 1, filteredProducts.length)} to{' '}
                       {Math.min(productPage * PRODUCTS_PER_PAGE, filteredProducts.length)} of{' '}
-                      <span className="font-semibold text-[#292624]">{filteredProducts.length}</span> designs
+                      <span className="font-semibold text-stone-100">{filteredProducts.length}</span> designs
                     </span>
                     <div className="flex items-center space-x-1.5">
                       <button
                         onClick={() => setProductPage(prev => Math.max(1, prev - 1))}
                         disabled={productPage === 1}
-                        className="px-3 py-1 rounded-lg border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] disabled:opacity-40 disabled:cursor-not-allowed font-medium text-[#292624] transition-colors cursor-pointer"
+                        className="px-3 py-1 rounded-lg border border-white/[0.08] bg-[#141312] hover:bg-[#1A1918] disabled:opacity-40 disabled:cursor-not-allowed font-medium text-stone-100 transition-colors cursor-pointer"
                       >
                         Previous
                       </button>
@@ -2139,7 +2222,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <button
                         onClick={() => setProductPage(prev => Math.min(totalProductPages, prev + 1))}
                         disabled={productPage === totalProductPages}
-                        className="px-3 py-1 rounded-lg border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] disabled:opacity-40 disabled:cursor-not-allowed font-medium text-[#292624] transition-colors cursor-pointer"
+                        className="px-3 py-1 rounded-lg border border-white/[0.08] bg-[#141312] hover:bg-[#1A1918] disabled:opacity-40 disabled:cursor-not-allowed font-medium text-stone-100 transition-colors cursor-pointer"
                       >
                         Next
                       </button>
@@ -2155,38 +2238,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {activeTab === 'orders' && (
             <div className="space-y-6">
               {/* Order Controls */}
-              <div className="p-4 bg-white rounded-xl border border-[#E7E0DA] shadow-subtle flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className={`p-4 rounded-2xl border shadow-subtle flex flex-wrap items-center justify-between gap-3 text-xs transition-colors ${
+                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+              }`}>
                 <div className="flex items-center space-x-3 w-full sm:w-auto">
                   <button
                     onClick={() => {
                       setManualOrderForm(prev => ({ ...prev, productId: products[0]?.id || '' }));
                       setIsManualOrderModalOpen(true);
                     }}
-                    className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-[#292624] hover:bg-[#1C1A18] text-white text-xs font-semibold cursor-pointer transition-colors shadow-xs shrink-0"
+                    className={`inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs shrink-0 ${
+                      isDark 
+                        ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110' 
+                        : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
+                    }`}
                   >
-                    <Plus className="w-3.5 h-3.5 text-[#B49A6C]" />
+                    <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                     <span>Create Client Order</span>
                   </button>
                 </div>
                 <div className="relative w-full sm:w-72">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#77716F]" />
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
                   <input
                     type="text"
                     placeholder="Search by Order ID, customer, phone..."
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-1.5 rounded border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                    className={`w-full pl-8 pr-3 py-2 rounded-xl border text-xs focus:outline-none transition-colors ${
+                      isDark 
+                        ? 'bg-[#1A1918] border-white/[0.1] text-white focus:border-[#C5A880]' 
+                        : 'bg-white border-[#E8E2D9] text-[#1E1B18] focus:border-[#1E1B18]'
+                    }`}
                   />
+                  {orderSearch && (
+                    <button
+                      onClick={() => setOrderSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-200"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex items-center space-x-2">
-                  <span className="text-[#77716F] font-semibold uppercase text-[11px] tracking-wider">Status:</span>
+                  <span className={`font-semibold uppercase text-[10.5px] tracking-wider ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>Status:</span>
                   <select
                     value={orderStatusFilter}
                     onChange={(e) => setOrderStatusFilter(e.target.value)}
-                    className="border border-[#E7E0DA] rounded px-2.5 py-1.5 bg-white text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                    className={`border rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                      isDark 
+                        ? 'bg-[#1A1918] border-white/[0.1] text-white focus:border-[#C5A880]' 
+                        : 'bg-white border-[#E8E2D9] text-[#1E1B18] focus:border-[#1E1B18]'
+                    }`}
                   >
-                    <option value="all">All Orders</option>
+                    <option value="all">All Orders ({orders.length})</option>
                     <option value="Processing">Processing</option>
                     <option value="Shipped">Shipped</option>
                     <option value="Delivered">Delivered</option>
@@ -2196,56 +2301,72 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Orders Table */}
-              <div className="bg-white rounded-lg border border-[#E7E0DA] shadow-subtle overflow-hidden">
+              <div className={`rounded-2xl border shadow-subtle overflow-hidden transition-colors ${
+                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+              }`}>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs min-w-[820px]">
-                    <thead className="bg-[#FAF8F5] text-[#77716F] uppercase font-semibold text-[11px] tracking-wider border-b border-[#E7E0DA]">
+                  <table className="w-full text-left text-xs min-w-[1040px]">
+                    <thead className={`text-[11px] font-mono uppercase tracking-wider border-b transition-colors ${
+                      isDark ? 'bg-[#181716] text-stone-400 border-white/[0.08]' : 'bg-[#F5F2EC] text-[#78716C] border-[#E8E2D9]'
+                    }`}>
                       <tr>
-                        <th className="py-2.5 px-4">Order ID & Date</th>
-                        <th className="py-2.5 px-4">Customer</th>
-                        <th className="py-2.5 px-4">Items</th>
-                        <th className="py-2.5 px-4">Paid Total</th>
-                        <th className="py-2.5 px-4">Payment</th>
-                        <th className="py-2.5 px-4">Fulfilment Status</th>
-                        <th className="py-2.5 px-4">Courier & AWB</th>
-                        <th className="py-2.5 px-4 text-right">Documents</th>
+                        <th className="py-3 px-4 whitespace-nowrap min-w-[170px]">Order ID & Date</th>
+                        <th className="py-3 px-4 min-w-[150px]">Customer</th>
+                        <th className="py-3 px-4 min-w-[200px]">Items</th>
+                        <th className="py-3 px-4 whitespace-nowrap font-mono min-w-[110px]">Paid Total</th>
+                        <th className="py-3 px-4 whitespace-nowrap min-w-[120px]">Payment</th>
+                        <th className="py-3 px-4 whitespace-nowrap min-w-[130px]">Fulfilment Status</th>
+                        <th className="py-3 px-4 whitespace-nowrap min-w-[150px]">Courier & AWB</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-right min-w-[150px]">Documents</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E7E0DA]">
+                    <tbody className={`divide-y transition-colors ${isDark ? 'divide-white/[0.06]' : 'divide-[#F2ECE5]'}`}>
                       {paginatedOrders.map((o) => (
-                        <tr key={o.id} className="hover:bg-[#FAF8F5]/60 transition-colors">
-                          <td className="py-3 px-4 font-mono font-medium text-[#292624]">
-                            {o.id}
-                            <div className="text-[10px] text-[#77716F] font-sans flex items-center space-x-1.5 mt-0.5">
-                              <span>{o.date}</span>
-                              <span className="text-[#C2BCB6]">•</span>
-                              <span className="font-semibold text-[#292624]">{o.orderTime || '02:30 PM'}</span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="font-semibold text-[#292624] block">{o.customerName}</span>
-                            <span className="text-[11px] text-[#77716F]">{o.city}, {o.state}</span>
-                          </td>
-                          <td className="py-3 px-4 text-[#77716F] max-w-[200px] truncate">
-                            {o.itemSnapshots?.map((s) => `${s.productTitle} (x${s.quantity})`).join(', ') ||
-                             (o.items || []).map((i) => `${i?.product?.name || 'Jewellery Design'} (x${i?.quantity || 1})`).join(', ') ||
-                             'Jewellery Order'}
-                          </td>
-                          <td className="py-3 px-4 font-bold text-[#292624]">₹{o.total.toLocaleString('en-IN')}</td>
-                          <td className="py-3 px-4">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
-                              o.paymentStatus === 'captured' ? 'bg-[#EEF3EC] text-[#3B5432] border border-[#D3E0CE]' :
-                              o.paymentStatus === 'refunded' ? 'bg-[#FDF2F0] text-[#8F3B30] border border-[#F8D4CF]' : 'bg-[#FAF5EC] text-[#785E2F] border border-[#EFE3CF]'
-                            }`}>
-                              {o.paymentStatus || 'CAPTURED'}
+                        <tr key={o.id} className={`transition-colors ${isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-[#FAF8F5]/80'}`}>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span className={`font-mono font-bold text-xs block tracking-tight ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                              {o.id}
+                            </span>
+                            <span className={`text-[11px] font-sans block mt-0.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                              {o.date} <span className="opacity-40">•</span> {o.orderTime || '02:30 PM'}
                             </span>
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3.5 px-4">
+                            <span className={`font-semibold text-xs block ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>{o.customerName}</span>
+                            <span className={`text-[11px] block mt-0.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>{o.city}, {o.state}</span>
+                          </td>
+                          <td className="py-3.5 px-4 max-w-[240px]">
+                            <span className={`text-xs block truncate ${isDark ? 'text-stone-300' : 'text-[#292624]'}`} title={o.itemSnapshots?.map((s) => `${s.productTitle} (x${s.quantity})`).join(', ') || 'Jewellery Order'}>
+                              {o.itemSnapshots?.map((s) => `${s.productTitle} (x${s.quantity})`).join(', ') ||
+                               (o.items || []).map((i) => `${i?.product?.name || 'Jewellery Design'} (x${i?.quantity || 1})`).join(', ') ||
+                               'Jewellery Order'}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-xs">
+                            <span className={isDark ? 'text-stone-100' : 'text-[#1E1B18]'}>₹{o.total.toLocaleString('en-IN')}</span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider uppercase inline-flex items-center gap-1.5 ${
+                              o.paymentStatus === 'captured'
+                                ? isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                : o.paymentStatus === 'refunded'
+                                ? isDark ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40' : 'bg-rose-50 text-rose-800 border border-rose-200'
+                                : isDark ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'bg-amber-50 text-amber-800 border border-amber-200'
+                            }`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${o.paymentStatus === 'captured' ? 'bg-emerald-400' : o.paymentStatus === 'refunded' ? 'bg-rose-400' : 'bg-amber-400'}`} />
+                              <span>{o.paymentStatus || 'CAPTURED'}</span>
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
                             <select
                               value={o.status}
                               disabled={o.status === 'Cancelled'}
                               onChange={(e) => handleUpdateOrderStatus(o.id, e.target.value as any)}
-                              className="border border-[#E7E0DA] rounded px-2 py-1 bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                              className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer border transition-colors ${
+                                isDark 
+                                  ? 'bg-[#181716] border-white/[0.1] text-stone-100 focus:border-[#C5A880]' 
+                                  : 'bg-white border-[#E8E2D9] text-[#1E1B18] focus:border-[#1E1B18]'
+                              }`}
                             >
                               <option value="Processing">Processing</option>
                               <option value="Shipped">Shipped</option>
@@ -2253,11 +2374,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <option value="Cancelled">Cancelled</option>
                             </select>
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
                             {o.awbNumber ? (
                               <div>
-                                <span className="font-mono text-[11px] font-semibold text-[#292624] block">{o.awbNumber}</span>
-                                <span className="text-[10px] text-[#77716F]">{o.courierPartner}</span>
+                                <span className={`font-mono text-[11px] font-semibold block ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>{o.awbNumber}</span>
+                                <span className={`text-[10px] block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>{o.courierPartner}</span>
                               </div>
                             ) : (
                               <button
@@ -2266,21 +2387,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setCourierPartner('Shiprocket Express');
                                   setAwbNumber(`SR-${o.id.replace('RASS-ORD-', '')}-IN`);
                                 }}
-                                className="text-[11px] font-semibold text-[#B49A6C] hover:underline cursor-pointer"
+                                className="text-[11px] font-semibold text-[#C5A880] hover:underline cursor-pointer"
                               >
                                 + Assign AWB
                               </button>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-3.5 px-4 whitespace-nowrap text-right">
                             <div className="flex items-center justify-end space-x-1.5">
                               {/* Open Invoice Preview Modal first */}
                               <button
                                 onClick={() => setPreviewInvoiceOrder(o)}
                                 title="View & Print Tax Invoice"
-                                className="px-2.5 py-1 rounded border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-[11px] font-medium text-[#292624] flex items-center space-x-1 cursor-pointer transition-colors"
+                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium flex items-center space-x-1 cursor-pointer transition-colors ${
+                                  isDark
+                                    ? 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.08] text-stone-200'
+                                    : 'bg-white hover:bg-[#F8F6F2] border-[#E8E2D9] text-[#1E1B18]'
+                                }`}
                               >
-                                <Printer className="w-3 h-3 text-[#77716F]" />
+                                <Printer className="w-3 h-3 text-stone-400" />
                                 <span>Invoice</span>
                               </button>
 
@@ -2288,35 +2413,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <button
                                 onClick={() => setPreviewCourierSlipOrder(o)}
                                 title="View & Print Courier Shipping Slip"
-                                className="px-2.5 py-1 rounded border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-[11px] font-medium text-[#292624] flex items-center space-x-1 cursor-pointer transition-colors"
+                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium flex items-center space-x-1 cursor-pointer transition-colors ${
+                                  isDark
+                                    ? 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.08] text-stone-200'
+                                    : 'bg-white hover:bg-[#F8F6F2] border-[#E8E2D9] text-[#1E1B18]'
+                                }`}
                               >
-                                <Truck className="w-3 h-3 text-[#77716F]" />
+                                <Truck className="w-3 h-3 text-stone-400" />
                                 <span>Slip</span>
                               </button>
+
                               {/* 1-Click WhatsApp Customer Contact */}
                               <button
                                 onClick={() => {
                                   const phoneClean = (o.phone || '').replace(/[^0-9]/g, '');
                                   const message = `Namaste ${o.customerName},\n\nThank you for choosing Rass by Riddhima.\nYour order *#${o.id}* is currently ${o.status}.\n\nItems:\n` +
                                     (o.itemSnapshots?.map(i => `• ${i.productTitle} (Qty: ${i.quantity})`).join('\n') || 'Demi-fine handcrafted jewellery') +
-                                    (o.awbNumber ? `\n\nCourier Partner: ${o.courierPartner || 'Express'}\nTracking Number: ${o.awbNumber}` : '') +
+                                    (o.awbNumber ? `\n\nCourier Partner: ${o.courierPartner || 'Express'}
+Tracking Number: ${o.awbNumber}` : '') +
                                     `\n\nWith love,\nTeam Rass by Riddhima`;
                                   const url = `https://wa.me/${phoneClean.startsWith('91') ? phoneClean : '91' + phoneClean}?text=${encodeURIComponent(message)}`;
                                   window.open(url, '_blank');
                                 }}
                                 title="Chat with Customer on WhatsApp"
-                                className="px-2 py-1 rounded border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-800 flex items-center space-x-1 cursor-pointer transition-colors"
+                                className="px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center space-x-1 cursor-pointer transition-colors"
                               >
-                                <Phone className="w-3 h-3 text-emerald-600" />
-                                <span className="hidden sm:inline">WhatsApp</span>
+                                <Phone className="w-3 h-3" />
+                                <span>WhatsApp</span>
                               </button>
-
 
                               {o.status !== 'Cancelled' && (
                                 <button
                                   onClick={() => handleCancelOrderWithRestock(o.id)}
                                   title="Cancel order & restock"
-                                  className="p-1 rounded hover:bg-[#FDF2F0] text-[#8F3B30] transition-colors cursor-pointer"
+                                  className="p-1 rounded hover:bg-[#FDF2F0] text-rose-300 transition-colors cursor-pointer"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                 </button>
@@ -2326,7 +2456,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <button
                                 onClick={() => handlePermanentlyDeleteOrder(o.id)}
                                 title="Permanently delete order"
-                                className="p-1 rounded hover:bg-red-50 text-[#8F3B30] hover:text-red-700 transition-colors cursor-pointer"
+                                className="p-1 rounded hover:bg-red-50 text-rose-300 hover:text-red-700 transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -2340,29 +2470,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* Orders Pagination Controls */}
                 {filteredOrders.length > ORDERS_PER_PAGE && (
-                  <div className="p-4 border-t border-[#E7E0DA] flex items-center justify-between text-xs text-[#77716F]">
+                  <div className="p-4 border-t border-white/[0.08] flex items-center justify-between text-xs text-stone-400">
                     <span>
                       Showing {Math.min((orderPage - 1) * ORDERS_PER_PAGE + 1, filteredOrders.length)} to{' '}
                       {Math.min(orderPage * ORDERS_PER_PAGE, filteredOrders.length)} of{' '}
-                      <span className="font-semibold text-[#292624]">{filteredOrders.length}</span> orders
+                      <span className="font-semibold text-stone-100">{filteredOrders.length}</span> orders
                     </span>
                     <div className="flex items-center space-x-1.5">
                       <button
                         type="button"
                         onClick={() => setOrderPage(prev => Math.max(1, prev - 1))}
                         disabled={orderPage === 1}
-                        className="px-3 py-1 rounded border border-[#E7E0DA] bg-white text-xs disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#FAF8F5] cursor-pointer"
+                        className="px-3 py-1 rounded border border-white/[0.08] bg-[#141312] text-xs disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#1A1918] cursor-pointer"
                       >
                         Previous
                       </button>
-                      <span className="px-2 text-xs font-medium text-[#292624]">
+                      <span className="px-2 text-xs font-medium text-stone-100">
                         Page {orderPage} of {totalOrderPages}
                       </span>
                       <button
                         type="button"
                         onClick={() => setOrderPage(prev => Math.min(totalOrderPages, prev + 1))}
                         disabled={orderPage === totalOrderPages}
-                        className="px-3 py-1 rounded border border-[#E7E0DA] bg-white text-xs disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#FAF8F5] cursor-pointer"
+                        className="px-3 py-1 rounded border border-white/[0.08] bg-[#141312] text-xs disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#1A1918] cursor-pointer"
                       >
                         Next
                       </button>
@@ -2391,31 +2521,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   : 'Flat 20% OFF • Min. cart ₹2,999';
 
                 return (
-                  <div className="bg-white rounded-3xl border border-[#E7E0DA] p-6 sm:p-8 space-y-6">
+                  <div className="bg-[#141312] rounded-3xl border border-white/[0.08] p-6 sm:p-8 space-y-6">
                     
                     {/* Header */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#E7E0DA]">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/[0.08]">
                       <div className="flex items-center space-x-3.5">
-                        <div className="w-10 h-10 rounded-xl bg-[#FAF5F9] border border-[#E2D5E5] flex items-center justify-center text-[#8B5E86] shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#1A1619] border border-[#E2D5E5] flex items-center justify-center text-[#8B5E86] shrink-0">
                           <Sparkles className="w-5 h-5 text-[#A783A2]" />
                         </div>
                         <div>
                           <div className="flex items-center space-x-3">
-                            <h3 className="font-serif text-lg sm:text-xl font-bold text-[#292624]">
+                            <h3 className="font-serif text-lg sm:text-xl font-bold text-stone-100">
                               Welcome Offer Popup
                             </h3>
                             {festiveCampaign.isEnabled ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/60 text-emerald-300 border border-emerald-800/40">
                                 <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
                                 <span>Live on Website</span>
                               </span>
                             ) : (
-                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F2EFEA] text-[#77716F] border border-[#E7E0DA]">
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F2EFEA] text-stone-400 border border-white/[0.08]">
                                 Paused
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-[#77716F] mt-0.5">
+                          <p className="text-xs text-stone-400 mt-0.5">
                             The welcome offer shown to new visitors when they arrive on your site.
                           </p>
                         </div>
@@ -2425,9 +2555,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => setIsPreviewFestiveOpen(true)}
-                          className="px-4 py-2 rounded-xl border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-xs font-semibold text-[#292624] flex items-center space-x-1.5 cursor-pointer transition-all active:scale-95"
+                          className="px-4 py-2 rounded-xl border border-white/[0.08] bg-[#141312] hover:bg-[#1A1918] text-xs font-semibold text-stone-100 flex items-center space-x-1.5 cursor-pointer transition-all active:scale-95"
                         >
-                          <Eye className="w-3.5 h-3.5 text-[#77716F]" />
+                          <Eye className="w-3.5 h-3.5 text-stone-400" />
                           <span>Fullscreen View</span>
                         </button>
 
@@ -2458,13 +2588,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         
                         {/* Coupon Offer */}
                         <div>
-                          <label className="block text-xs font-semibold text-[#292624] mb-1.5">
+                          <label className="block text-xs font-semibold text-stone-100 mb-1.5">
                             Coupon Offer
                           </label>
                           <select
                             value={festiveCampaign.linkedCouponCode}
                             onChange={(e) => setFestiveCampaign(prev => ({ ...prev, linkedCouponCode: e.target.value }))}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E0DA] bg-white text-xs font-medium text-[#292624] focus:outline-none focus:border-[#B49A6C] transition-all cursor-pointer"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.08] bg-[#141312] text-xs font-medium text-stone-100 focus:outline-none focus:border-[#B49A6C] transition-all cursor-pointer"
                           >
                             {coupons.filter(c => c.isActive !== false).map(c => (
                               <option key={c.id} value={c.code}>
@@ -2472,14 +2602,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </option>
                             ))}
                           </select>
-                          <p className="text-[11px] text-[#77716F] mt-1">
+                          <p className="text-[11px] text-stone-400 mt-1">
                             When visitors click "Apply", this code is copied &amp; applied to their order.
                           </p>
                         </div>
 
                         {/* Top Badge */}
                         <div>
-                          <label className="block text-xs font-semibold text-[#292624] mb-1.5">
+                          <label className="block text-xs font-semibold text-stone-100 mb-1.5">
                             Top Badge
                           </label>
                           <input
@@ -2487,16 +2617,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             value={festiveCampaign.badgeText}
                             onChange={(e) => setFestiveCampaign(prev => ({ ...prev, badgeText: e.target.value }))}
                             placeholder="e.g. FESTIVE PRIVILEGE • SPECIAL CELEBRATION"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C] transition-all"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C] transition-all"
                           />
-                          <p className="text-[11px] text-[#77716F] mt-1">
+                          <p className="text-[11px] text-stone-400 mt-1">
                             Small tag shown above the main heading.
                           </p>
                         </div>
 
                         {/* Heading */}
                         <div>
-                          <label className="block text-xs font-semibold text-[#292624] mb-1.5">
+                          <label className="block text-xs font-semibold text-stone-100 mb-1.5">
                             Heading
                           </label>
                           <input
@@ -2504,13 +2634,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             value={festiveCampaign.headline}
                             onChange={(e) => setFestiveCampaign(prev => ({ ...prev, headline: e.target.value }))}
                             placeholder="e.g. A Little Magic for Your First Rass Creation"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E0DA] bg-white text-xs font-serif text-sm text-[#292624] focus:outline-none focus:border-[#B49A6C] transition-all"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.08] bg-[#141312] text-xs font-serif text-sm text-stone-100 focus:outline-none focus:border-[#B49A6C] transition-all"
                           />
                         </div>
 
                         {/* Description */}
                         <div>
-                          <label className="block text-xs font-semibold text-[#292624] mb-1.5">
+                          <label className="block text-xs font-semibold text-stone-100 mb-1.5">
                             Description
                           </label>
                           <textarea
@@ -2518,13 +2648,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             value={festiveCampaign.description}
                             onChange={(e) => setFestiveCampaign(prev => ({ ...prev, description: e.target.value }))}
                             placeholder="e.g. Enjoy an exclusive 20% discount across our handcrafted demi-fine jewelry collections."
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C] transition-all leading-relaxed resize-none"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C] transition-all leading-relaxed resize-none"
                           />
                         </div>
 
                         {/* Button Text */}
                         <div>
-                          <label className="block text-xs font-semibold text-[#292624] mb-1.5">
+                          <label className="block text-xs font-semibold text-stone-100 mb-1.5">
                             Button Text
                           </label>
                           <input
@@ -2532,7 +2662,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             value={festiveCampaign.buttonText}
                             onChange={(e) => setFestiveCampaign(prev => ({ ...prev, buttonText: e.target.value }))}
                             placeholder="e.g. Apply &amp; Explore Collection"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C] transition-all"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C] transition-all"
                           />
                         </div>
 
@@ -2544,7 +2674,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               couponService.saveFestiveCampaign(festiveCampaign);
                               showNotification('Popup settings saved successfully!');
                             }}
-                            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#292624] hover:bg-[#1C1A18] text-white text-xs font-bold uppercase tracking-wider cursor-pointer transition-all shadow-xs active:scale-95"
+                            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110 font-semibold shadow-xs text-xs font-bold uppercase tracking-wider cursor-pointer transition-all shadow-xs active:scale-95"
                           >
                             Save Settings
                           </button>
@@ -2553,21 +2683,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
 
                       {/* Right: Live Preview */}
-                      <div className="lg:col-span-7 bg-[#FAF8F5] p-6 sm:p-7 rounded-3xl border border-[#E7E0DA]">
-                        <div className="flex items-center justify-between pb-3.5 border-b border-[#E7E0DA] mb-5">
+                      <div className="lg:col-span-7 bg-[#1A1918] p-6 sm:p-7 rounded-3xl border border-white/[0.08]">
+                        <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.08] mb-5">
                           <div className="flex items-center space-x-2">
                             <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-                            <span className="text-xs font-semibold text-[#292624]">
+                            <span className="text-xs font-semibold text-stone-100">
                               Live Preview
                             </span>
                           </div>
-                          <span className="text-[11px] text-[#77716F]">
+                          <span className="text-[11px] text-stone-400">
                             What visitors see on the site
                           </span>
                         </div>
 
                         {/* Modal Replica */}
-                        <div className="relative bg-white rounded-3xl border border-[#E7E0DA] p-6 sm:p-8 text-center text-[#292624] overflow-hidden shadow-xs">
+                        <div className="relative bg-[#141312] rounded-3xl border border-white/[0.08] p-6 sm:p-8 text-center text-stone-100 overflow-hidden shadow-xs">
                           
                           {/* Botanical Sprigs Background */}
                           <div className="absolute top-0 left-0 pointer-events-none opacity-20 select-none">
@@ -2586,39 +2716,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </div>
 
                           {/* Top Badge */}
-                          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF5F9] border border-[#A783A2]/30 text-[#8B5E86] text-[10px] uppercase tracking-wider font-semibold mb-3">
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1A1619] border border-[#A783A2]/30 text-[#8B5E86] text-[10px] uppercase tracking-wider font-semibold mb-3">
                             <Sparkles className="w-3 h-3 text-[#A783A2]" />
                             <span>{festiveCampaign.badgeText || 'FESTIVE PRIVILEGE • SPECIAL CELEBRATION'}</span>
                           </div>
 
                           {/* Heading */}
                           <h2
-                            className="text-2xl sm:text-[28px] font-serif text-[#292624] tracking-tight leading-snug mb-2 font-normal"
+                            className="text-2xl sm:text-[28px] font-serif text-stone-100 tracking-tight leading-snug mb-2 font-normal"
                             style={{ fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif' }}
                           >
                             {festiveCampaign.headline || 'A Little Magic for Your First Rass Creation'}
                           </h2>
 
                           {/* Description */}
-                          <p className="text-xs sm:text-[13px] text-[#77716F] leading-relaxed max-w-sm mx-auto mb-5">
+                          <p className="text-xs sm:text-[13px] text-stone-400 leading-relaxed max-w-sm mx-auto mb-5">
                             {festiveCampaign.description || 'Enjoy an exclusive 20% discount across our handcrafted demi-fine jewelry collections.'}
                           </p>
 
                           {/* Coupon Box */}
-                          <div className="bg-[#FAF5F9] rounded-2xl border-2 border-dashed border-[#A783A2]/50 p-4 relative mb-5">
+                          <div className="bg-[#1A1619] rounded-2xl border-2 border-dashed border-[#A783A2]/50 p-4 relative mb-5">
                             {/* Cutout notches */}
-                            <div className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-white border-r-2 border-dashed border-[#A783A2]/50" />
-                            <div className="absolute -right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-white border-l-2 border-dashed border-[#A783A2]/50" />
+                            <div className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#141312] border-r-2 border-dashed border-[#A783A2]/50" />
+                            <div className="absolute -right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#141312] border-l-2 border-dashed border-[#A783A2]/50" />
 
                             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
                               <div>
                                 <span className="text-[10px] uppercase tracking-wider text-[#8B5E86] font-semibold block mb-0.5">
                                   Coupon Code
                                 </span>
-                                <span className="font-mono text-xl sm:text-2xl font-bold tracking-widest text-[#292624]">
+                                <span className="font-mono text-xl sm:text-2xl font-bold tracking-widest text-stone-100">
                                   {festiveCampaign.linkedCouponCode || 'FESTIVE20'}
                                 </span>
-                                <p className="text-[11px] text-[#77716F] mt-0.5">
+                                <p className="text-[11px] text-stone-400 mt-0.5">
                                   {previewDiscountFormula}
                                 </p>
                               </div>
@@ -2633,7 +2763,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 }}
                                 className="px-4 py-2 rounded-xl bg-[#292624] text-white text-[11px] font-semibold uppercase tracking-wider flex items-center space-x-1.5 cursor-pointer hover:bg-black transition-all shrink-0 active:scale-95"
                               >
-                                <Copy className="w-3.5 h-3.5 text-[#B49A6C]" />
+                                <Copy className="w-3.5 h-3.5 text-[#C5A880]" />
                                 <span>Copy Code</span>
                               </button>
                             </div>
@@ -2655,9 +2785,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
 
                           {/* Trust Badges */}
-                          <div className="flex items-center justify-center space-x-5 pt-4 text-[10px] text-[#77716F]">
+                          <div className="flex items-center justify-center space-x-5 pt-4 text-[10px] text-stone-400">
                             <div className="flex items-center space-x-1.5">
-                              <Truck className="w-3 h-3 text-[#B49A6C]" />
+                              <Truck className="w-3 h-3 text-[#C5A880]" />
                               <span>Complimentary Delivery</span>
                             </div>
                             <div className="flex items-center space-x-1.5">
@@ -2676,38 +2806,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               })()}
 
               <div>
-                <h4 className="font-semibold text-xs text-[#292624] uppercase tracking-wider mb-3">
+                <h4 className="font-semibold text-xs text-stone-100 uppercase tracking-wider mb-3">
                   All Promotional Coupons ({coupons.length})
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {coupons.map((c) => (
-                  <div key={c.id} className="p-4 bg-white rounded-lg border border-[#E7E0DA] shadow-subtle flex flex-col justify-between">
+                  <div key={c.id} className="p-4 bg-[#141312] rounded-lg border border-white/[0.08] shadow-subtle flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <span className="font-mono font-bold text-sm bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#E7E0DA] text-[#292624]">
+                        <span className="font-mono font-bold text-sm bg-[#1A1918] px-2 py-0.5 rounded border border-white/[0.08] text-stone-100">
                           {c.code}
                         </span>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                          c.isActive ? 'bg-[#EEF3EC] text-[#3B5432] border border-[#D3E0CE]' : 'bg-[#F2EFEA] text-[#6E6761] border border-[#E4DFD8]'
+                          c.isActive ? 'bg-[#EEF3EC] text-emerald-300 border border-[#D3E0CE]' : 'bg-[#F2EFEA] text-[#6E6761] border border-[#E4DFD8]'
                         }`}>
                           {c.isActive ? 'Active' : 'Inactive'}
                         </span>
                       </div>
-                      <div className="space-y-1 text-xs text-[#77716F]">
-                        <div><strong className="text-[#292624]">Value: </strong>{c.discountType === 'percentage' ? `${c.discountValue}% OFF` : `₹${c.discountValue} FLAT`}</div>
-                        <div><strong className="text-[#292624]">Min Spend: </strong>₹{c.minOrderValue.toLocaleString('en-IN')}</div>
-                        <div><strong className="text-[#292624]">Redemptions: </strong>{c.redemptionCount} / {c.maxRedemptions || '∞'}</div>
+                      <div className="space-y-1 text-xs text-stone-400">
+                        <div><strong className="text-stone-100">Value: </strong>{c.discountType === 'percentage' ? `${c.discountValue}% OFF` : `₹${c.discountValue} FLAT`}</div>
+                        <div><strong className="text-stone-100">Min Spend: </strong>₹{c.minOrderValue.toLocaleString('en-IN')}</div>
+                        <div><strong className="text-stone-100">Redemptions: </strong>{c.redemptionCount} / {c.maxRedemptions || '∞'}</div>
                       </div>
                     </div>
 
-                    <div className="pt-3 mt-3 border-t border-[#E7E0DA] flex justify-between text-xs">
+                    <div className="pt-3 mt-3 border-t border-white/[0.08] flex justify-between text-xs">
                       <button
                         onClick={() => {
                           couponService.toggleCouponActive(c.id);
                           showNotification(`Coupon ${c.code} toggled`);
                           refreshAllData();
                         }}
-                        className="font-medium text-[#B49A6C] hover:text-[#9B8153] transition-colors cursor-pointer"
+                        className="font-medium text-[#C5A880] hover:text-[#9B8153] transition-colors cursor-pointer"
                       >
                         {c.isActive ? 'Deactivate' : 'Activate'}
                       </button>
@@ -2717,7 +2847,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           showNotification(`Coupon ${c.code} deleted`);
                           refreshAllData();
                         }}
-                        className="font-medium text-[#8F3B30] hover:underline cursor-pointer"
+                        className="font-medium text-rose-300 hover:underline cursor-pointer"
                       >
                         Delete
                       </button>
@@ -2736,31 +2866,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-6">
               
               {/* Header & Controls */}
-              <div className="p-4 bg-white rounded-lg border border-[#E7E0DA] shadow-subtle flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="p-4 bg-[#141312] rounded-lg border border-white/[0.08] shadow-subtle flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                  <h3 className="font-semibold text-sm text-[#292624]">Best Sellers</h3>
-                  <p className="text-xs text-[#77716F]">Product rankings by sales volume and net revenue</p>
+                  <h3 className="font-semibold text-sm text-stone-100">Best Sellers</h3>
+                  <p className="text-xs text-stone-400">Product rankings by sales volume and net revenue</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                   {/* Search */}
                   <div className="relative w-full sm:w-48">
-                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#77716F]" />
+                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
                     <input
                       type="text"
                       placeholder="Search design or SKU..."
                       value={perfSearch}
                       onChange={(e) => setPerfSearch(e.target.value)}
-                      className="w-full pl-8 pr-2.5 py-1.5 rounded border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                      className="w-full pl-8 pr-2.5 py-1.5 rounded border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C]"
                     />
                   </div>
 
                   {/* Sort */}
-                  <div className="flex items-center space-x-1 border border-[#E7E0DA] rounded p-0.5 text-xs bg-[#FAF8F5]">
+                  <div className="flex items-center space-x-1 border border-white/[0.08] rounded p-0.5 text-xs bg-[#1A1918]">
                     <button
                       onClick={() => setPerfSortBy('units')}
                       className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer transition-colors ${
-                        perfSortBy === 'units' ? 'bg-[#292624] text-white shadow-xs' : 'text-[#77716F] hover:text-[#292624]'
+                        perfSortBy === 'units' ? 'bg-[#292624] text-white shadow-xs' : 'text-stone-400 hover:text-stone-100'
                       }`}
                     >
                       Units Sold
@@ -2768,7 +2898,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       onClick={() => setPerfSortBy('netRevenue')}
                       className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer transition-colors ${
-                        perfSortBy === 'netRevenue' ? 'bg-[#292624] text-white shadow-xs' : 'text-[#77716F] hover:text-[#292624]'
+                        perfSortBy === 'netRevenue' ? 'bg-[#292624] text-white shadow-xs' : 'text-stone-400 hover:text-stone-100'
                       }`}
                     >
                       Revenue
@@ -2840,23 +2970,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                     
                     {/* LEFT CARD (6 cols): Modern Interactive Donut / Pie Chart */}
-                    <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs p-5 sm:p-6 flex flex-col justify-between space-y-4">
+                    <div className={`lg:col-span-6 rounded-2xl border shadow-2xs p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
+                      isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+                    }`}>
                       <div>
-                        <div className="flex items-center justify-between pb-3 border-b border-[#F1F5F9]">
+                        <div className={`flex items-center justify-between pb-3 border-b ${
+                          isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
+                        }`}>
                           <div className="flex items-center space-x-2">
-                            <PieChart className="w-4 h-4 text-[#B49A6C]" />
-                            <h4 className="font-semibold text-xs sm:text-sm text-[#18181B]">
-                              Category Distribution
+                            <PieChart className="w-4 h-4 text-[#C5A880]" />
+                            <h4 className={`font-semibold text-xs sm:text-sm ${
+                              isDark ? 'text-white' : 'text-[#1E1B18]'
+                            }`}>
+                              Category Sales Distribution
                             </h4>
                           </div>
-                          
-                          {/* Revenue vs Units Mode Switcher */}
-                          <div className="flex items-center space-x-1 border border-[#E2E8F0] rounded-lg p-0.5 text-xs bg-[#F8FAFC]">
+
+                          <div className={`flex items-center p-0.5 rounded-lg border text-xs ${
+                            isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
+                          }`}>
                             <button
                               type="button"
                               onClick={() => setBestsellerChartMode('revenue')}
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                                isRevenueMode ? 'bg-[#18181B] text-white shadow-2xs' : 'text-[#64748B] hover:text-[#18181B]'
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                                isRevenueMode
+                                  ? isDark ? 'bg-[#C5A880] text-[#0C0B0A] shadow-xs' : 'bg-[#181615] text-white shadow-xs'
+                                  : isDark ? 'text-stone-400 hover:text-white' : 'text-[#78716C] hover:text-[#1E1B18]'
                               }`}
                             >
                               Revenue (₹)
@@ -2864,8 +3003,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => setBestsellerChartMode('units')}
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                                !isRevenueMode ? 'bg-[#18181B] text-white shadow-2xs' : 'text-[#64748B] hover:text-[#18181B]'
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                                !isRevenueMode
+                                  ? isDark ? 'bg-[#C5A880] text-[#0C0B0A] shadow-xs' : 'bg-[#181615] text-white shadow-xs'
+                                  : isDark ? 'text-stone-400 hover:text-white' : 'text-[#78716C] hover:text-[#1E1B18]'
                               }`}
                             >
                               Units (Pcs)
@@ -2875,13 +3016,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                         {/* Donut Chart & Legend Visual Suite */}
                         {categoryBreakdown.length === 0 ? (
-                          <p className="text-xs text-[#64748B] py-8 text-center">No category sales recorded yet.</p>
+                          <p className={`text-xs py-8 text-center ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>No category sales recorded yet.</p>
                         ) : (
                           <div className="flex flex-col sm:flex-row items-center justify-center gap-6 pt-5">
                             {/* SVG Donut Circle */}
                             <div className="relative w-44 h-44 shrink-0 flex items-center justify-center">
                               <svg viewBox="0 0 100 100" className="w-44 h-44 -rotate-90 transform shrink-0">
-                                <circle cx="50" cy="50" r={radius} className="stroke-[#F1F5F9]" strokeWidth="11" fill="transparent" />
+                                <circle cx="50" cy="50" r={radius} className={isDark ? "stroke-white/[0.08]" : "stroke-[#EFE8DF]"} strokeWidth="11" fill="transparent" />
                                 {donutSegments.map((seg) => (
                                   <circle
                                     key={seg.category}
@@ -2899,10 +3040,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 ))}
                               </svg>
                               <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
-                                <span className="font-mono font-bold text-sm sm:text-base text-[#18181B]">
+                                <span className={`font-mono font-bold text-sm sm:text-base ${
+                                  isDark ? 'text-white' : 'text-[#1E1B18]'
+                                }`}>
                                   {isRevenueMode ? `₹${totalMetric.toLocaleString('en-IN')}` : `${totalMetric} pcs`}
                                 </span>
-                                <span className="text-[9px] uppercase tracking-wider text-[#64748B] font-semibold">
+                                <span className={`text-[9px] uppercase tracking-wider font-semibold ${
+                                  isDark ? 'text-stone-400' : 'text-[#78716C]'
+                                }`}>
                                   {isRevenueMode ? 'Total Revenue' : 'Total Units'}
                                 </span>
                               </div>
@@ -2913,22 +3058,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               {donutSegments.map((seg) => (
                                 <div
                                   key={seg.category}
-                                  className="flex items-center justify-between text-xs p-1.5 rounded-lg hover:bg-[#F8FAFC] transition-colors"
+                                  className={`flex items-center justify-between text-xs p-1.5 rounded-lg transition-colors ${
+                                    isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-[#FAF8F5]'
+                                  }`}
                                 >
                                   <div className="flex items-center space-x-2 truncate pr-2">
                                     <span
                                       className="w-2.5 h-2.5 rounded-full shrink-0"
                                       style={{ backgroundColor: seg.color }}
                                     />
-                                    <span className="font-medium text-[#18181B] truncate text-[11.5px]">
+                                    <span className={`font-medium truncate text-[11.5px] ${
+                                      isDark ? 'text-white' : 'text-[#1E1B18]'
+                                    }`}>
                                       {seg.label}
                                     </span>
                                   </div>
                                   <div className="text-right shrink-0 font-mono text-[11px]">
-                                    <span className="font-bold text-[#18181B]">
+                                    <span className={`font-bold ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
                                       {isRevenueMode ? `₹${seg.value.toLocaleString('en-IN')}` : `${seg.value} pcs`}
                                     </span>
-                                    <span className="text-[10px] text-[#64748B] ml-1.5">
+                                    <span className={`text-[10px] ml-1.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                                       ({Math.round(seg.percentage)}%)
                                     </span>
                                   </div>
@@ -2939,31 +3088,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         )}
                       </div>
 
-                      <div className="pt-2.5 border-t border-[#F1F5F9] text-[10.5px] text-[#64748B] flex items-center justify-between">
+                      <div className={`pt-2.5 border-t text-[10.5px] flex items-center justify-between ${
+                        isDark ? 'border-white/[0.06] text-stone-400' : 'border-[#F2ECE5] text-[#78716C]'
+                      }`}>
                         <span>{categoryBreakdown.length} Active Categories</span>
                         <span className="font-mono">Rass Atelier Analytics</span>
                       </div>
                     </div>
 
                     {/* RIGHT CARD (6 cols): Leaderboard Rankings */}
-                    <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs p-5 sm:p-6 flex flex-col justify-between space-y-4">
+                    <div className={`lg:col-span-6 rounded-2xl border shadow-2xs p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
+                      isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+                    }`}>
                       <div>
-                        <div className="flex items-center justify-between pb-3 border-b border-[#F1F5F9]">
+                        <div className={`flex items-center justify-between pb-3 border-b ${
+                          isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
+                        }`}>
                           <div className="flex items-center space-x-2">
-                            <BarChart3 className="w-4 h-4 text-[#B49A6C]" />
-                            <h4 className="font-semibold text-xs sm:text-sm text-[#18181B]">
+                            <BarChart3 className="w-4 h-4 text-[#C5A880]" />
+                            <h4 className={`font-semibold text-xs sm:text-sm ${
+                              isDark ? 'text-white' : 'text-[#1E1B18]'
+                            }`}>
                               Top Performing Creations ({perfSortBy === 'netRevenue' ? 'By Revenue' : 'By Units Sold'})
                             </h4>
                           </div>
-                          <span className="text-[10.5px] text-[#64748B]">
+                          <span className={`text-[10.5px] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                             {perfSortBy === 'netRevenue' ? 'Net Captured' : 'Sales Volume'}
                           </span>
                         </div>
 
                         {/* Top Comparative Bar Chart */}
-                        <div className="space-y-3 pt-3">
+                        <div className="space-y-4 pt-4">
                           {topChartItems.length === 0 ? (
-                            <p className="text-xs text-[#64748B] py-6 text-center">No sales data recorded yet.</p>
+                            <p className={`text-xs py-6 text-center ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>No sales data recorded yet.</p>
                           ) : (
                             topChartItems.map((item, idx) => {
                               const maxVal = topChartItems[0]
@@ -2973,36 +3130,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               const pct = maxVal > 0 ? Math.max(8, Math.round((currentVal / maxVal) * 100)) : 8;
 
                               return (
-                                <div key={item.productId} className="space-y-1">
+                                <div key={item.productId} className="space-y-1.5">
                                   <div className="flex items-center justify-between text-xs">
                                     <div className="flex items-center space-x-2.5 truncate pr-2">
-                                      <span className="w-5 text-center font-mono font-bold text-[#18181B] text-[11px]">
+                                      <span className={`w-5 text-center font-mono font-bold text-[11px] ${
+                                        isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
+                                      }`}>
                                         0{idx + 1}
                                       </span>
                                       <img
                                         src={getOptimizedImageUrl(item.imageUrl)}
                                         alt={item.productTitle}
-                                        className="w-7 h-7 rounded-lg object-cover bg-stone-100 border border-[#E2E8F0] shrink-0"
+                                        className={`w-8 h-8 rounded-lg object-cover shrink-0 border ${
+                                          isDark ? 'border-white/[0.1] bg-[#1A1918]' : 'border-[#E8E2D9] bg-[#FAF8F5]'
+                                        }`}
                                       />
-                                      <span className="font-semibold text-[#18181B] truncate text-[11.5px]">
+                                      <span className={`font-semibold truncate text-[11.5px] ${
+                                        isDark ? 'text-stone-100' : 'text-[#1E1B18]'
+                                      }`}>
                                         {item.productTitle}
                                       </span>
                                     </div>
                                     
                                     <div className="text-right shrink-0 flex items-center space-x-2 font-mono">
-                                      <span className="text-xs font-bold text-[#18181B]">
+                                      <span className={`text-xs font-bold ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
                                         {perfSortBy === 'netRevenue' ? `₹${item.netRevenue.toLocaleString('en-IN')}` : `${item.unitsSold} pcs`}
                                       </span>
-                                      <span className="text-[10px] text-[#64748B] hidden sm:inline">
+                                      <span className={`text-[10px] hidden sm:inline ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                                         {perfSortBy === 'netRevenue' ? `(${item.unitsSold} sold)` : `(₹${item.netRevenue.toLocaleString('en-IN')})`}
                                       </span>
                                     </div>
                                   </div>
 
-                                  {/* Charcoal & Gold Track */}
-                                  <div className="w-full h-2 bg-[#F1F5F9] rounded-full overflow-hidden p-0.5">
+                                  {/* Refined Luxury Progress Track */}
+                                  <div className={`w-full h-1.5 rounded-full overflow-hidden ${
+                                    isDark ? 'bg-white/[0.08]' : 'bg-[#EAE4DC]'
+                                  }`}>
                                     <div
-                                      className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-[#18181B] to-[#B49A6C]"
+                                      className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-[#C5A880] to-[#8E6D87]"
                                       style={{ width: `${pct}%` }}
                                     />
                                   </div>
@@ -3013,7 +3178,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-[#F1F5F9] text-[10.5px] text-[#64748B] flex items-center justify-between">
+                      <div className={`pt-3 border-t text-[10.5px] flex items-center justify-between ${
+                        isDark ? 'border-white/[0.06] text-stone-400' : 'border-[#F2ECE5] text-[#78716C]'
+                      }`}>
                         <span>Ranked by verified checkout capture</span>
                         <span className="font-mono">Top 5 Leaders</span>
                       </div>
@@ -3044,7 +3211,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     className={`px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
                       perfCategoryFilter === cat.id
                         ? 'bg-[#292624] text-white'
-                        : 'bg-white hover:bg-[#FAF8F5] text-[#77716F] border border-[#E7E0DA]'
+                        : 'bg-[#141312] hover:bg-[#1A1918] text-stone-400 border border-white/[0.08]'
                     }`}
                   >
                     {cat.label}
@@ -3053,10 +3220,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Minimal Best Sellers Table */}
-              <div className="bg-white rounded-lg border border-[#E7E0DA] shadow-subtle overflow-hidden">
+              <div className="bg-[#141312] rounded-lg border border-white/[0.08] shadow-subtle overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs min-w-[700px]">
-                    <thead className="bg-[#FAF8F5] text-[#77716F] uppercase font-semibold text-[11px] tracking-wider border-b border-[#E7E0DA]">
+                    <thead className="bg-[#1A1918] text-stone-400 uppercase font-semibold text-[11px] tracking-wider border-b border-white/[0.08]">
                       <tr>
                         <th className="py-2.5 px-4 w-12 text-center">#</th>
                         <th className="py-2.5 px-4">Design</th>
@@ -3067,7 +3234,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <th className="py-2.5 px-4 text-right">Current Stock</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E7E0DA]">
+                    <tbody className="divide-y divide-white/[0.08]">
                       {performance
                         .filter((p) => {
                           if (perfCategoryFilter !== 'all' && p.category !== perfCategoryFilter) return false;
@@ -3082,10 +3249,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           const isLowStock = item.stockAvailable <= 3;
 
                           return (
-                            <tr key={item.productId} className="hover:bg-[#FAF8F5]/60 transition-colors">
+                            <tr key={item.productId} className="hover:bg-[#1A1918]/60 transition-colors">
                               
                               {/* Rank */}
-                              <td className="py-3 px-4 text-center font-medium text-[#B49A6C]">
+                              <td className="py-3 px-4 text-center font-medium text-[#C5A880]">
                                 {idx + 1}
                               </td>
 
@@ -3098,37 +3265,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     loading="lazy"
                                     decoding="async"
                                     onError={(e) => handleImageError(e, item.imageUrl)}
-                                    className="w-9 h-9 object-cover rounded border border-[#E7E0DA] bg-stone-100 shrink-0"
+                                    className="w-9 h-9 object-cover rounded border border-white/[0.08] bg-stone-100 shrink-0"
                                   />
-                                  <span className="font-medium text-[#292624]">{item.productTitle}</span>
+                                  <span className="font-medium text-stone-100">{item.productTitle}</span>
                                 </div>
                               </td>
 
                               {/* SKU */}
-                              <td className="py-3 px-4 font-mono text-[#77716F] text-[11px]">
+                              <td className="py-3 px-4 font-mono text-stone-400 text-[11px]">
                                 {item.sku}
                               </td>
 
                               {/* Category */}
-                              <td className="py-3 px-4 text-[#77716F] capitalize">
+                              <td className="py-3 px-4 text-stone-400 capitalize">
                                 {item.category.replace('-', ' ')}
                               </td>
 
                               {/* Units Sold */}
-                              <td className="py-3 px-4 text-center font-semibold text-[#292624]">
+                              <td className="py-3 px-4 text-center font-semibold text-stone-100">
                                 {item.unitsSold}
                               </td>
 
                               {/* Net Revenue */}
-                              <td className="py-3 px-4 font-semibold text-[#292624] font-mono text-center">
+                              <td className="py-3 px-4 font-semibold text-stone-100 font-mono text-center">
                                 ₹{item.netRevenue.toLocaleString('en-IN')}
                               </td>
 
                               {/* Current Stock */}
                               <td className="py-3 px-4 text-right">
-                                <span className={`font-mono text-xs ${isLowStock ? 'text-[#8F3B30] font-bold' : 'text-[#292624] font-semibold'}`}>
+                                <span className={`font-mono text-xs ${isLowStock ? 'text-rose-300 font-bold' : 'text-stone-100 font-semibold'}`}>
                                   {item.stockAvailable} units
-                                  {isLowStock && <span className="text-[10px] block text-[#8F3B30] font-sans font-medium">(Low Stock)</span>}
+                                  {isLowStock && <span className="text-[10px] block text-rose-300 font-sans font-medium">(Low Stock)</span>}
                                 </span>
                               </td>
 
@@ -3148,10 +3315,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* ----------------------------------------------------------------- */}
           {activeTab === 'ledger' && (
             <div className="space-y-6">
-              <div className="bg-white rounded-lg border border-[#E7E0DA] shadow-subtle overflow-hidden">
+              <div className="bg-[#141312] rounded-lg border border-white/[0.08] shadow-subtle overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs min-w-[820px]">
-                    <thead className="bg-[#FAF8F5] text-[#77716F] uppercase font-semibold text-[11px] tracking-wider border-b border-[#E7E0DA]">
+                    <thead className="bg-[#1A1918] text-stone-400 uppercase font-semibold text-[11px] tracking-wider border-b border-white/[0.08]">
                       <tr>
                         <th className="py-2.5 px-4">Order Ref</th>
                         <th className="py-2.5 px-4">Date</th>
@@ -3164,20 +3331,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <th className="py-2.5 px-4 text-right">Documents</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E7E0DA] font-mono text-[11px]">
+                    <tbody className="divide-y divide-white/[0.08] font-mono text-[11px]">
                       {orders.map((o) => (
-                        <tr key={o.id} className="hover:bg-[#FAF8F5]/60 transition-colors">
-                          <td className="py-2.5 px-4 font-bold text-[#292624]">{o.id}</td>
-                          <td className="py-2.5 px-4 text-[#77716F]">
+                        <tr key={o.id} className="hover:bg-[#1A1918]/60 transition-colors">
+                          <td className="py-2.5 px-4 font-bold text-stone-100">{o.id}</td>
+                          <td className="py-2.5 px-4 text-stone-400">
                             <div>{o.date}</div>
-                            <div className="text-[10px] text-[#9E9793] font-sans">{o.orderTime || '02:30 PM'}</div>
+                            <div className="text-[10px] text-stone-500 font-sans">{o.orderTime || '02:30 PM'}</div>
                           </td>
-                          <td className="py-2.5 px-4 font-sans font-medium text-[#292624]">{o.customerName}</td>
-                          <td className="py-2.5 px-4 text-[#292624]">₹{o.subtotal.toLocaleString('en-IN')}</td>
-                          <td className="py-2.5 px-4 text-[#3B5432]">{o.discount > 0 ? `-₹${o.discount.toLocaleString('en-IN')}` : '₹0'}</td>
-                          <td className="py-2.5 px-4 text-[#292624]">₹{o.shippingFee}</td>
-                          <td className="py-2.5 px-4 font-bold text-[#292624]">₹{o.total.toLocaleString('en-IN')}</td>
-                          <td className="py-2.5 px-4 font-bold text-[#292624]">
+                          <td className="py-2.5 px-4 font-sans font-medium text-stone-100">{o.customerName}</td>
+                          <td className="py-2.5 px-4 text-stone-100">₹{o.subtotal.toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-4 text-emerald-300">{o.discount > 0 ? `-₹${o.discount.toLocaleString('en-IN')}` : '₹0'}</td>
+                          <td className="py-2.5 px-4 text-stone-100">₹{o.shippingFee}</td>
+                          <td className="py-2.5 px-4 font-bold text-stone-100">₹{o.total.toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-4 font-bold text-stone-100">
                             ₹{(o.status === 'Cancelled' ? 0 : o.subtotal - o.discount).toLocaleString('en-IN')}
                           </td>
                           <td className="py-2.5 px-4 text-right font-sans">
@@ -3185,23 +3352,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <button
                                 onClick={() => setPreviewInvoiceOrder(o)}
                                 title="Print / View Invoice"
-                                className="px-2 py-1 rounded border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-[10px] font-semibold text-[#292624] flex items-center space-x-1 cursor-pointer transition-colors"
+                                className="px-2 py-1 rounded border border-white/[0.08] bg-[#141312] hover:bg-[#1A1918] text-[10px] font-semibold text-stone-100 flex items-center space-x-1 cursor-pointer transition-colors"
                               >
-                                <Printer className="w-3 h-3 text-[#77716F]" />
+                                <Printer className="w-3 h-3 text-stone-400" />
                                 <span>Invoice</span>
                               </button>
                               <button
                                 onClick={() => setPreviewCourierSlipOrder(o)}
                                 title="Print / View Courier Slip"
-                                className="px-2 py-1 rounded border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-[10px] font-semibold text-[#292624] flex items-center space-x-1 cursor-pointer transition-colors"
+                                className="px-2 py-1 rounded border border-white/[0.08] bg-[#141312] hover:bg-[#1A1918] text-[10px] font-semibold text-stone-100 flex items-center space-x-1 cursor-pointer transition-colors"
                               >
-                                <Truck className="w-3 h-3 text-[#77716F]" />
+                                <Truck className="w-3 h-3 text-stone-400" />
                                 <span>Slip</span>
                               </button>
                               <button
                                 onClick={() => handlePermanentlyDeleteOrder(o.id)}
                                 title="Permanently Delete Order"
-                                className="p-1 rounded hover:bg-red-50 text-[#8F3B30] hover:text-red-700 transition-colors cursor-pointer"
+                                className="p-1 rounded hover:bg-red-50 text-rose-300 hover:text-red-700 transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-3 h-3" />
                               </button>
@@ -3227,7 +3394,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* ===================================================================== */}
         {/* MOBILE BOTTOM NAVIGATION DOCK (Native mobile feel, 1-tap switching) */}
         {/* ===================================================================== */}
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E7E0DA] px-2 py-1.5 flex items-center justify-around shadow-lg">
+        <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#141312]/95 backdrop-blur-md border-t border-white/[0.08] px-2 py-1.5 flex items-center justify-around shadow-lg">
           {[
             { id: 'overview', label: 'Overview', icon: DollarSign },
             { id: 'orders', label: 'Orders', icon: ShoppingCart, badge: orders.length > 0 ? `${orders.length}` : undefined },
@@ -3241,11 +3408,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 key={item.id}
                 onClick={() => setActiveTab(item.id as AdminNavTab)}
                 className={`relative flex flex-col items-center py-1 px-3 rounded-lg text-[10px] font-medium transition-colors cursor-pointer ${
-                  isActive ? 'text-[#292624] font-bold' : 'text-[#77716F] hover:text-[#292624]'
+                  isActive ? 'text-stone-100 font-bold' : 'text-stone-400 hover:text-stone-100'
                 }`}
               >
                 <div className="relative">
-                  <Icon className={`w-4 h-4 mb-0.5 ${isActive ? 'text-[#B49A6C]' : 'text-[#77716F]'}`} />
+                  <Icon className={`w-4 h-4 mb-0.5 ${isActive ? 'text-[#C5A880]' : 'text-stone-400'}`} />
                   {item.badge && (
                     <span className="absolute -top-1.5 -right-2 px-1 py-0.2 bg-[#B49A6C] text-white text-[8px] font-bold rounded-full leading-tight">
                       {item.badge}
@@ -3260,9 +3427,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* More Drawer Button */}
           <button
             onClick={() => setIsMobileMenuOpen(true)}
-            className="flex flex-col items-center py-1 px-3 rounded-lg text-[10px] font-medium text-[#77716F] hover:text-[#292624] cursor-pointer"
+            className="flex flex-col items-center py-1 px-3 rounded-lg text-[10px] font-medium text-stone-400 hover:text-stone-100 cursor-pointer"
           >
-            <Sliders className="w-4 h-4 mb-0.5 text-[#77716F]" />
+            <Sliders className="w-4 h-4 mb-0.5 text-stone-400" />
             <span>More</span>
           </button>
         </div>
@@ -3272,13 +3439,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* 3. MODAL: INVOICE PREVIEW & PRINT DIALOG (IMPROVED DESIGN) */}
       {/* ===================================================================== */}
       {previewInvoiceOrder && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="relative bg-white rounded-xl max-w-3xl w-full border border-[#E7E0DA] shadow-modal overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
+          <div className="relative bg-[#141312] rounded-xl max-w-3xl w-full border border-white/[0.08] shadow-modal overflow-hidden flex flex-col max-h-[90vh]">
             
             {/* Modal Controls Header */}
             <div className="px-4 sm:px-6 py-3 bg-[#1F1D1B] border-b border-[#2D2926] text-white flex items-center justify-between shrink-0 gap-2">
               <div className="flex items-center space-x-2 truncate">
-                <FileText className="w-4 h-4 text-[#B49A6C] shrink-0" />
+                <FileText className="w-4 h-4 text-[#C5A880] shrink-0" />
                 <span className="font-semibold text-xs tracking-wider uppercase truncate">
                   Invoice {previewInvoiceOrder.id}
                 </span>
@@ -3286,7 +3453,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
                 <button
                   onClick={() => handleTriggerPrint('invoice')}
-                  className="px-2.5 sm:px-3 py-1.5 rounded bg-[#FAF8F5] text-[#292624] hover:bg-white text-xs font-semibold flex items-center space-x-1.5 cursor-pointer shadow-xs transition-colors"
+                  className="px-2.5 sm:px-3 py-1.5 rounded bg-[#1A1918] text-stone-100 hover:bg-[#141312] text-xs font-semibold flex items-center space-x-1.5 cursor-pointer shadow-xs transition-colors"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Print Invoice</span>
@@ -3302,7 +3469,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </button>
                 <button
                   onClick={() => setPreviewInvoiceOrder(null)}
-                  className="p-1 rounded text-[#9E9793] hover:text-white cursor-pointer transition-colors"
+                  className="p-1 rounded text-stone-500 hover:text-white cursor-pointer transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -3491,8 +3658,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* 4. MODAL: COURIER SLIP & SHIPPING LABEL (NEW FEATURE REQUESTED!) */}
       {/* ===================================================================== */}
       {previewCourierSlipOrder && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
-          <div className="relative bg-white rounded-xl max-w-md w-full border border-[#E7E0DA] shadow-modal overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs">
+          <div className="relative bg-[#141312] rounded-xl max-w-md w-full border border-white/[0.08] shadow-modal overflow-hidden flex flex-col max-h-[90vh]">
             
             {/* Header Controls */}
             <div className="px-4 sm:px-5 py-3 bg-[#1F1D1B] border-b border-[#2D2926] text-white flex items-center justify-between shrink-0 gap-2">
@@ -3502,7 +3669,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex items-center space-x-2 shrink-0">
                 <button
                   onClick={() => handleTriggerPrint('slip')}
-                  className="px-2.5 sm:px-3 py-1 rounded bg-[#FAF8F5] text-[#292624] hover:bg-white text-xs font-semibold flex items-center space-x-1 cursor-pointer transition-colors"
+                  className="px-2.5 sm:px-3 py-1 rounded bg-[#1A1918] text-stone-100 hover:bg-[#141312] text-xs font-semibold flex items-center space-x-1 cursor-pointer transition-colors"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Print Slip</span>
@@ -3510,7 +3677,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </button>
                 <button
                   onClick={() => setPreviewCourierSlipOrder(null)}
-                  className="p-1 rounded text-[#9E9793] hover:text-white cursor-pointer transition-colors"
+                  className="p-1 rounded text-stone-500 hover:text-white cursor-pointer transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -3603,20 +3770,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* CHARCOAL, BLACK & WHITE EYE-FRIENDLY LUXURY SUITE                   */}
       {/* ===================================================================== */}
       {isNewProductModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
-          <div className="relative bg-white rounded-2xl max-w-5xl w-full border border-[#E2E8F0] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
+          <div className="relative bg-[#141312] rounded-2xl max-w-5xl w-full border border-white/[0.1] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
             
             {/* Modal Header: Crisp Charcoal & White */}
-            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-white shrink-0">
+            <div className="px-6 py-4 border-b border-white/[0.1] flex items-center justify-between bg-[#141312] shrink-0">
               <div className="flex items-center space-x-3">
                 <div className="w-9 h-9 rounded-xl bg-[#18181B] text-white flex items-center justify-center">
-                  <Sparkles className="w-4 h-4 text-[#B49A6C]" />
+                  <Sparkles className="w-4 h-4 text-[#C5A880]" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-sm sm:text-base text-[#18181B]">
+                  <h3 className="font-semibold text-sm sm:text-base text-white">
                     Publish New Creation to Storefront
                   </h3>
-                  <p className="text-[11px] text-[#64748B]">
+                  <p className="text-[11px] text-stone-400">
                     Input core details and artisan specifications. Preview updates live on the right.
                   </p>
                 </div>
@@ -3624,7 +3791,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => setIsNewProductModalOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[#64748B] hover:text-[#18181B] hover:bg-neutral-100 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-stone-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3634,34 +3801,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-12 flex-1 overflow-y-auto">
               
               {/* LEFT COLUMN: GUIDED CHARCOAL & WHITE SPECIFICATIONS FORM */}
-              <form onSubmit={handleSaveNewProduct} className="p-6 md:col-span-7 space-y-4 text-xs border-r border-[#E2E8F0] bg-white">
+              <form onSubmit={handleSaveNewProduct} className="p-6 md:col-span-7 space-y-4 text-xs border-r border-white/[0.1] bg-[#141312]">
                 
                 {/* 1. Photo Dropzone */}
                 <div>
-                  <label className="font-semibold text-[#18181B] block mb-1">
+                  <label className="font-semibold text-white block mb-1">
                     1. Creation Photography *
                   </label>
                   {isOptimizingImage ? (
-                    <div className="p-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-center space-x-2 text-[#18181B]">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#B49A6C]" />
+                    <div className="p-4 rounded-xl border border-white/[0.1] bg-[#181716] flex items-center justify-center space-x-2 text-white">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#C5A880]" />
                       <span className="font-medium text-[11px]">Auto-compressing to lightweight WebP...</span>
                     </div>
                   ) : (
-                    <label className="flex items-center space-x-3 p-3 rounded-xl border-2 border-dashed border-[#CBD5E1] hover:border-[#18181B] bg-[#F8FAFC] hover:bg-white transition-all cursor-pointer group">
+                    <label className="flex items-center space-x-3 p-3 rounded-xl border-2 border-dashed border-[#CBD5E1] hover:border-[#18181B] bg-[#181716] hover:bg-[#141312] transition-all cursor-pointer group">
                       <img
                         src={getOptimizedImageUrl(newProductForm.image)}
                         alt="Preview"
-                        className="w-12 h-12 rounded-lg object-cover bg-white border border-[#E2E8F0] shrink-0"
+                        className="w-12 h-12 rounded-lg object-cover bg-[#141312] border border-white/[0.1] shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <span className="font-semibold text-[#18181B] block text-xs group-hover:text-black transition-colors">
+                        <span className="font-semibold text-white block text-xs group-hover:text-black transition-colors">
                           Choose Photo from Device
                         </span>
-                        <span className="text-[10.5px] text-[#64748B] block mt-0.5">
+                        <span className="text-[10.5px] text-stone-400 block mt-0.5">
                           High resolution • Auto-optimized to lightweight WebP
                         </span>
                       </div>
-                      <Upload className="w-4 h-4 text-[#18181B] shrink-0 mr-1" />
+                      <Upload className="w-4 h-4 text-white shrink-0 mr-1" />
                       <input
                         type="file"
                         accept="image/*"
@@ -3677,7 +3844,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* 2. Design Title */}
                 <div>
-                  <label className="font-semibold text-[#18181B] block mb-1">
+                  <label className="font-semibold text-white block mb-1">
                     2. Jewellery Title / Name *
                   </label>
                   <input
@@ -3686,13 +3853,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     placeholder="e.g. Royal Kundan Meenakari Dome Jhumka"
                     value={newProductForm.name}
                     onChange={(e) => setNewProductForm(prev => ({ ...prev, name: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#1A1918] text-xs text-white placeholder:text-stone-500 focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                   />
                 </div>
 
                 {/* 3. Category Selector */}
                 <div>
-                  <label className="font-semibold text-[#18181B] block mb-1">
+                  <label className="font-semibold text-white block mb-1">
                     3. Collection Category *
                   </label>
                   <select
@@ -3710,7 +3877,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         cleanImage: isCustomUploaded ? prev.cleanImage : (defaults?.cleanImage || prev.cleanImage),
                       }));
                     }}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10 cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 cursor-pointer"
                   >
                     <option value="jhumka">Jhumka (Bell Domes)</option>
                     <option value="rings">Rings (Anguthi)</option>
@@ -3730,7 +3897,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {/* 4. Commercial Pricing */}
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
-                    <label className="font-semibold text-[#18181B] block mb-1">
+                    <label className="font-semibold text-white block mb-1">
                       4. Selling Price (₹) *
                     </label>
                     <input
@@ -3740,13 +3907,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       placeholder="e.g. 2490"
                       value={newProductForm.price}
                       onChange={(e) => setNewProductForm(prev => ({ ...prev, price: Number(e.target.value) }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-bold font-mono text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs font-bold font-mono text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
-                    <span className="text-[10px] text-[#64748B] block mt-0.5">Authoritative patron checkout price</span>
+                    <span className="text-[10px] text-stone-400 block mt-0.5">Authoritative patron checkout price</span>
                   </div>
 
                   <div>
-                    <label className="font-semibold text-[#18181B] block mb-1">
+                    <label className="font-semibold text-white block mb-1">
                       Cut Price / Struck MRP (₹)
                     </label>
                     <input
@@ -3759,9 +3926,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           setNewProductForm(prev => ({ ...prev, costPrice: Math.round(newProductForm.price * 0.45) }));
                         }
                       }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-mono text-[#64748B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs font-mono text-stone-400 focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
-                    <span className="text-[10px] text-[#64748B] block mt-0.5">
+                    <span className="text-[10px] text-stone-400 block mt-0.5">
                       Optional struck-through display price
                     </span>
                   </div>
@@ -3770,7 +3937,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {/* 5. Inventory & SKU */}
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
-                    <label className="font-semibold text-[#18181B] block mb-1">
+                    <label className="font-semibold text-white block mb-1">
                       5. Initial Available Stock *
                     </label>
                     <input
@@ -3778,35 +3945,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       min={1}
                       value={newProductForm.initialStock}
                       onChange={(e) => setNewProductForm(prev => ({ ...prev, initialStock: Number(e.target.value) }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-bold font-mono text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs font-bold font-mono text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
                   </div>
 
                   <div>
-                    <label className="font-semibold text-[#18181B] block mb-1">
+                    <label className="font-semibold text-white block mb-1">
                       System SKU Code
                     </label>
                     <input
                       type="text"
                       readOnly
                       value={newProductForm.sku}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-mono text-[#64748B]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#181716] text-xs font-mono text-stone-400"
                     />
                   </div>
                 </div>
 
                 {/* 6. ARTISAN SPECIFICATIONS & CRAFTSMANSHIP (EXPANDED SUITE) */}
-                <div className="pt-3 border-t border-[#E2E8F0] space-y-3.5">
+                <div className="pt-3 border-t border-white/[0.1] space-y-3.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-[#18181B] uppercase tracking-wider block">
+                    <span className="text-[11px] font-bold text-white uppercase tracking-wider block">
                       6. Artisan Specifications &amp; Materials
                     </span>
-                    <span className="text-[10px] text-[#64748B] font-medium">Surfaces on Product Page</span>
+                    <span className="text-[10px] text-stone-400 font-medium">Surfaces on Product Page</span>
                   </div>
 
                   {/* Metal Purity & Plating */}
                   <div>
-                    <label className="font-semibold text-[#18181B] block mb-1">
+                    <label className="font-semibold text-white block mb-1">
                       Base Metal &amp; Plating
                     </label>
                     <div className="flex flex-wrap gap-1.5 mb-1.5">
@@ -3823,7 +3990,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           className={`text-[10px] px-2 py-0.5 rounded-md border transition-all cursor-pointer ${
                             newProductForm.metal === preset
                               ? 'bg-[#18181B] text-white border-[#18181B] font-semibold'
-                              : 'bg-[#F8FAFC] text-[#64748B] border-[#E2E8F0] hover:text-[#18181B]'
+                              : 'bg-[#181716] text-stone-400 border-white/[0.1] hover:text-white'
                           }`}
                         >
                           {preset}
@@ -3834,13 +4001,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="text"
                       value={newProductForm.metal}
                       onChange={(e) => setNewProductForm(prev => ({ ...prev, metal: e.target.value }))}
-                      className="w-full px-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
                   </div>
 
                   {/* Gemstones & Embellishments */}
                   <div>
-                    <label className="font-semibold text-[#18181B] block mb-1">
+                    <label className="font-semibold text-white block mb-1">
                       Gemstones &amp; Embellishments
                     </label>
                     <div className="flex flex-wrap gap-1.5 mb-1.5">
@@ -3858,7 +4025,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           className={`text-[10px] px-2 py-0.5 rounded-md border transition-all cursor-pointer ${
                             newProductForm.gemstones === preset
                               ? 'bg-[#18181B] text-white border-[#18181B] font-semibold'
-                              : 'bg-[#F8FAFC] text-[#64748B] border-[#E2E8F0] hover:text-[#18181B]'
+                              : 'bg-[#181716] text-stone-400 border-white/[0.1] hover:text-white'
                           }`}
                         >
                           {preset}
@@ -3869,14 +4036,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="text"
                       value={newProductForm.gemstones}
                       onChange={(e) => setNewProductForm(prev => ({ ...prev, gemstones: e.target.value }))}
-                      className="w-full px-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
                   </div>
 
                   {/* Dimensions & Weight Grid */}
                   <div className="grid grid-cols-2 gap-3.5">
                     <div>
-                      <label className="font-semibold text-[#18181B] block mb-1">
+                      <label className="font-semibold text-white block mb-1">
                         Dimensions &amp; Fit
                       </label>
                       <input
@@ -3884,7 +4051,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         placeholder="e.g. 42cm length + 5cm extender"
                         value={newProductForm.dimensions}
                         onChange={(e) => setNewProductForm(prev => ({ ...prev, dimensions: e.target.value }))}
-                        className="w-full px-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                        className="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                       />
                       <div className="flex flex-wrap gap-1 mt-1">
                         {['45cm + 5cm Extender', 'Drop: 5cm', 'Adjustable Free Size'].map((d) => (
@@ -3892,7 +4059,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             key={d}
                             type="button"
                             onClick={() => setNewProductForm(prev => ({ ...prev, dimensions: d }))}
-                            className="text-[9.5px] px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] text-[#64748B] hover:text-[#18181B] cursor-pointer"
+                            className="text-[9.5px] px-1.5 py-0.5 rounded bg-[#181716] border border-white/[0.1] text-stone-400 hover:text-white cursor-pointer"
                           >
                             {d}
                           </button>
@@ -3901,7 +4068,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
 
                     <div>
-                      <label className="font-semibold text-[#18181B] block mb-1">
+                      <label className="font-semibold text-white block mb-1">
                         Net Weight (grams)
                       </label>
                       <input
@@ -3909,7 +4076,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         placeholder="e.g. 7.5g"
                         value={newProductForm.weight}
                         onChange={(e) => setNewProductForm(prev => ({ ...prev, weight: e.target.value }))}
-                        className="w-full px-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                        className="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                       />
                       <div className="flex flex-wrap gap-1 mt-1">
                         {['5.0g (Light)', '8.5g', '15.0g', '28.0g'].map((w) => (
@@ -3917,7 +4084,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             key={w}
                             type="button"
                             onClick={() => setNewProductForm(prev => ({ ...prev, weight: w }))}
-                            className="text-[9.5px] px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] text-[#64748B] hover:text-[#18181B] cursor-pointer"
+                            className="text-[9.5px] px-1.5 py-0.5 rounded bg-[#181716] border border-white/[0.1] text-stone-400 hover:text-white cursor-pointer"
                           >
                             {w}
                           </button>
@@ -3928,24 +4095,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   {/* Editorial Description */}
                   <div>
-                    <label className="font-semibold text-[#18181B] block mb-1">
+                    <label className="font-semibold text-white block mb-1">
                       Artisan Story &amp; Description
                     </label>
                     <textarea
                       rows={2}
                       value={newProductForm.description}
                       onChange={(e) => setNewProductForm(prev => ({ ...prev, description: e.target.value }))}
-                      className="w-full px-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10 resize-none"
+                      className="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 resize-none"
                     />
                   </div>
                 </div>
 
                 {/* Action Buttons */}
-                <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-end space-x-3">
+                <div className="pt-4 border-t border-white/[0.1] flex items-center justify-end space-x-3">
                   <button
                     type="button"
                     onClick={() => setIsNewProductModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#18181B] hover:bg-neutral-50 font-medium cursor-pointer transition-colors"
+                    className="px-4 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-stone-400 hover:text-white hover:bg-neutral-50 font-medium cursor-pointer transition-colors"
                   >
                     Cancel
                   </button>
@@ -3953,20 +4120,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     type="submit"
                     className="px-6 py-2.5 rounded-xl bg-[#18181B] hover:bg-black text-white font-bold tracking-wide shadow-sm flex items-center space-x-2 cursor-pointer transition-colors"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[#B49A6C]" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#C5A880]" />
                     <span>Publish Creation to Storefront</span>
                   </button>
                 </div>
               </form>
 
               {/* RIGHT COLUMN: LIVE STOREFRONT CARD PREVIEW (CHARCOAL & WHITE) */}
-              <div className="p-6 md:col-span-5 bg-[#F8FAFC] flex flex-col items-center justify-center border-t md:border-t-0 border-[#E2E8F0]">
-                <span className="text-[10px] uppercase font-bold tracking-widest text-[#18181B] block mb-3">
+              <div className="p-6 md:col-span-5 bg-[#181716] flex flex-col items-center justify-center border-t md:border-t-0 border-white/[0.1]">
+                <span className="text-[10px] uppercase font-bold tracking-widest text-white block mb-3">
                   Live Storefront Preview
                 </span>
 
                 {/* Replica Product Card */}
-                <div className="w-full max-w-[250px] bg-white rounded-2xl border border-[#E2E8F0] shadow-card overflow-hidden">
+                <div className="w-full max-w-[250px] bg-[#141312] rounded-2xl border border-white/[0.1] shadow-card overflow-hidden">
                   <div className="relative aspect-[4/5] bg-[#F1F5F9] overflow-hidden">
                     <img
                       src={getOptimizedImageUrl(newProductForm.image)}
@@ -3978,26 +4145,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </span>
                   </div>
                   <div className="p-3.5 space-y-1.5">
-                    <span className="text-[9.5px] uppercase tracking-wider text-[#B49A6C] font-bold block">
+                    <span className="text-[9.5px] uppercase tracking-wider text-[#C5A880] font-bold block">
                       {categoryDisplayNames[newProductForm.category] || 'Jewellery'}
                     </span>
-                    <h4 className="font-semibold text-[#18181B] text-xs truncate">
+                    <h4 className="font-semibold text-white text-xs truncate">
                       {newProductForm.name || 'Your Jewellery Title Here'}
                     </h4>
 
                     {/* Specifications Chip in Live Card */}
                     <div className="pt-0.5 pb-1">
-                      <span className="text-[9.5px] font-medium text-[#64748B] bg-[#F8FAFC] px-1.5 py-0.5 rounded border border-[#E2E8F0] block truncate">
+                      <span className="text-[9.5px] font-medium text-stone-400 bg-[#181716] px-1.5 py-0.5 rounded border border-white/[0.1] block truncate">
                         ✦ {newProductForm.metal} • {newProductForm.gemstones}
                       </span>
                     </div>
 
                     <div className="flex items-baseline space-x-1.5 pt-0.5">
-                      <span className="font-bold font-mono text-sm text-[#18181B]">
+                      <span className="font-bold font-mono text-sm text-white">
                         ₹{Number(newProductForm.price || 0).toLocaleString('en-IN')}
                       </span>
                       {newProductForm.costPrice ? (
-                        <span className="text-[10.5px] font-mono text-[#94A3B8] line-through">
+                        <span className="text-[10.5px] font-mono text-stone-500 line-through">
                           ₹{Math.round(newProductForm.price * 1.35).toLocaleString('en-IN')}
                         </span>
                       ) : null}
@@ -4005,7 +4172,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                <p className="text-[10.5px] text-[#64748B] text-center mt-3 max-w-[220px]">
+                <p className="text-[10.5px] text-stone-400 text-center mt-3 max-w-[220px]">
                   Exact replica seen by patrons upon publication.
                 </p>
               </div>
@@ -4017,22 +4184,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* ===================================================================== */}
       {quickAdjustVariant && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
-          <div className="relative bg-white rounded-xl max-w-sm w-full border border-[#E7E0DA] shadow-modal p-4 sm:p-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E7E0DA] mb-3">
-              <h3 className="font-semibold text-sm text-[#292624]">Batch Adjust Stock</h3>
-              <button onClick={() => setQuickAdjustVariant(null)} className="p-1 text-[#77716F] hover:text-[#292624] cursor-pointer transition-colors">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs">
+          <div className="relative bg-[#141312] rounded-xl max-w-sm w-full border border-white/[0.08] shadow-modal p-4 sm:p-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08] mb-3">
+              <h3 className="font-semibold text-sm text-stone-100">Batch Adjust Stock</h3>
+              <button onClick={() => setQuickAdjustVariant(null)} className="p-1 text-stone-400 hover:text-stone-100 cursor-pointer transition-colors">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-[#77716F] mb-3">
-              SKU: <strong className="font-mono text-[#292624]">{quickAdjustVariant.sku}</strong> (Current: {quickAdjustVariant.stockQuantity} units)
+            <p className="text-xs text-stone-400 mb-3">
+              SKU: <strong className="font-mono text-stone-100">{quickAdjustVariant.sku}</strong> (Current: {quickAdjustVariant.stockQuantity} units)
             </p>
 
             <form onSubmit={handleApplyQuickRestockModal} className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium text-[#292624] mb-1">Units Delta (+ / -)</label>
+                <label className="block font-medium text-stone-100 mb-1">Units Delta (+ / -)</label>
                 <div className="flex items-center space-x-2">
                   {[-5, -1, 1, 5, 10, 25].map((preset) => (
                     <button
@@ -4040,7 +4207,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="button"
                       onClick={() => setQuickAdjustUnits(preset)}
                       className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer transition-colors ${
-                        quickAdjustUnits === preset ? 'bg-[#292624] text-white border-[#292624]' : 'bg-white border-[#E7E0DA] hover:bg-[#FAF8F5] text-[#292624]'
+                        quickAdjustUnits === preset ? 'bg-[#292624] text-white border-[#292624]' : 'bg-[#141312] border-white/[0.08] hover:bg-[#1A1918] text-stone-100'
                       }`}
                     >
                       {preset > 0 ? `+${preset}` : preset}
@@ -4051,26 +4218,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   type="number"
                   value={quickAdjustUnits}
                   onChange={(e) => setQuickAdjustUnits(Number(e.target.value))}
-                  className="w-full mt-2 px-3 py-1.5 rounded border border-[#E7E0DA] bg-white text-xs font-bold text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                  className="w-full mt-2 px-3 py-1.5 rounded border border-white/[0.08] bg-[#141312] text-xs font-bold text-stone-100 focus:outline-none focus:border-[#B49A6C]"
                 />
               </div>
 
               <div>
-                <label className="block font-medium text-[#292624] mb-1">Reason / Reference</label>
+                <label className="block font-medium text-stone-100 mb-1">Reason / Reference</label>
                 <input
                   type="text"
                   required
                   value={quickAdjustReason}
                   onChange={(e) => setQuickAdjustReason(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                  className="w-full px-3 py-1.5 rounded border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C]"
                 />
               </div>
 
-              <div className="pt-2 border-t border-[#E7E0DA] flex justify-end space-x-2">
+              <div className="pt-2 border-t border-white/[0.08] flex justify-end space-x-2">
                 <button
                   type="button"
                   onClick={() => setQuickAdjustVariant(null)}
-                  className="px-3 py-1.5 rounded border border-[#E7E0DA] text-xs font-medium hover:bg-[#FAF8F5] text-[#292624] cursor-pointer transition-colors"
+                  className="px-3 py-1.5 rounded border border-white/[0.08] text-xs font-medium hover:bg-[#1A1918] text-stone-100 cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
@@ -4090,22 +4257,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* 7. MODAL: ASSIGN TRACKING / COURIER AWB */}
       {/* ===================================================================== */}
       {trackingOrder && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
-          <div className="relative bg-white rounded-xl max-w-sm w-full border border-[#E7E0DA] shadow-modal p-4 sm:p-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E7E0DA] mb-3">
-              <h3 className="font-semibold text-sm text-[#292624]">Assign Courier & Manifest</h3>
-              <button onClick={() => setTrackingOrder(null)} className="p-1 text-[#77716F] hover:text-[#292624] cursor-pointer transition-colors">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs">
+          <div className="relative bg-[#141312] rounded-xl max-w-sm w-full border border-white/[0.08] shadow-modal p-4 sm:p-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08] mb-3">
+              <h3 className="font-semibold text-sm text-stone-100">Assign Courier & Manifest</h3>
+              <button onClick={() => setTrackingOrder(null)} className="p-1 text-stone-400 hover:text-stone-100 cursor-pointer transition-colors">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleSaveTracking} className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium text-[#292624] mb-1">Courier Partner</label>
+                <label className="block font-medium text-stone-100 mb-1">Courier Partner</label>
                 <select
                   value={courierPartner}
                   onChange={(e) => setCourierPartner(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                  className="w-full px-2.5 py-1.5 rounded border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C]"
                 >
                   <option value="Shiprocket Express">Shiprocket Express</option>
                   <option value="Delhivery Surface">Delhivery Surface</option>
@@ -4115,21 +4282,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               <div>
-                <label className="block font-medium text-[#292624] mb-1">AWB Number</label>
+                <label className="block font-medium text-stone-100 mb-1">AWB Number</label>
                 <input
                   type="text"
                   required
                   value={awbNumber}
                   onChange={(e) => setAwbNumber(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded border border-[#E7E0DA] bg-white text-xs font-mono uppercase text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                  className="w-full px-3 py-1.5 rounded border border-white/[0.08] bg-[#141312] text-xs font-mono uppercase text-stone-100 focus:outline-none focus:border-[#B49A6C]"
                 />
               </div>
 
-              <div className="pt-2 border-t border-[#E7E0DA] flex justify-end space-x-2">
+              <div className="pt-2 border-t border-white/[0.08] flex justify-end space-x-2">
                 <button
                   type="button"
                   onClick={() => setTrackingOrder(null)}
-                  className="px-3 py-1.5 rounded border border-[#E7E0DA] text-xs font-medium hover:bg-[#FAF8F5] text-[#292624] cursor-pointer transition-colors"
+                  className="px-3 py-1.5 rounded border border-white/[0.08] text-xs font-medium hover:bg-[#1A1918] text-stone-100 cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
@@ -4149,27 +4316,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* 8. MODAL: INTUITIVE PROMOTIONAL COUPON CREATION                      */}
       {/* ===================================================================== */}
       {isNewCouponModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-          <div className="relative bg-white rounded-2xl max-w-lg w-full border border-[#E7E0DA] shadow-modal p-6 sm:p-7 max-h-[92vh] overflow-y-auto space-y-5">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
+          <div className="relative bg-[#141312] rounded-2xl max-w-lg w-full border border-white/[0.08] shadow-modal p-6 sm:p-7 max-h-[92vh] overflow-y-auto space-y-5">
             
             {/* Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-[#E7E0DA]">
+            <div className="flex items-center justify-between pb-4 border-b border-white/[0.08]">
               <div className="flex items-center space-x-3">
-                <div className="w-9 h-9 rounded-full bg-[#FAF5F9] border border-[#E2D5E5] flex items-center justify-center text-[#A783A2]">
+                <div className="w-9 h-9 rounded-full bg-[#1A1619] border border-[#E2D5E5] flex items-center justify-center text-[#A783A2]">
                   <Tag className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-serif text-base font-bold text-[#292624]">
+                  <h3 className="font-serif text-base font-bold text-stone-100">
                     Create Promotional Privilege
                   </h3>
-                  <p className="text-[11px] text-[#77716F]">
+                  <p className="text-[11px] text-stone-400">
                     Define storewide discount codes or client-specific celebrations.
                   </p>
                 </div>
               </div>
               <button 
                 onClick={() => setIsNewCouponModalOpen(false)} 
-                className="w-7 h-7 rounded-full flex items-center justify-center text-[#77716F] hover:text-[#292624] hover:bg-stone-100 transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-stone-400 hover:text-stone-100 hover:bg-stone-100 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4177,7 +4344,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Quick Presets for Instant 1-Click Setup */}
             <div className="space-y-2">
-              <span className="text-[11px] font-semibold text-[#77716F] uppercase tracking-wider block">
+              <span className="text-[11px] font-semibold text-stone-400 uppercase tracking-wider block">
                 Quick Presets
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -4201,10 +4368,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         maxPerCustomer: 1,
                       });
                     }}
-                    className="p-2 rounded-lg border border-[#E7E0DA] hover:border-[#B49A6C] bg-[#FAF8F5] hover:bg-white text-center transition-all cursor-pointer group"
+                    className="p-2 rounded-lg border border-white/[0.08] hover:border-[#B49A6C] bg-[#1A1918] hover:bg-[#141312] text-center transition-all cursor-pointer group"
                   >
-                    <span className="text-xs font-semibold text-[#292624] group-hover:text-[#B49A6C] block">{p.label}</span>
-                    <span className="text-[10px] text-[#77716F] block mt-0.5">Min ₹{p.min.toLocaleString('en-IN')}</span>
+                    <span className="text-xs font-semibold text-stone-100 group-hover:text-[#C5A880] block">{p.label}</span>
+                    <span className="text-[10px] text-stone-400 block mt-0.5">Min ₹{p.min.toLocaleString('en-IN')}</span>
                   </button>
                 ))}
               </div>
@@ -4213,7 +4380,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Form */}
             <form onSubmit={handleSaveCoupon} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-[#292624] mb-1">
+                <label className="block font-semibold text-stone-100 mb-1">
                   Promotional Code
                 </label>
                 <input
@@ -4222,17 +4389,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   placeholder="e.g. FESTIVE20"
                   value={couponForm.code}
                   onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E7E0DA] bg-white text-xs font-mono font-bold tracking-wider uppercase text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-white/[0.08] bg-[#141312] text-xs font-mono font-bold tracking-wider uppercase text-stone-100 focus:outline-none focus:border-[#B49A6C]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-[#292624] mb-1">Discount Type</label>
+                  <label className="block font-semibold text-stone-100 mb-1">Discount Type</label>
                   <select
                     value={couponForm.discountType}
                     onChange={(e) => setCouponForm({ ...couponForm, discountType: e.target.value as any })}
-                    className="w-full px-3 py-2 rounded-lg border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C] cursor-pointer"
+                    className="w-full px-3 py-2 rounded-lg border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C] cursor-pointer"
                   >
                     <option value="percentage">Percentage (%)</option>
                     <option value="fixed_amount">Flat Amount (INR)</option>
@@ -4240,7 +4407,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#292624] mb-1">
+                  <label className="block font-semibold text-stone-100 mb-1">
                     {couponForm.discountType === 'percentage' ? 'Rate (%)' : 'Amount (₹)'}
                   </label>
                   <input
@@ -4250,14 +4417,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     required
                     value={couponForm.discountValue}
                     onChange={(e) => setCouponForm({ ...couponForm, discountValue: Number(e.target.value) })}
-                    className="w-full px-3.5 py-2 rounded-lg border border-[#E7E0DA] bg-white text-xs font-bold text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                    className="w-full px-3.5 py-2 rounded-lg border border-white/[0.08] bg-[#141312] text-xs font-bold text-stone-100 focus:outline-none focus:border-[#B49A6C]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-[#292624] mb-1">
+                  <label className="block font-semibold text-stone-100 mb-1">
                     Minimum Order Value (₹)
                   </label>
                   <input
@@ -4265,13 +4432,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     min={0}
                     value={couponForm.minOrderValue}
                     onChange={(e) => setCouponForm({ ...couponForm, minOrderValue: Number(e.target.value) })}
-                    className="w-full px-3.5 py-2 rounded-lg border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                    className="w-full px-3.5 py-2 rounded-lg border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C]"
                   />
-                  <span className="text-[10px] text-[#77716F] block mt-0.5">0 for no minimum</span>
+                  <span className="text-[10px] text-stone-400 block mt-0.5">0 for no minimum</span>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#292624] mb-1">
+                  <label className="block font-semibold text-stone-100 mb-1">
                     Maximum Discount Cap (₹)
                   </label>
                   <input
@@ -4279,18 +4446,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     min={0}
                     value={couponForm.maxDiscountCap}
                     onChange={(e) => setCouponForm({ ...couponForm, maxDiscountCap: Number(e.target.value) })}
-                    className="w-full px-3.5 py-2 rounded-lg border border-[#E7E0DA] bg-white text-xs text-[#292624] focus:outline-none focus:border-[#B49A6C]"
+                    className="w-full px-3.5 py-2 rounded-lg border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C]"
                   />
-                  <span className="text-[10px] text-[#77716F] block mt-0.5">Maximum deduction limit</span>
+                  <span className="text-[10px] text-stone-400 block mt-0.5">Maximum deduction limit</span>
                 </div>
               </div>
 
               {/* Live Commercial Rule Explanation Box */}
-              <div className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E7E0DA] space-y-1">
-                <span className="text-[10.5px] uppercase font-bold tracking-wider text-[#B49A6C] block">
+              <div className="p-3.5 rounded-xl bg-[#1A1918] border border-white/[0.08] space-y-1">
+                <span className="text-[10.5px] uppercase font-bold tracking-wider text-[#C5A880] block">
                   Rule Summary
                 </span>
-                <p className="text-xs text-[#292624]">
+                <p className="text-xs text-stone-100">
                   Patrons receive{' '}
                   <strong>
                     {couponForm.discountType === 'percentage'
@@ -4308,17 +4475,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-[#E7E0DA] flex items-center justify-end space-x-2">
+              <div className="pt-3 border-t border-white/[0.08] flex items-center justify-end space-x-2">
                 <button
                   type="button"
                   onClick={() => setIsNewCouponModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-[#E7E0DA] text-[#77716F] hover:bg-stone-50 font-medium cursor-pointer transition-colors"
+                  className="px-4 py-2 rounded-lg border border-white/[0.08] text-stone-400 hover:bg-white/[0.04] font-medium cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-lg bg-[#292624] text-white font-semibold hover:bg-[#1C1A18] cursor-pointer transition-colors shadow-xs"
+                  className="px-5 py-2 rounded-lg bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] font-semibold hover:brightness-110 cursor-pointer transition-colors shadow-xs"
                 >
                   Create &amp; Activate Promotion
                 </button>
@@ -4333,27 +4500,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* CHARCOAL, BLACK & WHITE EYE-FRIENDLY LUXURY SUITE                   */}
       {/* ===================================================================== */}
       {isManualOrderModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
-          <div className="relative bg-white rounded-2xl max-w-2xl w-full border border-[#E2E8F0] shadow-2xl p-6 sm:p-8 max-h-[92vh] overflow-y-auto space-y-6">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
+          <div className="relative bg-[#141312] rounded-2xl max-w-2xl w-full border border-white/[0.1] shadow-2xl p-6 sm:p-8 max-h-[92vh] overflow-y-auto space-y-6">
             
             {/* Header: Crisp Charcoal & White */}
-            <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0]">
+            <div className="flex items-center justify-between pb-4 border-b border-white/[0.1]">
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 rounded-xl bg-[#18181B] text-white flex items-center justify-center">
-                  <ShoppingCart className="w-5 h-5 text-[#B49A6C]" />
+                  <ShoppingCart className="w-5 h-5 text-[#C5A880]" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-base sm:text-lg text-[#18181B]">
+                  <h3 className="font-semibold text-base sm:text-lg text-white">
                     Create Client Order
                   </h3>
-                  <p className="text-[11px] text-[#64748B]">
+                  <p className="text-[11px] text-stone-400">
                     For WhatsApp, Instagram, or phone concierge clients. Issues official tax bill &amp; reserves stock.
                   </p>
                 </div>
               </div>
               <button 
                 onClick={() => setIsManualOrderModalOpen(false)} 
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[#64748B] hover:text-[#18181B] hover:bg-neutral-100 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-stone-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4363,70 +4530,70 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               
               {/* Section 1: Client Information */}
               <div className="space-y-3">
-                <span className="text-[11px] font-bold text-[#18181B] uppercase tracking-wider block">
+                <span className="text-[11px] font-bold text-white uppercase tracking-wider block">
                   1. Client Details &amp; Destination
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block font-semibold text-[#18181B] mb-1">Client Full Name *</label>
+                    <label className="block font-semibold text-white mb-1">Client Full Name *</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g. Radhika Goenka"
                       value={manualOrderForm.customerName}
                       onChange={(e) => setManualOrderForm({ ...manualOrderForm, customerName: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-4 py-2.5 rounded-xl border border-white/[0.1] bg-[#1A1918] text-xs text-white placeholder:text-stone-500 focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#18181B] mb-1">Contact Phone / WhatsApp *</label>
+                    <label className="block font-semibold text-white mb-1">Contact Phone / WhatsApp *</label>
                     <input
                       type="tel"
                       required
                       placeholder="e.g. +91 98201 54321"
                       value={manualOrderForm.phone}
                       onChange={(e) => setManualOrderForm({ ...manualOrderForm, phone: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-4 py-2.5 rounded-xl border border-white/[0.1] bg-[#1A1918] text-xs text-white placeholder:text-stone-500 focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div className="sm:col-span-2">
-                    <label className="block font-semibold text-[#18181B] mb-1">Shipping Address</label>
+                    <label className="block font-semibold text-white mb-1">Shipping Address</label>
                     <input
                       type="text"
                       placeholder="e.g. 14 Jubilee Hills, Road No 36"
                       value={manualOrderForm.shippingAddress}
                       onChange={(e) => setManualOrderForm({ ...manualOrderForm, shippingAddress: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-4 py-2.5 rounded-xl border border-white/[0.1] bg-[#1A1918] text-xs text-white placeholder:text-stone-500 focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#18181B] mb-1">City</label>
+                    <label className="block font-semibold text-white mb-1">City</label>
                     <input
                       type="text"
                       placeholder="e.g. Hyderabad"
                       value={manualOrderForm.city}
                       onChange={(e) => setManualOrderForm({ ...manualOrderForm, city: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-4 py-2.5 rounded-xl border border-white/[0.1] bg-[#1A1918] text-xs text-white placeholder:text-stone-500 focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Section 2: Jewellery Piece Selection */}
-              <div className="space-y-3 pt-3 border-t border-[#E2E8F0]">
-                <span className="text-[11px] font-bold text-[#18181B] uppercase tracking-wider block">
+              <div className="space-y-3 pt-3 border-t border-white/[0.1]">
+                <span className="text-[11px] font-bold text-white uppercase tracking-wider block">
                   2. Select Jewellery Piece
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
                   <div className="sm:col-span-8">
-                    <label className="block font-semibold text-[#18181B] mb-1">Piece Selection</label>
+                    <label className="block font-semibold text-white mb-1">Piece Selection</label>
                     <select
                       value={manualOrderForm.productId}
                       onChange={(e) => setManualOrderForm({ ...manualOrderForm, productId: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10 cursor-pointer"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 cursor-pointer"
                     >
                       {products.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -4436,13 +4603,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </select>
                   </div>
                   <div className="sm:col-span-4">
-                    <label className="block font-semibold text-[#18181B] mb-1">Quantity</label>
+                    <label className="block font-semibold text-white mb-1">Quantity</label>
                     <input
                       type="number"
                       min={1}
                       value={manualOrderForm.quantity}
                       onChange={(e) => setManualOrderForm({ ...manualOrderForm, quantity: Math.max(1, Number(e.target.value)) })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-bold font-mono text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs font-bold font-mono text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
                   </div>
                 </div>
@@ -4452,24 +4619,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   const selectedPiece = products.find(p => p.id === manualOrderForm.productId) || products[0];
                   if (!selectedPiece) return null;
                   return (
-                    <div className="flex items-center space-x-3 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <div className="flex items-center space-x-3 p-3 rounded-xl bg-[#181716] border border-white/[0.1]">
                       <img
                         src={getOptimizedImageUrl(selectedPiece.image)}
                         alt={selectedPiece.name}
-                        className="w-12 h-12 rounded-lg object-cover bg-white border border-[#E2E8F0] shrink-0"
+                        className="w-12 h-12 rounded-lg object-cover bg-[#141312] border border-white/[0.1] shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <span className="font-semibold text-xs text-[#18181B] block truncate">
+                        <span className="font-semibold text-xs text-white block truncate">
                           {selectedPiece.name}
                         </span>
-                        <span className="text-[10.5px] text-[#64748B] block truncate">
+                        <span className="text-[10.5px] text-stone-400 block truncate">
                           {selectedPiece.categoryDisplay} • SKU: {selectedPiece.sku}
                         </span>
                         <div className="flex items-center space-x-2 pt-0.5">
-                          <span className="font-mono font-bold text-xs text-[#18181B]">
+                          <span className="font-mono font-bold text-xs text-white">
                             ₹{selectedPiece.price.toLocaleString('en-IN')}
                           </span>
-                          <span className="text-[10px] text-[#64748B]">
+                          <span className="text-[10px] text-stone-400">
                             (Stock: {selectedPiece.stockCount} units available)
                           </span>
                         </div>
@@ -4481,22 +4648,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {/* Commercial Terms */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
                   <div>
-                    <label className="block font-semibold text-[#18181B] mb-1">Privilege Discount (₹)</label>
+                    <label className="block font-semibold text-white mb-1">Privilege Discount (₹)</label>
                     <input
                       type="number"
                       min={0}
                       placeholder="0"
                       value={manualOrderForm.discountAmount}
                       onChange={(e) => setManualOrderForm({ ...manualOrderForm, discountAmount: Number(e.target.value) })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-bold font-mono text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs font-bold font-mono text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#18181B] mb-1">Payment Method</label>
+                    <label className="block font-semibold text-white mb-1">Payment Method</label>
                     <select
                       value={manualOrderForm.paymentMethod}
                       onChange={(e) => setManualOrderForm({ ...manualOrderForm, paymentMethod: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10 cursor-pointer"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 cursor-pointer"
                     >
                       <option value="Prepaid UPI / Bank Transfer">Prepaid UPI / Bank Transfer</option>
                       <option value="Cash on Delivery (Air Express)">Cash on Delivery (COD)</option>
@@ -4504,11 +4671,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#18181B] mb-1">Payment Status</label>
+                    <label className="block font-semibold text-white mb-1">Payment Status</label>
                     <select
                       value={manualOrderForm.paymentStatus}
                       onChange={(e) => setManualOrderForm({ ...manualOrderForm, paymentStatus: e.target.value as any })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#18181B] focus:outline-none focus:border-[#18181B] focus:ring-2 focus:ring-black/10 cursor-pointer"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 cursor-pointer"
                     >
                       <option value="captured">Captured / Paid</option>
                       <option value="pending">Pending Payment</option>
@@ -4527,7 +4694,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 return (
                   <div className="p-4.5 rounded-2xl bg-[#18181B] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
                     <div>
-                      <span className="text-[10px] uppercase font-bold tracking-widest text-[#B49A6C] block">
+                      <span className="text-[10px] uppercase font-bold tracking-widest text-[#C5A880] block">
                         Commercial Total Breakdown
                       </span>
                       <span className="font-medium text-xs text-stone-200">
@@ -4548,11 +4715,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 );
               })()}
 
-              <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-end space-x-3">
+              <div className="pt-3 border-t border-white/[0.1] flex items-center justify-end space-x-3">
                 <button
                   type="button"
                   onClick={() => setIsManualOrderModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#18181B] hover:bg-neutral-50 font-medium cursor-pointer transition-colors"
+                  className="px-5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-stone-400 hover:text-white hover:bg-neutral-50 font-medium cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
