@@ -80,6 +80,145 @@ export default defineConfig(({ mode }) => {
               const data = JSON.parse(body);
               const { action, product, productId, variantId, quantityChange, notes, status } = data;
 
+              if (action === 'get_catalog') {
+                const { data: remoteProducts, error: pErr } = await supabase
+                  .from('products')
+                  .select('*')
+                  .order('created_at', { ascending: false });
+                if (pErr) throw new Error(pErr.message);
+
+                const { data: remoteImages } = await supabase.from('product_images').select('*');
+                const imageMap = new Map();
+                if (remoteImages) {
+                  for (const img of remoteImages) {
+                    if (!imageMap.has(img.product_id) || img.is_primary) {
+                      imageMap.set(img.product_id, { image_url: img.image_url, clean_image_url: img.clean_image_url });
+                    }
+                  }
+                }
+
+                const { data: remoteVariants } = await supabase.from('product_variants').select('*');
+                const { data: remoteInventory } = await supabase.from('inventory_items').select('*');
+
+                const invMap = new Map();
+                const thresholdMap = new Map();
+                if (remoteInventory) {
+                  for (const inv of remoteInventory) {
+                    invMap.set(inv.variant_id, inv.quantity_on_hand ?? 0);
+                    thresholdMap.set(inv.variant_id, inv.low_stock_threshold ?? 3);
+                  }
+                }
+
+                const variantMap = new Map();
+                const allParsedVariants: any[] = [];
+                if (remoteVariants) {
+                  for (const v of remoteVariants) {
+                    if (!variantMap.has(v.product_id)) {
+                      variantMap.set(v.product_id, []);
+                    }
+                    const stock = invMap.get(v.id) ?? 10;
+                    const threshold = thresholdMap.get(v.id) ?? 3;
+                    const parsedV = {
+                      id: v.id,
+                      productId: v.product_id,
+                      sku: v.sku,
+                      variantName: v.variant_name || 'Standard',
+                      optionType: v.option_type || 'Standard',
+                      optionValue: v.option_value || 'Standard',
+                      isActive: v.is_active !== false,
+                      stockQuantity: stock,
+                      reservedQuantity: 0,
+                      lowStockThreshold: threshold,
+                    };
+                    variantMap.get(v.product_id).push(parsedV);
+                    allParsedVariants.push(parsedV);
+                  }
+                }
+
+                const formattedProducts = (remoteProducts || []).map((remote: any) => {
+                  const attachedVariants = variantMap.get(remote.id) || [];
+                  const totalStock = attachedVariants.length > 0
+                    ? attachedVariants.reduce((sum: number, v: any) => sum + v.stockQuantity, 0)
+                    : (remote.base_price > 0 ? 10 : 0);
+                  const primarySku = attachedVariants[0]?.sku || `RASS-SKU-${remote.id.toUpperCase()}`;
+                  const imgInfo = imageMap.get(remote.id);
+
+                  return {
+                    id: remote.id,
+                    name: remote.title,
+                    title: remote.title,
+                    slug: remote.slug,
+                    category: remote.category_id || 'western',
+                    categoryDisplay: remote.category_id ? remote.category_id.replace('-', ' ') : 'Western Jewellery',
+                    price: Number(remote.base_price) || 0,
+                    originalPrice: remote.compare_at_price ? Number(remote.compare_at_price) : undefined,
+                    costPrice: remote.cost_price ? Number(remote.cost_price) : undefined,
+                    image: imgInfo?.image_url || '/images/western/scarlet-bee-necklace.png',
+                    cleanImage: imgInfo?.clean_image_url || imgInfo?.image_url || '/images/western/scarlet-bee-necklace.png',
+                    description: remote.short_description || remote.long_description || '',
+                    details: Array.isArray(remote.details) ? remote.details : [],
+                    metal: remote.metal_type || '18k Gold Vermeil',
+                    gemstones: remote.gemstones || '',
+                    dimensions: remote.dimensions || '',
+                    weight: remote.weight_grams ? `${remote.weight_grams}g` : '10g',
+                    sku: primarySku,
+                    inStock: (remote.status === 'published' || !remote.status) && totalStock > 0,
+                    status: remote.status || 'published',
+                    variants: attachedVariants,
+                    stockCount: totalStock,
+                    lowStockThreshold: attachedVariants[0]?.lowStockThreshold || 3,
+                    createdAt: remote.created_at || new Date().toISOString(),
+                    updatedAt: remote.updated_at || new Date().toISOString(),
+                  };
+                });
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, products: formattedProducts, variants: allParsedVariants }));
+                return;
+              }
+
+              if (action === 'update_product') {
+                if (!product || !product.id) {
+                  res.statusCode = 400;
+                  res.end(JSON.stringify({ success: false, message: 'Invalid product payload.' }));
+                  return;
+                }
+
+                const pId = product.id;
+                const dbUpdates: any = {
+                  title: (product.name || product.title).trim(),
+                  base_price: product.price || 0,
+                  compare_at_price: product.originalPrice || null,
+                  cost_price: product.costPrice || Math.round((product.price || 0) * 0.45),
+                  short_description: product.description || '',
+                  long_description: product.description || '',
+                  metal_type: product.metal || '18k Gold Vermeil',
+                  gemstones: product.gemstones || '',
+                  dimensions: product.dimensions || '',
+                  weight_grams: parseFloat(product.weight || '10') || 10,
+                  details: Array.isArray(product.details) ? product.details : [],
+                  status: product.status || 'published',
+                  updated_at: new Date().toISOString(),
+                };
+                if (product.category) dbUpdates.category_id = product.category;
+
+                const { error: updErr } = await supabase.from('products').update(dbUpdates).eq('id', pId);
+                if (updErr) throw new Error(`Product update error: ${updErr.message}`);
+
+                if (product.stockCount !== undefined && product.variants?.[0]?.id) {
+                  const vId = product.variants[0].id;
+                  await supabase.from('inventory_items').upsert([{
+                    variant_id: vId,
+                    quantity_on_hand: Number(product.stockCount),
+                    low_stock_threshold: Number(product.lowStockThreshold || 3),
+                  }], { onConflict: 'variant_id' });
+                }
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, message: 'Product updated successfully.' }));
+                return;
+              }
+
               if (action === 'create_product') {
                 const pId = product.id;
                 const vId = product.variants?.[0]?.id || `var-${pId}-std`;
@@ -176,6 +315,63 @@ export default defineConfig(({ mode }) => {
                 }]);
                 res.setHeader('Content-Type', 'application/json');
                 res.end(JSON.stringify({ success: true, newQuantity: newQty }));
+                return;
+              }
+
+              if (action === 'create_order') {
+                const { order } = data;
+                if (!order || !order.id) {
+                  res.statusCode = 400;
+                  res.end(JSON.stringify({ success: false, message: 'Invalid order payload' }));
+                  return;
+                }
+
+                const { error: oErr } = await supabase.from('orders').upsert([{
+                  id: order.id,
+                  customer_name: order.customerName,
+                  customer_email: order.email,
+                  customer_phone: order.phone,
+                  shipping_address_line1: order.shippingAddress,
+                  shipping_city: order.city,
+                  shipping_state: order.state,
+                  shipping_pincode: order.pincode,
+                  shipping_country: order.country || 'India',
+                  subtotal: order.subtotal || 0,
+                  discount_amount: order.discount || 0,
+                  shipping_fee: order.shippingFee || 0,
+                  tax_amount: order.tax || 0,
+                  total_amount: order.total || 0,
+                  applied_coupon_code: order.appliedCoupon || null,
+                  payment_method: order.paymentMethod,
+                  payment_status: order.paymentStatus || 'pending',
+                  fulfilment_status: order.fulfilmentStatus || 'unfulfilled',
+                  razorpay_order_id: order.razorpayOrderId || null,
+                  razorpay_payment_id: order.razorpayPaymentId || null,
+                  razorpay_signature: order.razorpaySignature || null,
+                  created_at: order.createdAt || new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                }]);
+
+                if (oErr) throw new Error(`Order insertion error: ${oErr.message}`);
+
+                const snapshots = order.itemSnapshots || [];
+                if (snapshots.length > 0) {
+                  const lineItems = snapshots.map((s: any) => ({
+                    order_id: order.id,
+                    product_id: s.productId,
+                    variant_name: s.variantName || 'Standard',
+                    sku: s.sku || 'SKU-STANDARD',
+                    product_title: s.productTitle,
+                    unit_price: s.unitPrice || 0,
+                    quantity: s.quantity || 1,
+                    line_subtotal: s.lineSubtotal || (s.unitPrice * s.quantity),
+                    created_at: new Date().toISOString(),
+                  }));
+                  await supabase.from('order_items').insert(lineItems);
+                }
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, message: 'Order saved to cloud database.', id: order.id }));
                 return;
               }
 

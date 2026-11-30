@@ -1,3 +1,4 @@
+import { broadcastOrderChange } from './realtimeSync';
 import { 
   Order, 
   CartItem, 
@@ -191,8 +192,29 @@ export interface CreateOrderParams {
   razorpaySignature?: string;
 }
 
+type OrderChangeListener = () => void;
+
 class OrderService {
   private orders: Order[] = [];
+  private listeners: Set<OrderChangeListener> = new Set();
+
+  public subscribe(listener: OrderChangeListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public notifyListeners() {
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch (e) {
+        console.error('[OrderService] Listener error:', e);
+      }
+    }
+  }
+
 
   constructor() {
     this.loadOrders();
@@ -869,6 +891,7 @@ class OrderService {
             new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
           );
           this.saveOrders();
+          this.notifyListeners();
         }
       }
     } catch (e) {

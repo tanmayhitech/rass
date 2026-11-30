@@ -1,3 +1,4 @@
+import { initRealtimeSync } from './services/realtimeSync';
 import React, { useState, useEffect, useMemo } from 'react';
 import { AnnouncementBar } from './components/AnnouncementBar';
 import { SiteHeader } from './components/SiteHeader';
@@ -77,7 +78,7 @@ export const App: React.FC = () => {
   const [products, setProducts] = useState<Product[]>(() => storeService.getProducts());
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
-  // Synchronize catalog on mount & listen to store updates
+  // Synchronize catalog on mount & listen to live store and realtime cross-device updates
   useEffect(() => {
     setProducts(storeService.getProducts());
     storeService.syncWithSupabase().then(() => {
@@ -88,6 +89,16 @@ export const App: React.FC = () => {
     couponService.syncWithSupabase().catch((err) => {
       console.warn('[App] Supabase coupon sync deferred:', err);
     });
+
+    const cleanupRealtime = initRealtimeSync();
+    const unsubscribeStore = storeService.subscribe(() => {
+      setProducts(storeService.getProducts());
+    });
+
+    return () => {
+      cleanupRealtime();
+      unsubscribeStore();
+    };
   }, []);
 
   // Cart State (Initialized with 1 item for immediate delight)
@@ -96,10 +107,13 @@ export const App: React.FC = () => {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        const validItems = parsed.filter((item: CartItem) => PRODUCTS.some(p => p.id === item.product?.id));
+        const validItems = parsed.filter((item: CartItem) => {
+          if (!item?.product?.id) return false;
+          return PRODUCTS.some(p => p.id === item.product.id) || Boolean(storeService.getProductById(item.product.id));
+        });
         if (validItems.length > 0) {
           return validItems.map((item: CartItem) => {
-            const canonical = PRODUCTS.find(p => p.id === item.product.id) || PRODUCTS[0];
+            const canonical = storeService.getProductById(item.product.id) || PRODUCTS.find(p => p.id === item.product.id) || item.product;
             return { ...item, product: canonical };
           });
         }
@@ -116,7 +130,7 @@ export const App: React.FC = () => {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        const valid = parsed.filter((id: string) => PRODUCTS.some(p => p.id === id));
+        const valid = parsed.filter((id: string) => PRODUCTS.some(p => p.id === id) || Boolean(storeService.getProductById(id)));
         if (valid.length > 0) return valid;
       } catch (e) { /* fallback */ }
     }
