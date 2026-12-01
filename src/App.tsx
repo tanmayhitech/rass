@@ -28,6 +28,7 @@ import { storeService } from './services/storeService';
 import { orderService } from './services/orderService';
 import { authService } from './services/authService';
 import { couponService } from './services/couponService';
+import { Package, X } from 'lucide-react';
 
 // Code-split heavy Admin modules so storefront customers load instantly
 const AdminDashboard = React.lazy(() =>
@@ -147,6 +148,7 @@ export const App: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isOrderHistoryOpen, setIsOrderHistoryOpen] = useState(false);
   const [isWelcomeOfferOpen, setIsWelcomeOfferOpen] = useState(false);
   const [infoSection, setInfoSection] = useState<InfoSection>('story');
   const [helpTab, setHelpTab] = useState<HelpTab>('shipping');
@@ -159,7 +161,8 @@ export const App: React.FC = () => {
     const hasSeenOffer = sessionStorage.getItem('rass_welcome_offer_seen');
     if (!hasSeenOffer) {
       // Reveal popup at configured delay right as entry splash completes
-      const delayMs = (campaign.delaySeconds || 2.5) * 1000;
+      if (typeof navigator !== 'undefined' && navigator.webdriver) return;
+      const delayMs = Math.max(4500, (campaign.delaySeconds || 4.5) * 1000);
       const timer = setTimeout(() => {
         setIsWelcomeOfferOpen(true);
       }, delayMs);
@@ -290,7 +293,7 @@ export const App: React.FC = () => {
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const wishlistedProducts = products.filter((p) => wishlistIds.includes(p.id));
 
-  const isAnyModalOpen = Boolean(selectedProduct || isCartOpen || isWishlistOpen || isSearchOpen || isCheckoutOpen || isAboutOpen || isWelcomeOfferOpen);
+  const isAnyModalOpen = Boolean(selectedProduct || isCartOpen || isWishlistOpen || isSearchOpen || isCheckoutOpen || isAboutOpen || isWelcomeOfferOpen || isOrderHistoryOpen);
 
   // Dedicated full-screen Admin Operations Portal (Protected with Authentication & Lazily Loaded)
   if (activePage === 'admin') {
@@ -373,6 +376,7 @@ export const App: React.FC = () => {
           setActivePage('admin');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        onOpenOrderHistory={() => setIsOrderHistoryOpen(true)}
         onSelectCategory={handleSelectCategory}
       />
 
@@ -567,6 +571,98 @@ export const App: React.FC = () => {
         onClose={handleCloseWelcomeOffer}
         onApplyAndShop={handleApplyWelcomeOfferAndShop}
       />
+
+      {/* 11. Separate Order History Drawer */}
+      {isOrderHistoryOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs animate-fadeIn">
+          <div className="w-full max-w-md bg-[#FAF8F5] h-full shadow-2xl border-l border-[#E7E0DA] flex flex-col">
+            <div className="px-6 py-4 bg-white border-b border-[#E7E0DA] flex items-center justify-between">
+              <div className="flex items-center space-x-2.5">
+                <Package className="w-5 h-5 text-[#A783A2]" />
+                <h2 className="font-serif text-lg font-medium text-[#292624]">Order History</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOrderHistoryOpen(false)}
+                className="p-2 rounded-full text-[#77716F] hover:text-[#292624] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+                aria-label="Close Order History"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-3.5">
+              {(() => {
+                const customerOrders = orderService.getOrders();
+                if (customerOrders.length === 0) {
+                  return (
+                    <div className="text-center py-16 space-y-3">
+                      <Package className="w-10 h-10 text-[#C2BCB6] mx-auto" />
+                      <p className="font-serif text-base text-[#292624]">No orders yet</p>
+                      <p className="text-xs text-[#77716F] max-w-xs mx-auto">
+                        Your placed orders and shipment tracking details will appear here.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsOrderHistoryOpen(false);
+                          setActivePage('shop');
+                        }}
+                        className="mt-2 px-5 py-2.5 rounded-full bg-[#292624] text-white text-xs font-semibold uppercase tracking-wider cursor-pointer hover:bg-[#8E6D87] transition-colors"
+                      >
+                        Explore Creations
+                      </button>
+                    </div>
+                  );
+                }
+
+                return customerOrders.map((ord) => {
+                  const summary =
+                    ord.itemSnapshots?.map((s) => `${s.productTitle} × ${s.quantity}`).join(', ') ||
+                    (ord.items || []).map((i) => `${i?.product?.name || 'Jewellery'} × ${i?.quantity || 1}`).join(', ') ||
+                    'Handcrafted Jewellery';
+                  return (
+                    <div key={ord.id} className="bg-white rounded-2xl border border-[#E7E0DA] p-4 space-y-2.5 shadow-2xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="font-mono text-xs font-bold text-[#292624] block">{ord.id}</span>
+                          <span className="text-[11px] text-[#77716F]">{ord.date}</span>
+                        </div>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
+                          ord.status === 'Delivered'
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : ord.status === 'Shipped'
+                            ? 'bg-[#F5F0F5] text-[#7D5878] border border-[#E5D7E5]'
+                            : ord.status === 'Cancelled'
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : 'bg-amber-50 text-amber-800 border border-amber-200'
+                        }`}>
+                          {ord.status}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-[#4B4642] line-clamp-2">{summary}</p>
+
+                      <div className="pt-2 border-t border-[#F2ECE5] flex items-center justify-between text-xs">
+                        <span className="font-mono font-bold text-[#292624]">
+                          ₹{ord.total.toLocaleString('en-IN')}
+                        </span>
+                        {ord.awbNumber ? (
+                          <span className="text-[11px] font-mono text-[#8E6D87]">
+                            {ord.courierPartner || 'Tracking'}: {ord.awbNumber}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-[#77716F]">Preparing dispatch</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
 
 
 

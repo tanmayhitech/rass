@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, User, Heart, ShoppingBag, Menu, X, ChevronRight } from 'lucide-react';
+import { Search, User, Heart, ShoppingBag, Menu, X, ChevronRight, Package } from 'lucide-react';
 import { ActivePage, ProductCategory } from '../types';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
 
@@ -12,6 +12,7 @@ interface SiteHeaderProps {
   onOpenWishlist: () => void;
   onOpenSearch: () => void;
   onOpenAccount: () => void;
+  onOpenOrderHistory?: () => void;
   onSelectCategory?: (category: ProductCategory | 'all') => void;
 }
 
@@ -24,6 +25,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   onOpenWishlist,
   onOpenSearch,
   onOpenAccount,
+  onOpenOrderHistory,
   onSelectCategory,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -123,6 +125,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
               <img
                 src={getOptimizedImageUrl('/images/Rass by Ridhima Wordmark.png')}
                 alt="Rass by Riddhima"
+                width={150}
+                height={34}
                 className="h-6 sm:h-7 md:h-8 lg:h-[34px] w-auto object-contain transition-opacity duration-200 group-hover:opacity-85 select-none"
                 loading="eager"
                 {...({ fetchpriority: 'high' } as any)}
@@ -196,11 +200,23 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             <button
               onClick={onOpenAccount}
               className="hidden sm:flex p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] items-center justify-center text-[#292624] hover:text-[#A783A2] hover:bg-[#FAF8F5] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 cursor-pointer"
-              aria-label="Customer Account & Orders"
+              aria-label="Account"
               title="Account"
             >
               <User className="w-5 h-5 stroke-[1.65]" />
             </button>
+
+            {/* Order History Icon (Desktop) */}
+            {onOpenOrderHistory && (
+              <button
+                onClick={onOpenOrderHistory}
+                className="hidden sm:flex p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] items-center justify-center text-[#292624] hover:text-[#A783A2] hover:bg-[#FAF8F5] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 cursor-pointer"
+                aria-label="Order History"
+                title="Order History"
+              >
+                <Package className="w-5 h-5 stroke-[1.65]" />
+              </button>
+            )}
 
             {/* Wishlist Icon with subtle badge */}
             <button
@@ -349,8 +365,20 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                   className="w-full flex items-center space-x-3 px-3 py-2.5 text-[14px] text-[#292725] hover:text-[#A18AA5] hover:bg-[#292725]/5 rounded-lg transition-colors"
                 >
                   <User className="w-4.5 h-4.5 stroke-[1.6]" />
-                  <span>Account & Order History</span>
+                  <span>Account</span>
                 </button>
+                {onOpenOrderHistory && (
+                  <button
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenOrderHistory();
+                    }}
+                    className="w-full flex items-center space-x-3 px-3 py-2.5 text-[14px] text-[#292725] hover:text-[#A18AA5] hover:bg-[#292725]/5 rounded-lg transition-colors"
+                  >
+                    <Package className="w-4.5 h-4.5 stroke-[1.6]" />
+                    <span>Order History</span>
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setMobileMenuOpen(false);

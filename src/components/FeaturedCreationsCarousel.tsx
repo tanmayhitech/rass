@@ -1,7 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Product } from '../types';
 import { ProductCard } from './ProductCard';
+import { AnalyticsService } from '../services/analyticsService';
 
 interface FeaturedCreationsCarouselProps {
   products: Product[];
@@ -38,13 +39,46 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
   const scrollStartXRef = useRef(0);
   const hasDraggedRef = useRef(false);
 
-  // Derived filtered product lists
-  const tribalProducts = products.filter((p) => p.category === 'tribal');
-  const bestsellerProducts = products.filter((p) => p.isBestseller);
-  
-  const displayProducts = activeTab === 'bestsellers'
-    ? (bestsellerProducts.length > 0 ? bestsellerProducts : tribalProducts)
-    : tribalProducts;
+  // Derived filtered product lists:
+  // 1. Newly Added: every newly added product (rass-prod-* or isNew, newest first), then tribal edits
+  // 2. Bestsellers: most sold products from live order analytics, then pinned isBestseller items
+  const newlyAddedProducts = useMemo(() => {
+    const customNew = products
+      .filter((p) => p.id.startsWith('rass-prod-') || p.isNew)
+      .sort((a, b) => {
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return tb - ta;
+      });
+    const tribalFallback = products.filter(
+      (p) => p.category === 'tribal' && !customNew.some((np) => np.id === p.id)
+    );
+    return [...customNew, ...tribalFallback];
+  }, [products]);
+
+  const bestsellerProducts = useMemo(() => {
+    let topSoldIds: string[] = [];
+    try {
+      topSoldIds = AnalyticsService.getProductPerformance('units')
+        .filter((perf) => perf.unitsSold > 0)
+        .map((perf) => perf.productId);
+    } catch {
+      topSoldIds = [];
+    }
+
+    const soldRanked = topSoldIds
+      .map((id) => products.find((p) => p.id === id))
+      .filter((p): p is Product => Boolean(p));
+
+    const pinnedBestsellers = products.filter(
+      (p) => p.isBestseller && !soldRanked.some((sp) => sp.id === p.id)
+    );
+
+    const combined = [...soldRanked, ...pinnedBestsellers];
+    return combined.length > 0 ? combined : newlyAddedProducts;
+  }, [products, newlyAddedProducts]);
+
+  const displayProducts = activeTab === 'bestsellers' ? bestsellerProducts : newlyAddedProducts;
 
   if (displayProducts.length === 0) return null;
 

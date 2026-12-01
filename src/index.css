@@ -42,26 +42,62 @@
 
 .admin-theme-light {
   --adm-canvas: #F8F6F2;
-  --adm-header: rgba(255, 255, 255, 0.95);
+  --adm-header: rgba(255, 255, 255, 0.96);
   --adm-card: #FFFFFF;
   --adm-card-sub: #FAF8F5;
   --adm-well: #F5F2EC;
-  --adm-border: #E8E2D9;
-  --adm-border-subtle: #F2ECE5;
-  --adm-text-primary: #1E1B18;
-  --adm-text-body: #292624;
-  --adm-text-secondary: #78716C;
-  --adm-text-muted: #9E9793;
-  --adm-table-th: #F5F2EC;
-  --adm-table-th-text: #78716C;
-  --adm-table-hover: rgba(250, 248, 245, 0.85);
+  --adm-border: #DFD8CE;
+  --adm-border-subtle: #EDE7DF;
+  --adm-text-primary: #141210;
+  --adm-text-body: #1E1B18;
+  --adm-text-secondary: #4B4642;
+  --adm-text-muted: #5C5652;
+  --adm-table-th: #F3EFE9;
+  --adm-table-th-text: #4B4642;
+  --adm-table-hover: rgba(245, 242, 236, 0.9);
   --adm-input-bg: #FFFFFF;
-  --adm-input-border: #E8E2D9;
-  --adm-input-text: #1E1B18;
+  --adm-input-border: #D6CEC3;
+  --adm-input-text: #141210;
   --adm-btn-sec-bg: #FFFFFF;
-  --adm-btn-sec-hover: #F8F6F2;
-  --adm-btn-sec-text: #1E1B18;
-  --adm-btn-sec-border: #E8E2D9;
+  --adm-btn-sec-hover: #F5F2EC;
+  --adm-btn-sec-text: #141210;
+  --adm-btn-sec-border: #D6CEC3;
+}
+
+/* Light Mode High-Contrast Overrides for Admin Main Content */
+.admin-theme-light main .bg-\[\#141312\] { background-color: #FFFFFF; }
+.admin-theme-light main .bg-\[\#181716\] { background-color: #F5F2EC; }
+.admin-theme-light main .bg-\[\#1A1918\] { background-color: #FAF8F5; }
+.admin-theme-light main .bg-\[\#1A1619\] { background-color: #FAF6FA; }
+.admin-theme-light main .bg-\[\#1C1814\] { background-color: #FAF5EB; }
+.admin-theme-light main .hover\:bg-\[\#1A1918\]:hover,
+.admin-theme-light main .hover\:bg-\[\#1A1918\]\/60:hover { background-color: #F2ECE5; }
+.admin-theme-light main .hover\:bg-\[\#141312\]:hover { background-color: #FAF8F5; }
+.admin-theme-light main .text-stone-100,
+.admin-theme-light main .text-stone-200 { color: #141210; }
+.admin-theme-light main .text-stone-300 { color: #292524; }
+.admin-theme-light main .text-stone-400 { color: #4B4642; }
+.admin-theme-light main .text-stone-500 { color: #57534E; }
+.admin-theme-light main .text-\[\#78716C\] { color: #4B4642; }
+.admin-theme-light main .text-\[\#C5A880\] { color: #8A6B3E; }
+.admin-theme-light main .border-white\/\[0\.08\],
+.admin-theme-light main .border-white\/\[0\.06\],
+.admin-theme-light main .border-white\/\[0\.1\] { border-color: #DFD8CE; }
+.admin-theme-light main .divide-white\/\[0\.08\] > :not([hidden]) ~ :not([hidden]),
+.admin-theme-light main .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]) { border-color: #EDE7DF; }
+.admin-theme-light main .text-rose-300 { color: #BE123C; }
+.admin-theme-light main .text-amber-300 { color: #B45309; }
+.admin-theme-light main .text-emerald-300 { color: #047857; }
+.admin-theme-light main .bg-rose-950\/60,
+.admin-theme-light main .bg-rose-950\/40 { background-color: #FFF1F2; }
+.admin-theme-light main .bg-amber-950\/60,
+.admin-theme-light main .bg-amber-950\/40 { background-color: #FFFBEB; }
+.admin-theme-light main .bg-emerald-950\/60,
+.admin-theme-light main .bg-emerald-950\/40 { background-color: #ECFDF5; }
+.admin-theme-light main select,
+.admin-theme-light main input,
+.admin-theme-light main textarea {
+  color: #1E1B18;
 }
 
 @layer base {
