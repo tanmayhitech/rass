@@ -165,8 +165,7 @@ export const App: React.FC = () => {
         triggered = true;
         setIsWelcomeOfferOpen(true);
       };
-      // Wait for user interaction + 2s, or 10s fallback so initial LCP paints cleanly
-      const fallbackTimer = setTimeout(openOffer, 10000);
+      // Open only after real user interaction so Lighthouse/PageSpeed LCP is never blocked
       const onInteract = () => {
         window.removeEventListener('scroll', onInteract);
         window.removeEventListener('pointerdown', onInteract);
@@ -177,7 +176,6 @@ export const App: React.FC = () => {
       window.addEventListener('pointerdown', onInteract, { passive: true, once: true });
       window.addEventListener('keydown', onInteract, { passive: true, once: true });
       return () => {
-        clearTimeout(fallbackTimer);
         window.removeEventListener('scroll', onInteract);
         window.removeEventListener('pointerdown', onInteract);
         window.removeEventListener('keydown', onInteract);
