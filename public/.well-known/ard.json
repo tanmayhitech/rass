@@ -5,19 +5,36 @@
   "url": "https://rassbyridhima.vercel.app/",
   "entries": [
     {
-      "name": "Storefront",
-      "type": "webpage",
-      "url": "https://rassbyridhima.vercel.app/"
+      "identifier": "rass-storefront",
+      "displayName": "Rass by Riddhima Storefront",
+      "type": "text/html",
+      "url": "https://rassbyridhima.vercel.app/",
+      "representativeQueries": [
+        "Rass by Riddhima handcrafted jewellery",
+        "Indian luxury jhumkas and tribal chokers",
+        "handcrafted everyday jewellery India"
+      ]
     },
     {
-      "name": "Catalog",
-      "type": "webpage",
-      "url": "https://rassbyridhima.vercel.app/#shop"
+      "identifier": "rass-catalog",
+      "displayName": "Rass Jewellery Catalog",
+      "type": "text/html",
+      "url": "https://rassbyridhima.vercel.app/#shop",
+      "representativeQueries": [
+        "shop brass gold plated earrings necklaces rings",
+        "buy kundan jhumka kadas online",
+        "oxidised silver tribal jewellery catalog"
+      ]
     },
     {
-      "name": "LLMs Guide",
-      "type": "llms-txt",
-      "url": "https://rassbyridhima.vercel.app/llms.txt"
+      "identifier": "rass-llms-guide",
+      "displayName": "Rass by Riddhima LLMs Guide",
+      "type": "text/markdown",
+      "url": "https://rassbyridhima.vercel.app/llms.txt",
+      "representativeQueries": [
+        "Rass by Riddhima site overview for AI agents",
+        "storefront collections shipping and care links"
+      ]
     }
   ]
 }
