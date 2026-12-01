@@ -1,6 +1,7 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { storeService } from './storeService';
 import { orderService } from './orderService';
+import { couponService } from './couponService';
 
 // Dedicated Realtime broadcast and Postgres changes channel
 const CHANNEL_NAME = 'rass-live-sync-v1';
@@ -31,6 +32,11 @@ export function initRealtimeSync(): () => void {
       await orderService.syncWithSupabase();
     });
 
+    channel.on('broadcast', { event: 'coupon_sync' }, async () => {
+      console.log('[RealtimeSync] Cross-device coupon update signal received');
+      await couponService.syncWithSupabase();
+    });
+
     // 2. Listen for PostgreSQL table changes directly
     channel
       .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, async () => {
@@ -44,6 +50,10 @@ export function initRealtimeSync(): () => void {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, async () => {
         console.log('[RealtimeSync] Database orders change detected');
         await orderService.syncWithSupabase();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'coupons' }, async () => {
+        console.log('[RealtimeSync] Database coupons change detected');
+        await couponService.syncWithSupabase();
       });
 
     channel.subscribe((status) => {
@@ -87,5 +97,18 @@ export async function broadcastOrderChange(): Promise<void> {
     });
   } catch (err) {
     console.warn('[RealtimeSync] Failed to broadcast order change:', err);
+  }
+}
+
+export async function broadcastCouponChange(): Promise<void> {
+  if (!channel || typeof window === 'undefined') return;
+  try {
+    await channel.send({
+      type: 'broadcast',
+      event: 'coupon_sync',
+      payload: { timestamp: Date.now() },
+    });
+  } catch (err) {
+    console.warn('[RealtimeSync] Failed to broadcast coupon change:', err);
   }
 }
