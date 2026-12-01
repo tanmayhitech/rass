@@ -30,6 +30,7 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
   
   // Auto-scroll loop states
   const [isPaused, setIsPaused] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
   const [scrollCycle, setScrollCycle] = useState(0);
   const resumeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -109,6 +110,7 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
 
   const handleUserInteractionStart = () => {
     if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
+    setHasInteracted(true);
     setIsPaused(true);
   };
 
@@ -290,7 +292,7 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
           </button>
         )}
 
-        {/* Horizontal Track with Drag-to-Scroll & Touch Snap */}
+        {/* Horizontal Track with Drag-to-Scroll (Snap enabled on interaction so initial LCP is never aborted) */}
         <div
           ref={scrollRef}
           key={activeTab}
@@ -298,12 +300,13 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUpOrLeave}
+          onTouchStart={() => setHasInteracted(true)}
           className={`flex gap-4 sm:gap-6 overflow-x-auto no-scrollbar scroll-smooth pb-4 px-1 animate-fadeIn cursor-grab active:cursor-grabbing ${
             isDragging ? 'select-none pointer-events-auto' : ''
           }`}
-          style={{ scrollSnapType: isDragging ? 'none' : 'x mandatory' }}
+          style={{ scrollSnapType: hasInteracted && !isDragging ? 'x proximity' : 'none' }}
         >
-          {displayProducts.map((product, idx) => (
+          {displayProducts.slice(0, 18).map((product, idx) => (
             <div
               key={product.id}
               className="w-[82vw] sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] shrink-0"
