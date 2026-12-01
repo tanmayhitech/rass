@@ -5,9 +5,7 @@ import {
   ArrowRight, 
   Minus, 
   Plus, 
-  ShoppingBag, 
-  ShieldCheck,
-  MapPin
+  ShoppingBag
 } from 'lucide-react';
 import { CartItem } from '../types';
 import { couponService } from '../services/couponService';
@@ -37,42 +35,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [discountAmount, setDiscountAmount] = useState(0);
   const [promoError, setPromoError] = useState('');
 
-  // Shipping location state
-  const [shippingPincode, setShippingPincode] = useState(() => {
-    try {
-      return localStorage.getItem('rass_shipping_pincode') || '400050';
-    } catch {
-      return '400050';
-    }
-  });
-  const [shippingCity, setShippingCity] = useState(() => {
-    try {
-      return localStorage.getItem('rass_shipping_city') || 'Mumbai';
-    } catch {
-      return 'Mumbai';
-    }
-  });
-  const [shippingState, setShippingState] = useState(() => {
-    try {
-      return localStorage.getItem('rass_shipping_state') || 'Maharashtra';
-    } catch {
-      return 'Maharashtra';
-    }
-  });
-
-  // Sync shipping info whenever drawer opens
+  // Silently refresh coupons when bag opens so newly created mobile/admin coupons work immediately
   useEffect(() => {
     if (isOpen) {
-      try {
-        const p = localStorage.getItem('rass_shipping_pincode');
-        const c = localStorage.getItem('rass_shipping_city');
-        const s = localStorage.getItem('rass_shipping_state');
-        if (p) setShippingPincode(p);
-        if (c) setShippingCity(c);
-        if (s) setShippingState(s);
-      } catch {
-        // ignore
-      }
+      couponService.syncWithSupabase().catch(() => {});
     }
   }, [isOpen]);
 
@@ -338,38 +304,18 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               )}
 
               <div className="flex justify-between items-baseline text-[#77716F]">
-                <span className="text-[11.5px] uppercase tracking-wider">Insured Shipping</span>
+                <span className="text-[11.5px] uppercase tracking-wider">Shipping</span>
                 <span className="font-medium text-[#292624]">
-                  {subtotal >= FREE_SHIPPING_THRESHOLD ? 'Complimentary' : 'Calculated at checkout'}
+                  {subtotal >= FREE_SHIPPING_THRESHOLD ? 'Free' : 'Calculated at checkout'}
                 </span>
               </div>
 
-              <div className="flex justify-between items-baseline text-[14px] font-medium text-[#292624] pt-2 border-t border-[#E7E0DA]">
+              <div className="flex justify-between items-baseline text-[14px] font-medium text-[#292624] pt-2.5 border-t border-[#E7E0DA]">
                 <span className="text-[12px] uppercase tracking-wider font-semibold">Total Payable</span>
-                <span className="font-sans text-[17px] font-bold text-[#292624]">
+                <span className="font-sans text-[18px] font-bold text-[#292624]">
                   ₹{total.toLocaleString('en-IN')}
                 </span>
               </div>
-            </div>
-
-            {/* Delivery Destination Badge */}
-            <div className="flex items-center justify-between text-[11px] text-[#77716F] bg-[#FAF8F5] px-3 py-2 rounded-[6px] border border-[#E7E0DA]">
-              <span className="flex items-center gap-1.5 truncate">
-                <MapPin className="w-3.5 h-3.5 text-[#A783A2] shrink-0" />
-                <span className="truncate">Deliver to <strong>{shippingCity}, {shippingState}</strong> ({shippingPincode})</span>
-              </span>
-              {onViewCart && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onViewCart();
-                  }}
-                  className="text-[10.5px] font-semibold text-[#292624] hover:text-[#A783A2] underline shrink-0 ml-2 cursor-pointer"
-                >
-                  Change
-                </button>
-              )}
             </div>
 
             {/* Checkout Button */}
@@ -380,29 +326,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               }}
               className="w-full h-12 sm:h-13 rounded-full bg-[#24211E] hover:bg-black text-white text-[12.5px] sm:text-[13px] font-sans font-semibold tracking-[0.12em] uppercase transition-all shadow-[0_4px_16px_rgba(36,33,30,0.2)] hover:shadow-[0_6px_22px_rgba(36,33,30,0.3)] active:scale-[0.98] flex items-center justify-center space-x-2 cursor-pointer"
             >
-              <span>Checkout • ₹{total.toLocaleString('en-IN')}</span>
+              <span>Proceed to Checkout • ₹{total.toLocaleString('en-IN')}</span>
               <ArrowRight className="w-4 h-4 stroke-[2]" />
             </button>
-
-            {/* View Full Bag Link */}
-            {onViewCart && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onViewCart();
-                }}
-                className="w-full text-center text-[11px] font-sans font-medium text-[#77716F] hover:text-[#292624] tracking-wider uppercase transition-colors py-0.5 cursor-pointer"
-              >
-                View Full Bag & Check Pincode →
-              </button>
-            )}
-
-            {/* Micro Reassurance */}
-            <p className="text-center text-[10.5px] text-[#8C827A] font-sans flex items-center justify-center gap-1.5 pt-0.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#8C827A]" />
-              <span>100% Insured Delivery • Tamper-proof Packaging</span>
-            </p>
           </div>
         )}
 

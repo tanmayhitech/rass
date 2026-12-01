@@ -268,10 +268,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const unsubOrder = orderService.subscribe(() => {
       loadLocalData();
     });
+    const unsubCoupon = couponService.subscribe(() => {
+      loadLocalData();
+    });
 
     return () => {
       unsubStore();
       unsubOrder();
+      unsubCoupon();
     };
   }, []);
 
@@ -817,7 +821,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       });
       showNotification(`Coupon ${couponForm.code.toUpperCase()} activated`);
       setIsNewCouponModalOpen(false);
-      refreshAllData();
+      loadLocalData();
     } catch (err: any) {
       showNotification(err.message, 'error');
     }
@@ -1294,7 +1298,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 sm:space-x-3">
+          <div className="flex items-center space-x-2 shrink-0">
             {/* Live Refresh Button */}
             <button
               type="button"
@@ -1302,7 +1306,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 refreshAllData(true);
                 showNotification('Live store & cloud data refreshed');
               }}
-              className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs active:scale-95 ${
+              className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-2xs active:scale-95 ${
                 isDark
                   ? 'border-white/[0.1] bg-white/[0.06] hover:bg-white/[0.12] text-stone-200'
                   : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
@@ -1310,7 +1314,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               title="Refresh live cloud data"
               aria-label="Refresh live store data"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin text-[#C5A880]' : isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'}`} />
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncingCloud ? 'animate-spin text-[#C5A880]' : isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'}`} />
               <span className="hidden sm:inline font-sans">{isSyncingCloud ? 'Syncing...' : 'Refresh'}</span>
             </button>
 
@@ -1318,7 +1322,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <button
               type="button"
               onClick={toggleAdminTheme}
-              className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
+              className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-2xs ${
                 isDark
                   ? 'border-white/[0.1] bg-white/[0.06] hover:bg-white/[0.12] text-stone-200'
                   : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
@@ -1328,13 +1332,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             >
               {isDark ? (
                 <>
-                  <Sun className="w-3.5 h-3.5 text-[#C5A880]" />
-                  <span className="hidden sm:inline">Light Mode</span>
+                  <Sun className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
+                  <span className="hidden md:inline">Light Mode</span>
                 </>
               ) : (
                 <>
-                  <Moon className="w-3.5 h-3.5 text-[#8E6D87]" />
-                  <span className="hidden sm:inline">Dark Mode</span>
+                  <Moon className="w-3.5 h-3.5 text-[#8E6D87] shrink-0" />
+                  <span className="hidden md:inline">Dark Mode</span>
                 </>
               )}
             </button>
@@ -1345,13 +1349,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setManualOrderForm(prev => ({ ...prev, productId: products[0]?.id || '' }));
                   setIsManualOrderModalOpen(true);
                 }}
-                className={`inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-sm ${
+                className={`inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-sm ${
                   isDark
                     ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
                     : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
                 }`}
               >
-                <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
+                <Plus className={`w-3.5 h-3.5 stroke-[2.5] shrink-0 ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                 <span className="hidden sm:inline">Create Order</span>
                 <span className="sm:hidden text-xs">Order</span>
               </button>
@@ -1363,13 +1367,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setNewProductForm(getInitialProductForm());
                   setIsNewProductModalOpen(true);
                 }}
-                className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-sm ${
+                className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-sm ${
                   isDark
                     ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
                     : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
                 }`}
               >
-                <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
+                <Plus className={`w-3.5 h-3.5 stroke-[2.5] shrink-0 ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                 <span className="hidden sm:inline">Add Product</span>
                 <span className="sm:hidden text-xs">Add</span>
               </button>
@@ -1378,13 +1382,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {activeTab === 'coupons' && (
               <button
                 onClick={() => setIsNewCouponModalOpen(true)}
-                className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-sm ${
+                className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-sm ${
                   isDark
                     ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
                     : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
                 }`}
               >
-                <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
+                <Plus className={`w-3.5 h-3.5 stroke-[2.5] shrink-0 ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                 <span className="hidden sm:inline">Create Coupon</span>
                 <span className="sm:hidden text-xs">New</span>
               </button>
@@ -1392,24 +1396,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <button
               onClick={() => AnalyticsService.downloadLedgerCSV(orders)}
-              className={`hidden sm:inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors shadow-2xs ${
+              className={`hidden md:inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors shadow-2xs ${
                 isDark
                   ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
                   : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
               }`}
               title="Export Orders CSV"
             >
-              <Download className="w-3.5 h-3.5 text-stone-400" />
-              <span>Export CSV</span>
+              <Download className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+              <span className="hidden lg:inline">Export CSV</span>
             </button>
 
             {/* Sleek System Health & Diagnostic Quick Triggers */}
-            <div className={`hidden sm:flex items-center space-x-1.5 p-1 rounded-xl border ${
+            <div className={`hidden xl:flex items-center space-x-1.5 p-1 rounded-xl border whitespace-nowrap ${
               isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-[#FAF6F2] border-[#EFE5D8]'
             }`}>
               <button
                 onClick={() => setIsDiagnosticsOpen(true)}
-                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-all shadow-2xs ${
+                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all shadow-2xs ${
                   isDark ? 'text-stone-300 hover:text-white hover:bg-white/[0.08]' : 'text-[#77716F] hover:text-[#1E1B18] hover:bg-white'
                 }`}
                 title="PostgreSQL database diagnostics & RLS status"
@@ -1421,7 +1425,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 onClick={handleSendTestEmail}
                 disabled={isSendingTestMail}
-                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-all shadow-2xs disabled:opacity-40 ${
+                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all shadow-2xs disabled:opacity-40 ${
                   isDark ? 'text-stone-300 hover:text-white hover:bg-white/[0.08]' : 'text-[#77716F] hover:text-[#1E1B18] hover:bg-white'
                 }`}
                 title="Send test status email via Resend"
@@ -1432,7 +1436,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Admin User Pill */}
-            <div className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs ${
+            <div className={`hidden 2xl:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs whitespace-nowrap ${
               isDark ? 'bg-white/[0.04] border-white/[0.08] text-stone-200' : 'bg-[#FAF6F2] border-[#E8E2D9] text-[#1E1B18]'
             }`}>
               <ShieldCheck className="w-3.5 h-3.5 text-[#C5A880]" />
@@ -1449,7 +1453,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onLogout();
                   }
                 }}
-                className={`hidden sm:inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors shadow-2xs ${
+                className={`hidden sm:inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors shadow-2xs ${
                   isDark
                     ? 'border-white/[0.1] bg-white/[0.05] hover:bg-rose-950/50 hover:border-rose-800/50 text-stone-300 hover:text-rose-300'
                     : 'border-[#E8E2D9] bg-white hover:bg-rose-50 hover:border-rose-200 text-[#44403C] hover:text-rose-700'
@@ -1457,8 +1461,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 title="Log Out"
                 aria-label="Log Out"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Log Out</span>
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden lg:inline">Log Out</span>
               </button>
             )}
           </div>
@@ -1473,18 +1477,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* TAB: OVERVIEW — RASS STORE EXECUTIVE OPERATIONS PORTAL */}
           {/* ----------------------------------------------------------------- */}
           {activeTab === 'overview' && metrics && (
-            <div className="space-y-5">
+            <div className="space-y-6">
               
-              {/* 1. Clean Quick-Action Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2">
+              {/* 1. Store Overview Card */}
+              <div className={`rounded-2xl border shadow-2xs px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+              }`}>
+                <h2 className={`text-base sm:text-lg font-sans font-bold tracking-tight whitespace-nowrap ${
+                  isDark ? 'text-white' : 'text-[#141210]'
+                }`}>
+                  Store Overview
+                </h2>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       setNewProductForm(getInitialProductForm());
                       setIsNewProductModalOpen(true);
                     }}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs active:scale-95 flex items-center space-x-1.5 ${
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-xs active:scale-95 flex items-center space-x-1.5 ${
                       isDark
                         ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110 font-bold'
                         : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
@@ -1493,160 +1505,207 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                     <span>Add Product</span>
                   </button>
-
                   <button
                     type="button"
                     onClick={() => {
                       setManualOrderForm(prev => ({ ...prev, productId: products[0]?.id || '' }));
                       setIsManualOrderModalOpen(true);
                     }}
-                    className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5 ${
+                    className={`px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5 ${
                       isDark
-                        ? 'border-white/[0.1] bg-[#141312] hover:bg-[#1A1918] text-stone-200'
-                        : 'border-[#E8E2D9] bg-white hover:bg-[#F5F2EC] text-[#141210]'
+                        ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
+                        : 'border-[#E8E2D9] bg-[#FAF8F5] hover:bg-[#F2ECE5] text-[#141210]'
                     }`}
                   >
                     <ShoppingCart className="w-3.5 h-3.5 text-[#C5A880]" />
                     <span>New Order</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => onBackToStore()}
+                    className={`px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5 ${
+                      isDark
+                        ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
+                        : 'border-[#E8E2D9] bg-[#FAF8F5] hover:bg-[#F2ECE5] text-[#141210]'
+                    }`}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 opacity-70" />
+                    <span>View Storefront</span>
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => onBackToStore()}
-                  className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5 ${
-                    isDark
-                      ? 'border-white/[0.1] bg-[#141312] hover:bg-[#1A1918] text-stone-200'
-                      : 'border-[#E8E2D9] bg-white hover:bg-[#F5F2EC] text-[#141210]'
-                  }`}
-                >
-                  <ExternalLink className="w-3.5 h-3.5 opacity-75" />
-                  <span>Storefront</span>
-                </button>
               </div>
 
-              {/* 2. Four Minimal KPI Metric Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {/* 2. Four Clean KPI Metric Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 
-                {/* 1. Today's Sales */}
-                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-2.5 ${
+                {/* 1. Today's Net Sales */}
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
                   isDark 
                     ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
                     : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#4B4642]'}`}>
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Today's Sales</span>
-                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
                       isDark
                         ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
-                      <DollarSign className="w-3.5 h-3.5" />
+                      <DollarSign className="w-4 h-4" />
                     </div>
                   </div>
-                  <span className={`text-xl sm:text-3xl font-bold font-mono tracking-tight block ${
-                    isDark ? 'text-white' : 'text-[#141210]'
-                  }`}>
-                    ₹{metrics.netSalesToday.toLocaleString('en-IN')}
-                  </span>
+                  <div>
+                    <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight block ${
+                      isDark ? 'text-white' : 'text-[#1E1B18]'
+                    }`}>
+                      ₹{metrics.netSalesToday.toLocaleString('en-IN')}
+                    </span>
+                    <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                      Gross sales: ₹{metrics.grossSalesToday.toLocaleString('en-IN')}
+                    </span>
+                  </div>
                 </div>
 
-                {/* 2. Total Sales */}
-                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-2.5 ${
+                {/* 2. Total Captured Revenue */}
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
                   isDark 
                     ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
                     : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#4B4642]'}`}>
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Total Sales</span>
-                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
                       isDark
                         ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
-                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <ShieldCheck className="w-4 h-4" />
                     </div>
                   </div>
-                  <span className={`text-xl sm:text-3xl font-bold font-mono tracking-tight block ${
-                    isDark ? 'text-white' : 'text-[#141210]'
-                  }`}>
-                    ₹{metrics.paidRevenueTotal.toLocaleString('en-IN')}
-                  </span>
+                  <div>
+                    <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight block ${
+                      isDark ? 'text-white' : 'text-[#1E1B18]'
+                    }`}>
+                      ₹{metrics.paidRevenueTotal.toLocaleString('en-IN')}
+                    </span>
+                    <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                      Across all {orders.length} orders
+                    </span>
+                  </div>
                 </div>
 
                 {/* 3. Total Orders */}
-                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-2.5 ${
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
                   isDark 
                     ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
                     : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#4B4642]'}`}>
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Total Orders</span>
-                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
                       isDark
                         ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
-                      <ShoppingCart className="w-3.5 h-3.5" />
+                      <ShoppingCart className="w-4 h-4" />
                     </div>
                   </div>
-                  <span className={`text-xl sm:text-3xl font-bold font-mono tracking-tight block ${
-                    isDark ? 'text-white' : 'text-[#141210]'
-                  }`}>
-                    {metrics.totalOrdersCount}
-                  </span>
+                  <div>
+                    <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight block ${
+                      isDark ? 'text-white' : 'text-[#1E1B18]'
+                    }`}>
+                      {metrics.totalOrdersCount} <span className={`text-sm font-normal font-sans ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>orders</span>
+                    </span>
+                    <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                      Avg. order: ₹{metrics.averageOrderValue.toLocaleString('en-IN')}
+                    </span>
+                  </div>
                 </div>
 
-                {/* 4. Stock on Hand */}
-                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-2.5 ${
+                {/* 4. Ready Stock on Hand */}
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
                   isDark 
                     ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
                     : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#4B4642]'}`}>
-                    <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Stock</span>
-                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Stock on Hand</span>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
                       isDark
                         ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
-                      <Package className="w-3.5 h-3.5" />
+                      <Package className="w-4 h-4" />
                     </div>
                   </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className={`text-xl sm:text-3xl font-bold font-mono tracking-tight ${
-                      isDark ? 'text-white' : 'text-[#141210]'
-                    }`}>
-                      {stockValuation.totalUnits} <span className={`text-xs font-sans font-normal ${isDark ? 'text-stone-400' : 'text-[#4B4642]'}`}>pcs</span>
-                    </span>
-                    {stockValuation.lowStockSKUs > 0 && (
-                      <span className="text-[11px] text-rose-500 font-semibold shrink-0">
-                        {stockValuation.lowStockSKUs} low
+                  <div>
+                    <div className="flex items-baseline space-x-1.5">
+                      <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight ${
+                        isDark ? 'text-white' : 'text-[#1E1B18]'
+                      }`}>
+                        {stockValuation.totalUnits}
                       </span>
-                    )}
+                      <span className={`text-xs ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>pieces</span>
+                    </div>
+                    <div className={`text-[11px] mt-1 flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                      <span>Val: ₹{stockValuation.retailValuation.toLocaleString('en-IN')}</span>
+                      {stockValuation.lowStockSKUs > 0 ? (
+                        <span className="text-rose-400 font-semibold">
+                          {stockValuation.lowStockSKUs} low
+                        </span>
+                      ) : (
+                        <span className="text-emerald-500 font-semibold">Healthy</span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
               </div>
 
-              {/* 3. Compact Action Strip */}
+              {/* 3. Atelier Fulfillment & Inventory Attention Card */}
               {(orders.filter(o => o.status === 'Processing').length > 0 || stockValuation.lowStockSKUs > 0) && (
-                <div className={`px-4 py-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2.5 shadow-2xs text-xs transition-colors ${
+                <div className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs text-xs transition-colors ${
                   isDark
-                    ? 'bg-[#181615] border-white/[0.1] text-stone-200'
-                    : 'bg-white border-[#E8E2D9] text-[#141210]'
+                    ? 'bg-[#141312] border-white/[0.08] text-stone-200'
+                    : 'bg-white border-[#E8E2D9] text-[#1E1B18]'
                 }`}>
-                  <div className="flex items-center space-x-2.5">
-                    <AlertTriangle className="w-4 h-4 text-[#C5A880] shrink-0" />
-                    <span className="font-medium">
-                      {orders.filter(o => o.status === 'Processing').length > 0 && (
-                        <span>{orders.filter(o => o.status === 'Processing').length} to pack</span>
-                      )}
-                      {orders.filter(o => o.status === 'Processing').length > 0 && stockValuation.lowStockSKUs > 0 && ' • '}
-                      {stockValuation.lowStockSKUs > 0 && (
-                        <span>{stockValuation.lowStockSKUs} low stock</span>
-                      )}
-                    </span>
+                  <div className="flex items-start sm:items-center space-x-3.5">
+                    <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                      isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                    }`}>
+                      <Package className="w-4 h-4" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center space-x-2">
+                        <span className={`font-mono font-bold text-[11px] uppercase tracking-wider ${
+                          isDark ? 'text-white' : 'text-[#1E1B18]'
+                        }`}>
+                          Fulfillment &amp; Stock Attention
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {orders.filter(o => o.status === 'Processing').length > 0 && (
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+                            isDark
+                              ? 'bg-white/[0.04] border-white/[0.08] text-stone-200'
+                              : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#1E1B18]'
+                          }`}>
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#C5A880]" />
+                            <strong>{orders.filter(o => o.status === 'Processing').length}</strong> orders awaiting dispatch
+                          </span>
+                        )}
+                        {stockValuation.lowStockSKUs > 0 && (
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+                            isDark
+                              ? 'bg-rose-950/30 border-rose-800/40 text-rose-300'
+                              : 'bg-rose-50 border-rose-200 text-rose-800'
+                          }`}>
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+                            <strong>{stockValuation.lowStockSKUs}</strong> pieces below restock threshold
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   <div className="flex items-center space-x-2 shrink-0">
@@ -1657,7 +1716,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           setActiveTab('orders');
                           setOrderStatusFilter('Processing');
                         }}
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs ${
+                        className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs ${
                           isDark 
                             ? 'bg-[#C5A880] text-[#0C0B0A] hover:bg-[#D4BC96]' 
                             : 'bg-[#181615] text-white hover:bg-[#8E6D87]'
@@ -1673,13 +1732,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           setActiveTab('products');
                           setProductSortBy('stock_asc');
                         }}
-                        className={`px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
+                        className={`px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
                           isDark
                             ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
                             : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#141210]'
                         }`}
                       >
-                        Low Stock →
+                        Review Low Stock →
                       </button>
                     )}
                   </div>
@@ -3169,7 +3228,7 @@ Tracking Number: ${o.awbNumber}` : '') +
                         onClick={() => {
                           couponService.toggleCouponActive(c.id);
                           showNotification(`Coupon ${c.code} toggled`);
-                          refreshAllData();
+                          loadLocalData();
                         }}
                         className="font-medium text-[#C5A880] hover:text-[#9B8153] transition-colors cursor-pointer"
                       >
@@ -3179,7 +3238,7 @@ Tracking Number: ${o.awbNumber}` : '') +
                         onClick={() => {
                           couponService.deleteCoupon(c.id);
                           showNotification(`Coupon ${c.code} deleted`);
-                          refreshAllData();
+                          loadLocalData();
                         }}
                         className="font-medium text-rose-300 hover:underline cursor-pointer"
                       >
