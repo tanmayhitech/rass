@@ -229,6 +229,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
     const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_TvGgknGYczp7Fz';
 
+    // Lazy-load Razorpay Checkout SDK only when customer initiates checkout
+    if (typeof (window as any).Razorpay === 'undefined') {
+      await new Promise<void>((resolve) => {
+        const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+        if (existing) {
+          existing.addEventListener('load', () => resolve(), { once: true });
+          existing.addEventListener('error', () => resolve(), { once: true });
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        script.async = true;
+        script.onload = () => resolve();
+        script.onerror = () => resolve();
+        document.body.appendChild(script);
+      });
+    }
+
     // Security Gate (ADV-13): Fail safely if Razorpay SDK or public key is unavailable
     if (typeof (window as any).Razorpay === 'undefined') {
       alert(

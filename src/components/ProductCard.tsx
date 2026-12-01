@@ -103,7 +103,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </h3>
 
           {/* Metal Subtitle */}
-          <p className="text-[10px] sm:text-[11.5px] font-sans text-[#8C827A] mt-0.5 truncate font-normal">
+          <p className="text-[10px] sm:text-[11.5px] font-sans text-[#68605A] mt-0.5 truncate font-normal">
             {product.metal || '18K Gold Vermeil'}
           </p>
         </div>
@@ -116,7 +116,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               ₹{product.price.toLocaleString('en-IN')}
             </span>
             {product.originalPrice && (
-              <span className="font-sans text-[10px] sm:text-[11.5px] text-[#9E9793] line-through whitespace-nowrap">
+              <span className="font-sans text-[10px] sm:text-[11.5px] text-[#6E6761] line-through whitespace-nowrap">
                 ₹{product.originalPrice.toLocaleString('en-IN')}
               </span>
             )}

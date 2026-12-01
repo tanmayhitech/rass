@@ -35,16 +35,24 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
       {/* Decorative Botanical Sprigs in Bottom Corners (matching reference) */}
       <div className="absolute left-0 bottom-0 pointer-events-none opacity-25 sm:opacity-45 select-none" aria-hidden="true">
         <img
-          src="/elements/Mauve Botanical Sprig Line Art.png"
+          src="/elements/Mauve Botanical Sprig Line Art.webp"
           alt=""
+          width={112}
+          height={168}
+          loading="lazy"
+          decoding="async"
           className="w-16 sm:w-24 lg:w-28 h-auto object-contain object-bottom-left"
         />
       </div>
 
       <div className="absolute right-0 bottom-0 pointer-events-none opacity-25 sm:opacity-45 select-none -scale-x-100" aria-hidden="true">
         <img
-          src="/elements/Mauve Botanical Sprig Line Art.png"
+          src="/elements/Mauve Botanical Sprig Line Art.webp"
           alt=""
+          width={112}
+          height={168}
+          loading="lazy"
+          decoding="async"
           className="w-16 sm:w-24 lg:w-28 h-auto object-contain object-bottom-right"
         />
       </div>
@@ -535,8 +543,12 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
             {/* Lotus Motif */}
             <div className="mb-2 sm:mb-3">
               <img
-                src="/elements/Mauve Layered Lotus Emblem.png"
+                src="/elements/Mauve Layered Lotus Emblem.webp"
                 alt=""
+                width={48}
+                height={32}
+                loading="lazy"
+                decoding="async"
                 className="w-10 sm:w-12 h-auto object-contain mx-auto"
               />
             </div>
@@ -559,7 +571,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                 <span className="text-[#D6CDC5] hidden sm:inline">•</span>
                 <button
                   onClick={onReplayIntro}
-                  className="text-[#8C827A] hover:text-[#A783A2] transition-colors cursor-pointer text-[11px] underline underline-offset-2"
+                  className="text-[#68605A] hover:text-[#7D5B78] transition-colors cursor-pointer text-[11px] underline underline-offset-2"
                   title="Replay Welcome Animation"
                 >
                   Replay Intro
@@ -570,8 +582,12 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
 
           <div className="w-auto flex items-center justify-center pointer-events-none select-none px-4 order-1 md:order-2" aria-hidden="true">
             <img 
-              src="/elements/Elegant Mauve Lotus Ornamental Divider.png" 
+              src="/elements/Elegant Mauve Lotus Ornamental Divider.webp" 
               alt="" 
+              width={256}
+              height={60}
+              loading="lazy"
+              decoding="async"
               className="w-36 sm:w-48 md:w-56 lg:w-64 h-auto object-contain"
             />
           </div>

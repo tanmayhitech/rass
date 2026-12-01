@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "name": "Rass by Riddhima",
+  "description": "Handcrafted luxury Indian and contemporary jewellery storefront.",
+  "url": "https://rassbyridhima.vercel.app/",
+  "resources": [
+    {
+      "name": "Storefront",
+      "type": "webpage",
+      "url": "https://rassbyridhima.vercel.app/"
+    },
+    {
+      "name": "Catalog",
+      "type": "webpage",
+      "url": "https://rassbyridhima.vercel.app/#shop"
+    },
+    {
+      "name": "LLMs Guide",
+      "type": "llms-txt",
+      "url": "https://rassbyridhima.vercel.app/llms.txt"
+    }
+  ]
+}

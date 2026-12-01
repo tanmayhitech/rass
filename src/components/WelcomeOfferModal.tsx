@@ -78,15 +78,23 @@ export const WelcomeOfferModal: React.FC<WelcomeOfferModalProps> = ({
         {/* Subtle Decorative Botanical Sprigs in Background */}
         <div className="absolute top-0 left-0 pointer-events-none opacity-20 select-none" aria-hidden="true">
           <img
-            src="/elements/Mauve Botanical Sprig Line Art.png"
+            src="/elements/Mauve Botanical Sprig Line Art.webp"
             alt=""
+            width={128}
+            height={192}
+            loading="lazy"
+            decoding="async"
             className="w-24 sm:w-32 h-auto object-contain object-top-left"
           />
         </div>
         <div className="absolute top-0 right-0 pointer-events-none opacity-20 select-none -scale-x-100" aria-hidden="true">
           <img
-            src="/elements/Mauve Botanical Sprig Line Art.png"
+            src="/elements/Mauve Botanical Sprig Line Art.webp"
             alt=""
+            width={128}
+            height={192}
+            loading="lazy"
+            decoding="async"
             className="w-24 sm:w-32 h-auto object-contain object-top-right"
           />
         </div>

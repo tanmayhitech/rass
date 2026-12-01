@@ -1,0 +1,10 @@
+# Rass by Riddhima
+
+> Handcrafted luxury Indian & contemporary jewellery for everyday moments. Headquartered in Hyderabad, shipping Pan-India.
+
+## Storefront & Collections
+
+- [Home](https://rassbyridhima.vercel.app/): Curated collections, newly added pieces, and bestsellers.
+- [Shop All Jewellery](https://rassbyridhima.vercel.app/#shop): Rings, Jhumkas, Necklaces, Kadas, Bracelets, Western, Tribal, Earpins & Bugadi, and Torans.
+- [About Rass](https://rassbyridhima.vercel.app/#about): Our story, artisan clusters, and founder's philosophy.
+- [Care & Support](https://rassbyridhima.vercel.app/#help): Shipping, 48-hour exchange policy, and jewellery care guide.
