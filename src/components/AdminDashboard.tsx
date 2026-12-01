@@ -1473,41 +1473,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* TAB: OVERVIEW — RASS STORE EXECUTIVE OPERATIONS PORTAL */}
           {/* ----------------------------------------------------------------- */}
           {activeTab === 'overview' && metrics && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               
-              {/* 1. Serene Executive Greeting Banner */}
-              <div className={`rounded-2xl border shadow-2xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
-                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-              }`}>
-                <div className="flex items-center space-x-3.5">
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 p-2 shadow-2xs border transition-colors ${
-                    isDark ? 'bg-[#1A1918] border-white/[0.08]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
-                  }`}>
-                    <img
-                      src={getOptimizedImageUrl('/images/Rass by Ridhima Wordmark.png')}
-                      alt="Rass by Riddhima"
-                      className={`w-full h-auto object-contain select-none transition-all ${
-                        isDark ? 'brightness-0 invert opacity-95' : 'opacity-90'
-                      }`}
-                    />
-                  </div>
-                  <div>
-                    <h2 className={`text-lg sm:text-xl font-sans font-bold tracking-tight whitespace-nowrap ${
-                      isDark ? 'text-white' : 'text-[#141210]'
-                    }`}>
-                      Store Overview
-                    </h2>
-                  </div>
-                </div>
-
-                <div className="flex items-center space-x-2.5 shrink-0">
+              {/* 1. Clean Quick-Action Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setNewProductForm(getInitialProductForm());
                       setIsNewProductModalOpen(true);
                     }}
-                    className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs active:scale-95 flex items-center space-x-1.5 ${
+                    className={`px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs active:scale-95 flex items-center space-x-1.5 ${
                       isDark
                         ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110 font-bold'
                         : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
@@ -1516,176 +1493,160 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                     <span>Add Product</span>
                   </button>
+
                   <button
                     type="button"
-                    onClick={() => onBackToStore()}
-                    className={`px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5 ${
+                    onClick={() => {
+                      setManualOrderForm(prev => ({ ...prev, productId: products[0]?.id || '' }));
+                      setIsManualOrderModalOpen(true);
+                    }}
+                    className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5 ${
                       isDark
-                        ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
-                        : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
+                        ? 'border-white/[0.1] bg-[#141312] hover:bg-[#1A1918] text-stone-200'
+                        : 'border-[#E8E2D9] bg-white hover:bg-[#F5F2EC] text-[#141210]'
                     }`}
                   >
-                    <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-                    <span>View Storefront</span>
+                    <ShoppingCart className="w-3.5 h-3.5 text-[#C5A880]" />
+                    <span>New Order</span>
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => onBackToStore()}
+                  className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5 ${
+                    isDark
+                      ? 'border-white/[0.1] bg-[#141312] hover:bg-[#1A1918] text-stone-200'
+                      : 'border-[#E8E2D9] bg-white hover:bg-[#F5F2EC] text-[#141210]'
+                  }`}
+                >
+                  <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+                  <span>Storefront</span>
+                </button>
               </div>
 
-              {/* 2. Four Clean KPI Metric Cards (Uniform Warm Champagne Luxury Tone) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* 2. Four Minimal KPI Metric Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 
-                {/* 1. Today's Net Sales */}
-                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
+                {/* 1. Today's Sales */}
+                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-2.5 ${
                   isDark 
                     ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
                     : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#4B4642]'}`}>
                     <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Today's Sales</span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
                       isDark
                         ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
+                        : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
-                      <DollarSign className="w-4 h-4" />
+                      <DollarSign className="w-3.5 h-3.5" />
                     </div>
                   </div>
-                  <div>
-                    <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight block ${
-                      isDark ? 'text-white' : 'text-[#1E1B18]'
-                    }`}>
-                      ₹{metrics.netSalesToday.toLocaleString('en-IN')}
-                    </span>
-                    <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Gross sales: ₹{metrics.grossSalesToday.toLocaleString('en-IN')}
-                    </span>
-                  </div>
+                  <span className={`text-xl sm:text-3xl font-bold font-mono tracking-tight block ${
+                    isDark ? 'text-white' : 'text-[#141210]'
+                  }`}>
+                    ₹{metrics.netSalesToday.toLocaleString('en-IN')}
+                  </span>
                 </div>
 
-                {/* 2. Total Captured Revenue */}
-                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
+                {/* 2. Total Sales */}
+                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-2.5 ${
                   isDark 
                     ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
                     : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#4B4642]'}`}>
                     <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Total Sales</span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
                       isDark
                         ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
+                        : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
-                      <ShieldCheck className="w-4 h-4" />
+                      <ShieldCheck className="w-3.5 h-3.5" />
                     </div>
                   </div>
-                  <div>
-                    <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight block ${
-                      isDark ? 'text-white' : 'text-[#1E1B18]'
-                    }`}>
-                      ₹{metrics.paidRevenueTotal.toLocaleString('en-IN')}
-                    </span>
-                    <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Across all {orders.length} orders
-                    </span>
-                  </div>
+                  <span className={`text-xl sm:text-3xl font-bold font-mono tracking-tight block ${
+                    isDark ? 'text-white' : 'text-[#141210]'
+                  }`}>
+                    ₹{metrics.paidRevenueTotal.toLocaleString('en-IN')}
+                  </span>
                 </div>
 
                 {/* 3. Total Orders */}
-                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
+                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-2.5 ${
                   isDark 
                     ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
                     : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#4B4642]'}`}>
                     <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Total Orders</span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
                       isDark
                         ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
+                        : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
-                      <ShoppingCart className="w-4 h-4" />
+                      <ShoppingCart className="w-3.5 h-3.5" />
                     </div>
                   </div>
-                  <div>
-                    <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight block ${
-                      isDark ? 'text-white' : 'text-[#1E1B18]'
-                    }`}>
-                      {metrics.totalOrdersCount} <span className={`text-sm font-normal font-sans ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>orders</span>
-                    </span>
-                    <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Avg. order: ₹{metrics.averageOrderValue.toLocaleString('en-IN')}
-                    </span>
-                  </div>
+                  <span className={`text-xl sm:text-3xl font-bold font-mono tracking-tight block ${
+                    isDark ? 'text-white' : 'text-[#141210]'
+                  }`}>
+                    {metrics.totalOrdersCount}
+                  </span>
                 </div>
 
-                {/* 4. Ready Stock on Hand */}
-                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
+                {/* 4. Stock on Hand */}
+                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-2.5 ${
                   isDark 
                     ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30' 
                     : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                    <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Stock on Hand</span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#4B4642]'}`}>
+                    <span className="text-[10.5px] uppercase font-bold tracking-wider font-mono">Stock</span>
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
                       isDark
                         ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
+                        : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
-                      <Package className="w-4 h-4" />
+                      <Package className="w-3.5 h-3.5" />
                     </div>
                   </div>
-                  <div>
-                    <div className="flex items-baseline space-x-1.5">
-                      <span className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight ${
-                        isDark ? 'text-white' : 'text-[#1E1B18]'
-                      }`}>
-                        {stockValuation.totalUnits}
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className={`text-xl sm:text-3xl font-bold font-mono tracking-tight ${
+                      isDark ? 'text-white' : 'text-[#141210]'
+                    }`}>
+                      {stockValuation.totalUnits} <span className={`text-xs font-sans font-normal ${isDark ? 'text-stone-400' : 'text-[#4B4642]'}`}>pcs</span>
+                    </span>
+                    {stockValuation.lowStockSKUs > 0 && (
+                      <span className="text-[11px] text-rose-500 font-semibold shrink-0">
+                        {stockValuation.lowStockSKUs} low
                       </span>
-                      <span className={`text-xs ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>pieces</span>
-                    </div>
-                    <div className={`text-[11px] mt-1 flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      <span>Val: ₹{stockValuation.retailValuation.toLocaleString('en-IN')}</span>
-                      {stockValuation.lowStockSKUs > 0 ? (
-                        <span className="text-rose-400 font-semibold">
-                          {stockValuation.lowStockSKUs} low
-                        </span>
-                      ) : (
-                        <span className="text-emerald-500 font-semibold">Healthy</span>
-                      )}
-                    </div>
+                    )}
                   </div>
                 </div>
 
               </div>
 
-              {/* 3. Action Required Notice Strip (Atelier Attention) */}
+              {/* 3. Compact Action Strip */}
               {(orders.filter(o => o.status === 'Processing').length > 0 || stockValuation.lowStockSKUs > 0) && (
-                <div className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs text-xs transition-colors ${
+                <div className={`px-4 py-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2.5 shadow-2xs text-xs transition-colors ${
                   isDark
                     ? 'bg-[#181615] border-white/[0.1] text-stone-200'
-                    : 'bg-white border-[#E8E2D9] text-[#1E1B18]'
+                    : 'bg-white border-[#E8E2D9] text-[#141210]'
                 }`}>
-                  <div className="flex items-center space-x-3.5">
-                    <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
-                      isDark ? 'bg-white/[0.06] border-white/[0.1] text-[#C5A880]' : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#8E6D87]'
-                    }`}>
-                      <AlertTriangle className="w-4 h-4" />
-                    </div>
-                    <div className="space-y-0.5">
-                      <span className={`font-semibold text-xs uppercase tracking-wider block ${
-                        isDark ? 'text-white' : 'text-[#1E1B18]'
-                      }`}>
-                        Action Required Today
-                      </span>
-                      <p className={`text-[11.5px] ${isDark ? 'text-stone-400' : 'text-stone-600'}`}>
-                        {orders.filter(o => o.status === 'Processing').length > 0 && (
-                          <span>{orders.filter(o => o.status === 'Processing').length} order{orders.filter(o => o.status === 'Processing').length === 1 ? '' : 's'} waiting to be packed &amp; shipped. </span>
-                        )}
-                        {stockValuation.lowStockSKUs > 0 && (
-                          <span>{stockValuation.lowStockSKUs} piece{stockValuation.lowStockSKUs === 1 ? '' : 's'} running low in stock.</span>
-                        )}
-                      </p>
-                    </div>
+                  <div className="flex items-center space-x-2.5">
+                    <AlertTriangle className="w-4 h-4 text-[#C5A880] shrink-0" />
+                    <span className="font-medium">
+                      {orders.filter(o => o.status === 'Processing').length > 0 && (
+                        <span>{orders.filter(o => o.status === 'Processing').length} to pack</span>
+                      )}
+                      {orders.filter(o => o.status === 'Processing').length > 0 && stockValuation.lowStockSKUs > 0 && ' • '}
+                      {stockValuation.lowStockSKUs > 0 && (
+                        <span>{stockValuation.lowStockSKUs} low stock</span>
+                      )}
+                    </span>
                   </div>
 
                   <div className="flex items-center space-x-2 shrink-0">
@@ -1696,7 +1657,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           setActiveTab('orders');
                           setOrderStatusFilter('Processing');
                         }}
-                        className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs ${
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs ${
                           isDark 
                             ? 'bg-[#C5A880] text-[#0C0B0A] hover:bg-[#D4BC96]' 
                             : 'bg-[#181615] text-white hover:bg-[#8E6D87]'
@@ -1712,13 +1673,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           setActiveTab('products');
                           setProductSortBy('stock_asc');
                         }}
-                        className={`px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
+                        className={`px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
                           isDark
                             ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
-                            : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
+                            : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#141210]'
                         }`}
                       >
-                        View Low Stock →
+                        Low Stock →
                       </button>
                     )}
                   </div>
@@ -1974,21 +1935,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div className={`rounded-2xl border shadow-subtle p-5 space-y-3 transition-colors ${
                       isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
                     }`}>
-                      <div className={`flex items-center justify-between pb-2.5 border-b ${
+                      <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${
                         isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
                       }`}>
-                        <div className="flex items-center space-x-2">
-                          <TrendingUp className="w-4 h-4 text-[#C5A880]" />
-                          <h3 className={`text-xs font-mono font-bold uppercase tracking-wider ${
+                        <div className="flex items-center space-x-2 min-w-0">
+                          <TrendingUp className="w-4 h-4 text-[#C5A880] shrink-0" />
+                          <h3 className={`text-xs font-mono font-bold uppercase tracking-wider truncate ${
                             isDark ? 'text-white' : 'text-[#1E1B18]'
                           }`}>
-                            #1 Top Performing Creation
+                            #1 Top Seller
                           </h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveTab('performance')}
-                          className={`text-[11px] font-semibold hover:underline cursor-pointer ${
+                          className={`text-[11px] font-semibold hover:underline cursor-pointer shrink-0 ${
                             isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
                           }`}
                         >
