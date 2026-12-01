@@ -83,9 +83,49 @@ class CouponService {
   private coupons: Coupon[] = [];
   private redemptions: CouponRedemption[] = [];
   private festiveCampaign: FestiveCampaignConfig = DEFAULT_FESTIVE_CAMPAIGN;
+  private listeners: Set<() => void> = new Set();
 
   constructor() {
     this.loadState();
+  }
+
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notifyListeners() {
+    this.listeners.forEach((listener) => {
+      try {
+        listener();
+      } catch (e) {
+        console.error('[CouponService] Listener error:', e);
+      }
+    });
+  }
+
+  private syncCouponToCloud(coupon: Coupon) {
+    if (typeof window === 'undefined' || !window.location?.host) return;
+    fetch('/api/catalog', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'save_coupon', coupon }),
+    })
+      .then(() => import('./realtimeSync').then(({ broadcastCouponChange }) => broadcastCouponChange()))
+      .catch((err) => console.warn('[CouponService] Cloud coupon sync deferred:', err));
+  }
+
+  private deleteCouponFromCloud(couponId: string, code: string) {
+    if (typeof window === 'undefined' || !window.location?.host) return;
+    fetch('/api/catalog', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_coupon', couponId, code }),
+    })
+      .then(() => import('./realtimeSync').then(({ broadcastCouponChange }) => broadcastCouponChange()))
+      .catch((err) => console.warn('[CouponService] Cloud coupon delete deferred:', err));
   }
 
   private loadState() {
@@ -159,28 +199,24 @@ class CouponService {
       });
       if (resp.ok) {
         const json = await resp.json();
-        if (json.success && Array.isArray(json.coupons)) {
-          for (const remote of json.coupons) {
-            const formatted = remote.code.toUpperCase();
-            if (!this.coupons.some((c) => c.code === formatted)) {
-              this.coupons.push({
-                id: remote.id,
-                code: formatted,
-                discountType: remote.discount_type,
-                discountValue: Number(remote.discount_value),
-                minOrderValue: Number(remote.min_order_value) || 0,
-                maxDiscountCap: Number(remote.max_discount_cap) || 5000,
-                startDate: remote.start_date || remote.created_at,
-                expiryDate: remote.end_date,
-                maxRedemptions: Number(remote.max_redemptions) || 100,
-                redemptionCount: Number(remote.current_redemptions) || 0,
-                maxPerCustomer: 1,
-                isActive: remote.is_active !== false,
-                createdAt: remote.created_at,
-              });
-            }
-          }
+        if (json.success && Array.isArray(json.coupons) && json.coupons.length > 0) {
+          this.coupons = json.coupons.map((remote: any) => ({
+            id: remote.id,
+            code: String(remote.code).toUpperCase(),
+            discountType: remote.discount_type || 'percentage',
+            discountValue: Number(remote.discount_value) || 0,
+            minOrderValue: Number(remote.min_order_value) || 0,
+            maxDiscountCap: Number(remote.max_discount_cap) || 5000,
+            startDate: remote.start_date || remote.created_at,
+            expiryDate: remote.end_date || undefined,
+            maxRedemptions: Number(remote.max_redemptions) || 100,
+            redemptionCount: Number(remote.current_redemptions) || 0,
+            maxPerCustomer: 1,
+            isActive: remote.is_active !== false,
+            createdAt: remote.created_at,
+          }));
           this.saveState();
+          this.notifyListeners();
         }
       }
     } catch (e) {
@@ -236,15 +272,8 @@ class CouponService {
 
     this.coupons.unshift(newCoupon);
     this.saveState();
-
-    // Push coupon to Supabase Cloud Database via serverless API
-    if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'save_coupon', coupon: newCoupon }),
-      }).catch((err) => console.warn('[CouponService] Cloud coupon sync deferred:', err));
-    }
+    this.notifyListeners();
+    this.syncCouponToCloud(newCoupon);
 
     return newCoupon;
   }
@@ -262,6 +291,8 @@ class CouponService {
 
     this.coupons[index] = { ...this.coupons[index], ...updates };
     this.saveState();
+    this.notifyListeners();
+    this.syncCouponToCloud(this.coupons[index]);
     return this.coupons[index];
   }
 
@@ -270,12 +301,19 @@ class CouponService {
     if (!coupon) throw new Error(`Coupon ${id} not found.`);
     coupon.isActive = !coupon.isActive;
     this.saveState();
+    this.notifyListeners();
+    this.syncCouponToCloud(coupon);
     return coupon;
   }
 
   public deleteCoupon(id: string): void {
+    const target = this.coupons.find((c) => c.id === id);
     this.coupons = this.coupons.filter((c) => c.id !== id);
     this.saveState();
+    this.notifyListeners();
+    if (target) {
+      this.deleteCouponFromCloud(target.id, target.code);
+    }
   }
 
   /**
@@ -376,6 +414,10 @@ class CouponService {
     });
 
     this.saveState();
+    this.notifyListeners();
+    if (coupon) {
+      this.syncCouponToCloud(coupon);
+    }
   }
 
   public getRedemptions(couponId?: string): CouponRedemption[] {

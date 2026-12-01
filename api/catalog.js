@@ -461,18 +461,31 @@ export default async function handler(req, res) {
       const { coupon } = req.body || {};
       if (!coupon || !coupon.code) return res.status(400).json({ success: false, message: 'Invalid coupon' });
 
-      await supabase.from('coupons').upsert([{
+      const { error } = await supabase.from('coupons').upsert([{
         id: coupon.id || `coup-${coupon.code.toLowerCase()}`,
         code: coupon.code.toUpperCase(),
         discount_type: coupon.discountType || 'percentage',
         discount_value: Number(coupon.discountValue) || 10,
         min_order_value: Number(coupon.minOrderValue) || 0,
         max_discount_cap: Number(coupon.maxDiscountCap) || 5000,
+        start_date: coupon.startDate || new Date().toISOString(),
+        end_date: coupon.expiryDate || null,
         max_redemptions: Number(coupon.maxRedemptions) || 100,
+        current_redemptions: Number(coupon.redemptionCount) || 0,
         is_active: coupon.isActive !== false,
-        created_at: new Date().toISOString(),
+        created_at: coupon.createdAt || new Date().toISOString(),
       }]);
+      if (error) throw new Error(error.message);
       return res.status(200).json({ success: true, message: 'Coupon saved in cloud database.' });
+    }
+
+    if (action === 'delete_coupon') {
+      const { couponId, code } = req.body || {};
+      if (!couponId && !code) return res.status(400).json({ success: false, message: 'Missing couponId or code' });
+      const query = supabase.from('coupons').delete();
+      const { error } = couponId ? await query.eq('id', couponId) : await query.eq('code', String(code).toUpperCase());
+      if (error) throw new Error(error.message);
+      return res.status(200).json({ success: true, message: 'Coupon deleted from cloud database.' });
     }
 
     return res.status(400).json({ success: false, message: `Unknown action: ${action}` });
