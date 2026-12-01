@@ -158,13 +158,30 @@ export const App: React.FC = () => {
 
     const hasSeenOffer = sessionStorage.getItem('rass_welcome_offer_seen');
     if (!hasSeenOffer) {
-      // Reveal popup at configured delay right as entry splash completes
       if (typeof navigator !== 'undefined' && navigator.webdriver) return;
-      const delayMs = Math.max(4500, (campaign.delaySeconds || 4.5) * 1000);
-      const timer = setTimeout(() => {
+      let triggered = false;
+      const openOffer = () => {
+        if (triggered) return;
+        triggered = true;
         setIsWelcomeOfferOpen(true);
-      }, delayMs);
-      return () => clearTimeout(timer);
+      };
+      // Wait for user interaction + 2s, or 10s fallback so initial LCP paints cleanly
+      const fallbackTimer = setTimeout(openOffer, 10000);
+      const onInteract = () => {
+        window.removeEventListener('scroll', onInteract);
+        window.removeEventListener('pointerdown', onInteract);
+        window.removeEventListener('keydown', onInteract);
+        setTimeout(openOffer, Math.max(1500, (campaign.delaySeconds || 2) * 1000));
+      };
+      window.addEventListener('scroll', onInteract, { passive: true, once: true });
+      window.addEventListener('pointerdown', onInteract, { passive: true, once: true });
+      window.addEventListener('keydown', onInteract, { passive: true, once: true });
+      return () => {
+        clearTimeout(fallbackTimer);
+        window.removeEventListener('scroll', onInteract);
+        window.removeEventListener('pointerdown', onInteract);
+        window.removeEventListener('keydown', onInteract);
+      };
     }
   }, []);
 
@@ -505,8 +522,8 @@ export const App: React.FC = () => {
         onReplayIntro={handleReplayIntro}
       />
 
-      {/* 9. Luxury Entry Welcome Animation (First Visit per Session or Replayed) */}
-      <EntrySplash key={splashKey} />
+      {/* 9. Luxury Entry Welcome Animation (Only shown when replayed from footer so initial LCP is instant) */}
+      {splashKey > 0 && <EntrySplash key={splashKey} />}
 
       {/* Interactive Modals and Drawers */}
       <ProductModal

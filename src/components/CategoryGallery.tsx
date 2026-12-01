@@ -32,7 +32,7 @@ export const CategoryGallery: React.FC<CategoryGalleryProps> = ({ onSelectCatego
 
         {/* Eyebrow */}
         <div className="flex items-center justify-center space-x-2.5 mb-2 sm:mb-2.5">
-          <span className="font-sans font-semibold text-[9.5px] xs:text-[10px] sm:text-[11.5px] tracking-[0.22em] sm:tracking-[0.26em] text-[#A783A2] uppercase">
+          <span className="font-sans font-semibold text-[9.5px] xs:text-[10px] sm:text-[11.5px] tracking-[0.22em] sm:tracking-[0.26em] text-[#7D5B78] uppercase">
             RASS BY RIDHIMA • CURATED COLLECTIONS
           </span>
         </div>

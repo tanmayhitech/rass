@@ -205,7 +205,7 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
         {/* Eyebrow: Subtle Gradient Hairline Rules with Editorial Spacing */}
         <div className="flex items-center justify-center gap-2 sm:gap-4 mb-3.5 sm:mb-5">
           <div className="w-4 sm:w-16 h-[1px] bg-gradient-to-r from-transparent to-[#8E6D87]/45 shrink-0" />
-          <span className="font-sans font-semibold text-[9.5px] sm:text-[11px] tracking-[0.16em] sm:tracking-[0.28em] text-[#8E6D87] uppercase select-none whitespace-nowrap">
+          <span className="font-sans font-semibold text-[9.5px] sm:text-[11px] tracking-[0.16em] sm:tracking-[0.28em] text-[#7A5973] uppercase select-none whitespace-nowrap">
             {activeTab === 'new' ? 'CURATED CREATIONS • NEW TRIBAL EDIT' : 'CURATED CREATIONS • SIGNATURE EDIT'}
           </span>
           <div className="w-4 sm:w-16 h-[1px] bg-gradient-to-l from-transparent to-[#8E6D87]/45 shrink-0" />

@@ -81,7 +81,7 @@ export const AnnouncementBar: React.FC<AnnouncementBarProps> = ({ onPromoClick }
     <aside
       aria-label="Promotional Announcements"
       onClick={onPromoClick}
-      className="bg-[#A783A2] hover:bg-[#9B7596] text-[#FAF8F5] text-[10.5px] sm:text-[11px] font-medium tracking-[0.14em] uppercase select-none relative z-40 overflow-hidden cursor-pointer transition-colors duration-300 border-b border-white/10"
+      className="bg-[#7D5B78] hover:bg-[#6E4E69] text-[#FAF8F5] text-[10.5px] sm:text-[11px] font-medium tracking-[0.14em] uppercase select-none relative z-40 overflow-hidden cursor-pointer transition-colors duration-300 border-b border-white/10"
       title="Click to explore festive offers"
     >
       {/* Moving Marquee Container */}
