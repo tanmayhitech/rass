@@ -90,7 +90,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
               <p className="font-sans text-[13px] sm:text-[14px] font-medium text-[#5C5855] leading-[1.6] max-w-[300px] mb-2.5">
                 RASS — An expression of culture, crafted with love. Bringing together traditional Indian craftsmanship, contemporary designs and everyday wearability.
               </p>
-              <span className="text-[11.5px] font-sans font-medium text-[#A783A2] block mb-5 sm:mb-6">
+              <span className="text-[11.5px] font-sans font-medium text-[#7D5B78] block mb-5 sm:mb-6">
                 Headquartered in Hyderabad • Shipping Pan-India
               </span>
             </div>

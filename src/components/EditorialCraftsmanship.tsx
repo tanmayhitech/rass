@@ -54,10 +54,10 @@ export const EditorialCraftsmanship: React.FC<EditorialCraftsmanshipProps> = ({ 
           <div className="lg:col-span-5 lg:pr-4 pt-4 sm:pt-8 lg:pt-10">
             {/* Eyebrow with decorative line */}
             <div className="flex items-center space-x-2.5 sm:space-x-3 mb-3.5 sm:mb-5">
-              <span className="font-sans font-semibold text-[10.5px] sm:text-[12px] tracking-[0.22em] sm:tracking-[0.25em] text-[#A783A2] uppercase">
+              <span className="font-sans font-semibold text-[10.5px] sm:text-[12px] tracking-[0.22em] sm:tracking-[0.25em] text-[#7D5B78] uppercase">
                 MASTER ARTISAN CLUSTERS
               </span>
-              <div className="w-10 sm:w-12 h-[1px] bg-[#A783A2]/30" />
+              <div className="w-10 sm:w-12 h-[1px] bg-[#7D5B78]/30" />
             </div>
 
             {/* Editorial Heading (Cormorant Garamond) */}
@@ -75,7 +75,7 @@ export const EditorialCraftsmanship: React.FC<EditorialCraftsmanshipProps> = ({ 
             {/* Pill CTA Button */}
             <button
               onClick={onStoryClick}
-              className="inline-flex items-center space-x-2.5 px-6 sm:px-7 py-2.5 sm:py-3 rounded-full bg-[#A783A2] hover:bg-[#936E8F] text-white text-[11.5px] sm:text-[13px] font-medium tracking-[0.14em] uppercase transition-all duration-300 shadow-sm hover:shadow hover:scale-[1.02] active:scale-[0.98] group focus:outline-none focus:ring-2 focus:ring-[#A783A2] focus:ring-offset-2 cursor-pointer"
+              className="inline-flex items-center space-x-2.5 px-6 sm:px-7 py-2.5 sm:py-3 rounded-full bg-[#7D5B78] hover:bg-[#6E4E69] text-white text-[11.5px] sm:text-[13px] font-medium tracking-[0.14em] uppercase transition-all duration-300 shadow-sm hover:shadow hover:scale-[1.02] active:scale-[0.98] group focus:outline-none focus:ring-2 focus:ring-[#7D5B78] focus:ring-offset-2 cursor-pointer"
             >
               <span>OUR STORY</span>
               <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-300 group-hover:translate-x-1.5" />

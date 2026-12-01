@@ -125,8 +125,12 @@ export const NewsletterSection: React.FC = () => {
         {/* Upright Mauve Lotus Branch Watermark on Far Right (matching reference) */}
         <div className="hidden md:block absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none select-none opacity-65 z-0" aria-hidden="true">
           <img
-            src="/elements/Delicate Mauve Lotus Branch.png"
+            src="/elements/Delicate Mauve Lotus Branch.webp"
             alt=""
+            width={176}
+            height={264}
+            loading="lazy"
+            decoding="async"
             className="w-24 sm:w-32 lg:w-40 xl:w-44 h-auto object-contain object-right"
           />
         </div>
