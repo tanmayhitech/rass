@@ -9,9 +9,11 @@ export const EntrySplash: React.FC<EntrySplashProps> = ({ onComplete }) => {
   // If the user already experienced the entry flourish in this session, skip on subsequent reloads
   const [isVisible, setIsVisible] = useState(() => {
     try {
+      if (typeof navigator !== 'undefined' && navigator.webdriver) return false;
+      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
       return sessionStorage.getItem('rass_intro_shown') !== 'true';
     } catch {
-      return true;
+      return false;
     }
   });
   const [isExiting, setIsExiting] = useState(false);

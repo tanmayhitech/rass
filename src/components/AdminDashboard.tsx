@@ -337,6 +337,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     category: 'western' as ProductCategory,
     categoryDisplay: 'Western Jewellery',
     price: 1450,
+    originalPrice: 1950,
     costPrice: 650,
     sku: generateCategorySku('western'),
     description: 'Handcrafted contemporary jewellery sculpted with artisan precision, anti-tarnish protective coating and skin-safe finish.',
@@ -360,6 +361,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newProductForm, setNewProductForm] = useState(getInitialProductForm);
   const [isOptimizingImage, setIsOptimizingImage] = useState(false);
   const [imageOptimizationInfo, setImageOptimizationInfo] = useState<ImageOptimizationResult | null>(null);
+  const [addProductMobileTab, setAddProductMobileTab] = useState<'form' | 'preview'>('form');
+  const [showArtisanSpecs, setShowArtisanSpecs] = useState(false);
+  const [isPublishingProduct, setIsPublishingProduct] = useState(false);
+
+  const handleSelectNewProductCategory = (cat: ProductCategory) => {
+    const defaults = categoryDefaultImages[cat];
+    const isCustomUploaded =
+      newProductForm.image.startsWith('data:') ||
+      (newProductForm.image.startsWith('http') && newProductForm.image.includes('storage/v1/object/public'));
+    setNewProductForm(prev => ({
+      ...prev,
+      category: cat,
+      categoryDisplay: categoryDisplayNames[cat] || cat,
+      sku: generateCategorySku(cat),
+      image: isCustomUploaded ? prev.image : (defaults?.image || prev.image),
+      cleanImage: isCustomUploaded ? prev.cleanImage : (defaults?.cleanImage || prev.cleanImage),
+    }));
+  };
 
   const handleProductImageUpload = async (file: File) => {
     if (!file) return;
@@ -398,8 +417,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  const handleSaveNewProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveNewProduct = async (e?: React.FormEvent, keepOpenAfterSave = false) => {
+    if (e) e.preventDefault();
+    if (!newProductForm.name.trim()) {
+      showNotification('Please enter a jewellery title before publishing.', 'error');
+      return;
+    }
+    if (!newProductForm.price || Number(newProductForm.price) <= 0) {
+      showNotification('Please enter a valid selling price.', 'error');
+      return;
+    }
+
+    setIsPublishingProduct(true);
     try {
       const defaultImg = categoryDefaultImages[newProductForm.category]?.image || '/images/cat_western.png';
       const defaultClean = categoryDefaultImages[newProductForm.category]?.cleanImage || '/images/clean_cat_western.png';
@@ -417,12 +446,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }
       }
 
+      const sellingPrice = Number(newProductForm.price);
+      const originalPriceVal =
+        newProductForm.originalPrice && Number(newProductForm.originalPrice) > sellingPrice
+          ? Number(newProductForm.originalPrice)
+          : undefined;
+
       storeService.createProduct({
-        name: newProductForm.name,
+        name: newProductForm.name.trim(),
         category: newProductForm.category,
         categoryDisplay: newProductForm.categoryDisplay,
-        price: Number(newProductForm.price),
-        costPrice: Number(newProductForm.costPrice),
+        price: sellingPrice,
+        originalPrice: originalPriceVal,
+        costPrice: Number(newProductForm.costPrice) || Math.round(sellingPrice * 0.45),
         image: finalImg,
         cleanImage: finalClean,
         description: newProductForm.description,
@@ -439,18 +475,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         dimensions: newProductForm.dimensions,
         weight: newProductForm.weight,
         sku: newProductForm.sku,
-        initialStock: Number(newProductForm.initialStock),
+        initialStock: Math.max(1, Number(newProductForm.initialStock) || 1),
         lowStockThreshold: Number(newProductForm.lowStockThreshold),
         status: 'published',
+        isNew: true,
       });
-      showNotification(`Product "${newProductForm.name}" created with SKU ${newProductForm.sku}`);
-      setNewProductForm(getInitialProductForm());
+      showNotification(`Published "${newProductForm.name.trim()}" (${newProductForm.sku})`);
+      const prevCat = newProductForm.category;
+      setNewProductForm({
+        ...getInitialProductForm(),
+        category: prevCat,
+        categoryDisplay: categoryDisplayNames[prevCat] || prevCat,
+        sku: generateCategorySku(prevCat),
+        image: categoryDefaultImages[prevCat]?.image || '/images/cat_western.png',
+        cleanImage: categoryDefaultImages[prevCat]?.cleanImage || '/images/cat_western.png',
+      });
       setImageOptimizationInfo(null);
-      setIsNewProductModalOpen(false);
+      setAddProductMobileTab('form');
+      if (!keepOpenAfterSave) {
+        setIsNewProductModalOpen(false);
+      }
       refreshAllData();
       if (onRefreshStorefront) onRefreshStorefront();
     } catch (err: any) {
       showNotification(err.message, 'error');
+    } finally {
+      setIsPublishingProduct(false);
     }
   };
 
@@ -460,6 +510,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const next: ProductStatus = prod.status === 'published' ? 'inactive' : 'published';
       storeService.setProductStatus(prod.id, next);
       showNotification(`"${prod.name}" status updated to ${next.toUpperCase()}`);
+      refreshAllData();
+      if (onRefreshStorefront) onRefreshStorefront();
+    } catch (err: any) {
+      showNotification(err.message, 'error');
+    }
+  };
+
+  const handleToggleBestseller = (prod: Product) => {
+    try {
+      const next = !prod.isBestseller;
+      storeService.updateProduct(prod.id, { isBestseller: next });
+      showNotification(
+        next
+          ? `"${prod.name}" pinned to Home Bestsellers`
+          : `"${prod.name}" removed from pinned Bestsellers`
+      );
       refreshAllData();
       if (onRefreshStorefront) onRefreshStorefront();
     } catch (err: any) {
@@ -938,8 +1004,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {notification && (
         <div className={`fixed top-5 right-5 z-50 px-4 py-3 rounded-lg shadow-subtle border text-xs font-medium flex items-center space-x-2.5 animate-slideDown ${
           notification.type === 'error'
-            ? 'bg-[#FDF2F0] border-[#F8D4CF] text-rose-300'
-            : 'bg-[#EEF3EC] border-[#D3E0CE] text-emerald-300'
+            ? (isDark ? 'bg-rose-950/80 border-rose-800/50 text-rose-300' : 'bg-[#FDF2F0] border-[#F8D4CF] text-rose-700')
+            : (isDark ? 'bg-emerald-950/80 border-emerald-800/50 text-emerald-300' : 'bg-[#EEF3EC] border-[#D3E0CE] text-emerald-800')
         }`}>
           {notification.type === 'error' ? <AlertTriangle className="w-4 h-4 shrink-0 text-rose-300" /> : <CheckCircle className="w-4 h-4 shrink-0 text-emerald-300" />}
           <span>{notification.message}</span>
@@ -1026,6 +1092,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         {/* Drawer Footer */}
         <div className="p-3 border-t border-[#2D2926] space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                AnalyticsService.downloadLedgerCSV(orders);
+                setIsMobileMenuOpen(false);
+              }}
+              className="flex items-center justify-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#272320] hover:bg-[#2B2724] text-[#E7E0DA] text-[11px] font-medium transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-[#C5A880]" />
+              <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                setIsDiagnosticsOpen(true);
+              }}
+              className="flex items-center justify-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#272320] hover:bg-[#2B2724] text-[#E7E0DA] text-[11px] font-medium transition-colors cursor-pointer"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span>DB Status</span>
+            </button>
+          </div>
+
           <button
             onClick={() => {
               setIsMobileMenuOpen(false);
@@ -1037,9 +1128,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <span>Back to Storefront</span>
           </button>
 
+          {onLogout && (
+            <button
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                if (window.confirm('Log out of administrative session and return to storefront?')) {
+                  onLogout();
+                }
+              }}
+              className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-rose-300 hover:text-rose-200 hover:bg-rose-950/40 text-xs font-medium transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span>Log Out</span>
+            </button>
+          )}
+
           <div className="px-3 py-2 rounded-lg bg-[#161413] border border-[#2D2926] text-xs text-stone-500 flex items-center justify-between">
             <div>
-              <span className="font-medium text-[#FAF8F5] block">Store Console</span>
+              
               <span className="text-[10px] text-[#C5A880]">Live & Secure</span>
             </div>
             <button
@@ -1142,7 +1248,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {!isSidebarCollapsed && (
             <div className="px-3 py-2 rounded-md bg-[#161413] border border-[#2D2926] text-[11px] text-stone-500 flex items-center justify-between">
               <div>
-                <span className="font-medium text-[#FAF8F5] block">Store Console</span>
+                
                 <span className="text-[10px] text-[#C5A880]">Live & Secure</span>
               </div>
               <button
@@ -1167,33 +1273,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <header className={`h-16 px-4 sm:px-6 flex items-center justify-between shrink-0 z-20 backdrop-blur-md border-b transition-colors duration-200 ${
           isDark ? 'bg-[#100F0E]/95 border-white/[0.08]' : 'bg-white/95 border-[#E8E2D9]'
         }`}>
-          <div className="flex items-center space-x-2 sm:space-x-3">
+          <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1 mr-2">
             {/* Mobile Hamburger Toggle */}
             <button
               onClick={() => setIsMobileMenuOpen(true)}
-              className={`md:hidden p-2 -ml-1.5 rounded-xl cursor-pointer transition-colors ${
-                isDark ? 'text-stone-100 hover:bg-white/[0.06]' : 'text-[#1E1B18] hover:bg-[#F5F2EC]'
+              className={`md:hidden p-2 -ml-1.5 rounded-xl cursor-pointer transition-colors shrink-0 ${
+                isDark ? 'text-stone-100 hover:bg-white/[0.06]' : 'text-[#181615] hover:bg-[#F5F2EC]'
               }`}
               aria-label="Open navigation menu"
             >
               <Menu className="w-5 h-5" />
             </button>
 
-            {/* Mobile Wordmark Pill */}
-            <div className={`md:hidden flex items-center pr-2 border-r ${isDark ? 'border-white/[0.08]' : 'border-[#E8E2D9]'}`}>
-              <img
-                src={getOptimizedImageUrl('/images/Rass by Ridhima Wordmark.png')}
-                alt="Rass"
-                className={`h-4 sm:h-5 w-auto object-contain ${isDark ? 'brightness-0 invert' : ''}`}
-                loading="eager"
-                {...({ fetchpriority: "high" } as any)}
-                decoding="async"
-              />
-            </div>
-
-            <div>
-              <h2 className={`text-sm sm:text-base font-serif font-bold capitalize tracking-wide truncate max-w-[160px] sm:max-w-none ${
-                isDark ? 'text-white' : 'text-[#1E1B18]'
+            <div className="min-w-0">
+              <h2 className={`text-base sm:text-lg font-sans font-semibold capitalize tracking-tight truncate ${
+                isDark ? 'text-white' : 'text-[#141210]'
               }`}>
                 {activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media Manager' : activeTab === 'products' ? 'Products & Stock' : activeTab.replace('_', ' ')}
               </h2>
@@ -1298,15 +1392,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <button
               onClick={() => AnalyticsService.downloadLedgerCSV(orders)}
-              className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors shadow-2xs ${
+              className={`hidden sm:inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors shadow-2xs ${
                 isDark
                   ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
                   : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
               }`}
+              title="Export Orders CSV"
             >
               <Download className="w-3.5 h-3.5 text-stone-400" />
-              <span className="hidden sm:inline">Export CSV</span>
-              <span className="sm:hidden text-xs">CSV</span>
+              <span>Export CSV</span>
             </button>
 
             {/* Sleek System Health & Diagnostic Quick Triggers */}
@@ -1347,7 +1441,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </span>
             </div>
 
-            {/* Log Out Button */}
+            {/* Log Out Button (Desktop/Tablet; on Mobile available in Drawer) */}
             {onLogout && (
               <button
                 onClick={() => {
@@ -1355,11 +1449,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onLogout();
                   }
                 }}
-                className="inline-flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-md border border-white/[0.08] bg-[#141312] hover:bg-red-50 hover:border-red-200 text-xs font-medium text-stone-400 hover:text-red-700 cursor-pointer transition-colors shadow-xs"
+                className={`hidden sm:inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors shadow-2xs ${
+                  isDark
+                    ? 'border-white/[0.1] bg-white/[0.05] hover:bg-rose-950/50 hover:border-rose-800/50 text-stone-300 hover:text-rose-300'
+                    : 'border-[#E8E2D9] bg-white hover:bg-rose-50 hover:border-rose-200 text-[#44403C] hover:text-rose-700'
+                }`}
                 title="Log Out"
+                aria-label="Log Out"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Log Out</span>
+                <span>Log Out</span>
               </button>
             )}
           </div>
@@ -1393,24 +1492,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                   <div>
-                    <div className="flex items-center space-x-2.5 flex-wrap gap-y-1">
-                      <h2 className={`text-base sm:text-lg font-serif font-bold whitespace-nowrap ${
-                        isDark ? 'text-white' : 'text-[#1E1B18]'
-                      }`}>
-                        Store Overview
-                      </h2>
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold whitespace-nowrap shrink-0 ${
-                        isDark 
-                          ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' 
-                          : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                      }`}>
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        <span>Storefront Live</span>
-                      </span>
-                    </div>
-                    <p className={`text-xs mt-0.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Real-time snapshot of your jewellery sales, orders, and stock.
-                    </p>
+                    <h2 className={`text-lg sm:text-xl font-sans font-bold tracking-tight whitespace-nowrap ${
+                      isDark ? 'text-white' : 'text-[#141210]'
+                    }`}>
+                      Store Overview
+                    </h2>
                   </div>
                 </div>
 
@@ -1642,28 +1728,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
                 {/* LEFT COLUMN (2 Cols): Recent Customer Orders */}
-                <div className="lg:col-span-2 bg-[#141312] rounded-2xl border border-white/[0.08] shadow-2xs p-5 sm:p-6 flex flex-col justify-between space-y-4">
+                <div className={`lg:col-span-2 rounded-2xl border shadow-2xs p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
+                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+                }`}>
                   <div>
-                    <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.06]">
-                      <div>
-                        <h3 className="font-semibold text-xs text-stone-100 uppercase tracking-wider">
-                          Recent Customer Orders
-                        </h3>
-                        <p className="text-[11px] text-stone-400 mt-0.5">
-                          Latest purchases from website &amp; concierge
-                        </p>
-                      </div>
+                    <div className={`flex items-center justify-between pb-3.5 border-b ${isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'}`}>
+                      <h3 className={`font-semibold text-xs uppercase tracking-wider ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                        Recent Customer Orders
+                      </h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab('orders')}
-                        className="text-xs font-semibold text-[#C5A880] hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[#C5A880] hover:underline cursor-pointer shrink-0"
                       >
                         View All Orders →
                       </button>
                     </div>
 
                     {/* Calm Orders List */}
-                    <div className="divide-y divide-white/[0.06] text-xs mt-1">
+                    <div className={`divide-y text-xs mt-1 ${isDark ? 'divide-white/[0.06]' : 'divide-[#F2ECE5]'}`}>
                       {orders.slice(0, 4).map((o) => {
                         const snapshots = o.itemSnapshots && o.itemSnapshots.length > 0 ? o.itemSnapshots : [];
                         const safeItems = Array.isArray(o.items) ? o.items : [];
@@ -1681,31 +1764,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setActiveTab('orders');
                               setOrderSearch(o.id);
                             }}
-                            className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#1A1918] px-3 rounded-xl transition-all cursor-pointer group"
+                            className={`py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 rounded-xl transition-all cursor-pointer group ${
+                              isDark ? 'hover:bg-[#1A1918]' : 'hover:bg-[#FAF8F5]'
+                            }`}
                             title="Click to view full order details in Orders tab"
                           >
-                            <div className="space-y-0.5">
-                              <div className="flex items-center space-x-2">
-                                <span className="font-semibold text-sm text-stone-100 group-hover:text-[#C5A880] transition-colors">{o.customerName}</span>
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex items-center space-x-2 flex-wrap">
+                                <span className={`font-semibold text-sm group-hover:text-[#C5A880] transition-colors ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>{o.customerName}</span>
                                 <span className="text-[#C2BCB6]">•</span>
-                                <span className="text-stone-400">{o.city}</span>
+                                <span className={isDark ? 'text-stone-400' : 'text-[#78716C]'}>{o.city}</span>
                                 <span className="text-[#C2BCB6]">•</span>
                                 <span className="font-mono text-xs text-stone-500">{o.id}</span>
                               </div>
-                              <p className="text-[11px] text-stone-400 truncate max-w-md">
+                              <p className={`text-[11px] truncate max-w-md ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                                 {pieceCount} piece{pieceCount !== 1 ? 's' : ''} {pieceTitles ? `(${pieceTitles})` : ''} • {o.date}
                               </p>
                             </div>
 
                             <div className="flex items-center space-x-3 shrink-0">
-                              <span className="font-bold text-sm font-mono text-stone-100">
+                              <span className={`font-bold text-sm font-mono ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
                                 ₹{o.total.toLocaleString('en-IN')}
                               </span>
                               <span className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold uppercase ${
-                                o.status === 'Delivered' ? 'bg-[#EEF3EC] text-emerald-300 border border-[#D3E0CE]' :
-                                o.status === 'Shipped' ? 'bg-[#F5F0F5] text-[#C4A5C2] border border-[#E5D7E5]' :
-                                o.status === 'Cancelled' ? 'bg-[#FDF2F0] text-rose-300 border border-[#F8D4CF]' :
-                                'bg-[#1C1814] text-[#E0C086] border border-[#EFE3CF]'
+                                o.status === 'Delivered' ? (isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200') :
+                                o.status === 'Shipped' ? (isDark ? 'bg-[#2A2229] text-[#C4A5C2] border border-[#443542]' : 'bg-[#F5F0F5] text-[#7D5878] border border-[#E5D7E5]') :
+                                o.status === 'Cancelled' ? (isDark ? 'bg-rose-950/50 text-rose-300 border border-rose-800/40' : 'bg-[#FDF2F0] text-rose-700 border border-[#F8D4CF]') :
+                                (isDark ? 'bg-[#1C1814] text-[#E0C086] border border-[#EFE3CF]/30' : 'bg-[#FAF5EB] text-[#9A6F26] border border-[#EFE3CF]')
                               }`}>
                                 {o.status}
                               </span>
@@ -1716,11 +1801,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-white/[0.06]">
+                  <div className={`pt-3 border-t ${isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'}`}>
                     <button
                       type="button"
                       onClick={() => setActiveTab('orders')}
-                      className="w-full py-2.5 rounded-xl border border-white/[0.08] bg-[#1A1918] hover:bg-[#141312] text-xs font-semibold text-stone-100 text-center cursor-pointer transition-all shadow-2xs hover:shadow-xs"
+                      className={`w-full py-2.5 rounded-xl border text-xs font-semibold text-center cursor-pointer transition-all shadow-2xs hover:shadow-xs ${
+                        isDark
+                          ? 'border-white/[0.08] bg-[#1A1918] hover:bg-[#141312] text-stone-100'
+                          : 'border-[#E8E2D9] bg-[#FAF8F5] hover:bg-[#F2ECE5] text-[#1E1B18]'
+                      }`}
                     >
                       Open Full Customer Orders Console ({orders.length} total orders) →
                     </button>
@@ -1750,7 +1839,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
                         }`}>
                           <div className="flex items-center space-x-2">
-                            <span className={`w-2 h-2 rounded-full ${hasAction ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}`} />
+                            <span className={`w-2 h-2 rounded-full ${hasAction ? 'bg-[#C5A880] animate-pulse' : 'bg-emerald-400'}`} />
                             <h3 className={`text-xs font-mono font-bold uppercase tracking-wider ${
                               isDark ? 'text-white' : 'text-[#1E1B18]'
                             }`}>
@@ -1787,12 +1876,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     }`}>
                                       <Truck className="w-4 h-4 shrink-0" />
                                     </div>
-                                    <div className="truncate">
+                                    <div className="min-w-0">
                                       <span className={`font-semibold text-xs block ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
                                         {pendingDispatch.length} Orders Need Packing
-                                      </span>
-                                      <span className={`text-[10.5px] block truncate ${isDark ? 'text-stone-400' : 'text-stone-500'}`}>
-                                        Payment captured • Ready for dispatch
                                       </span>
                                     </div>
                                   </div>
@@ -1951,38 +2037,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-6">
               
               {/* Top Stock Valuation & Health Summary Bar */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 sm:p-5 bg-[#141312] rounded-2xl border border-white/[0.08] shadow-2xs text-xs">
+              <div className={`grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 sm:p-5 rounded-2xl border shadow-2xs text-xs transition-colors ${
+                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+              }`}>
                 <div>
-                  <span className="text-stone-400 block font-semibold uppercase text-[10.5px] tracking-wider">
+                  <span className={`block font-semibold uppercase text-[10.5px] tracking-wider ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     Total Pieces in Stock
                   </span>
-                  <span className="text-xl sm:text-2xl font-bold text-stone-100 mt-0.5 block font-mono">
+                  <span className={`text-xl sm:text-2xl font-bold mt-0.5 block font-mono ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
                     {stockValuation.totalUnits} pcs
                   </span>
-                  <span className="text-[11px] text-stone-400 mt-0.5 block">
+                  <span className={`text-[11px] mt-0.5 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     Across all {products.length} live catalog designs
                   </span>
                 </div>
 
                 <div>
-                  <span className="text-stone-400 block font-semibold uppercase text-[10.5px] tracking-wider">
+                  <span className={`block font-semibold uppercase text-[10.5px] tracking-wider ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     Total Stock Value
                   </span>
-                  <span className="text-xl sm:text-2xl font-bold text-stone-100 mt-0.5 block font-mono">
+                  <span className={`text-xl sm:text-2xl font-bold mt-0.5 block font-mono ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
                     ₹{stockValuation.retailValuation.toLocaleString('en-IN')}
                   </span>
-                  <span className="text-[11px] text-stone-400 mt-0.5 block">
+                  <span className={`text-[11px] mt-0.5 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     Current retail value of available jewellery
                   </span>
                 </div>
 
                 <div>
-                  <span className="text-stone-400 block font-semibold uppercase text-[10.5px] tracking-wider">
+                  <span className={`block font-semibold uppercase text-[10.5px] tracking-wider ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     Low Stock Alerts
                   </span>
                   <div className="flex items-center space-x-2 mt-0.5">
                     <span className={`text-xl sm:text-2xl font-bold font-mono ${
-                      stockValuation.lowStockSKUs > 0 ? 'text-rose-300' : 'text-emerald-700'
+                      stockValuation.lowStockSKUs > 0 ? (isDark ? 'text-rose-300' : 'text-rose-600') : 'text-emerald-600'
                     }`}>
                       {stockValuation.lowStockSKUs} {stockValuation.lowStockSKUs === 1 ? 'piece' : 'pieces'}
                     </span>
@@ -1993,14 +2081,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold border transition-all cursor-pointer ${
                           productSortBy === 'stock_asc'
                             ? 'bg-[#8F3B30] text-white border-[#8F3B30]'
-                            : 'bg-amber-950/60 text-amber-300 border-amber-800/40 hover:bg-amber-100'
+                            : isDark
+                              ? 'bg-amber-950/60 text-amber-300 border-amber-800/40 hover:bg-amber-900/60'
+                              : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
                         }`}
                       >
                         {productSortBy === 'stock_asc' ? 'Sorting: Least Stock First' : 'Show Low Stock First'}
                       </button>
                     )}
                   </div>
-                  <span className="text-[11px] text-stone-400 mt-0.5 block">
+                  <span className={`text-[11px] mt-0.5 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     {stockValuation.lowStockSKUs > 0
                       ? 'Designs with 3 or fewer units remaining'
                       : 'All jewellery pieces are well-stocked'}
@@ -2009,7 +2099,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Product Filters & Sorting Bar */}
-              <div className="p-4 bg-[#141312] rounded-2xl border border-white/[0.08] shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className={`p-4 rounded-2xl border shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs transition-colors ${
+                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+              }`}>
                 
                 {/* Search Input */}
                 <div className="relative w-full sm:w-64">
@@ -2019,7 +2111,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     placeholder="Search by name, SKU or code..."
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C] transition-colors"
+                    className={`w-full pl-8 pr-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#B49A6C] transition-colors ${
+                      isDark ? 'border-white/[0.08] bg-[#1A1918] text-stone-100' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
+                    }`}
                   />
                   {productSearch && (
                     <button
@@ -2091,9 +2185,138 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               </div>
 
-              {/* Products Table */}
-              <div className="bg-[#141312] rounded-2xl border border-white/[0.08] shadow-subtle overflow-hidden">
-                <div className="overflow-x-auto">
+              {/* Products List (Mobile Card View + Desktop Table) */}
+              <div className={`rounded-2xl border shadow-subtle overflow-hidden transition-colors ${
+                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+              }`}>
+                {/* Mobile Card View */}
+                <div className={`md:hidden divide-y ${isDark ? 'divide-white/[0.08]' : 'divide-[#F2ECE5]'}`}>
+                  {paginatedProducts.length === 0 ? (
+                    <div className="py-12 px-4 text-center text-xs text-stone-400">
+                      No designs found matching your search or filters.
+                    </div>
+                  ) : (
+                    paginatedProducts.map((p) => (
+                      <div key={p.id} className="p-4 space-y-3 text-xs">
+                        <div className="flex items-start space-x-3">
+                          <img
+                            src={getOptimizedImageUrl(p.cleanImage || p.image)}
+                            alt={p.name}
+                            loading="lazy"
+                            decoding="async"
+                            onError={(e) => handleImageError(e, p.cleanImage || p.image)}
+                            className={`w-14 h-14 rounded-xl object-cover border shrink-0 ${
+                              isDark ? 'bg-[#1A1918] border-white/[0.08]' : 'bg-stone-100 border-[#E8E2D9]'
+                            }`}
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className={`font-semibold text-xs leading-snug line-clamp-2 ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                                {p.name}
+                              </span>
+                              <span className={`font-bold font-mono text-xs shrink-0 ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
+                                ₹{p.price.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                            <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                              <span className="text-[10px] text-stone-400 font-mono">{p.sku || p.id}</span>
+                              <span className="text-[10px] text-stone-500">•</span>
+                              <span className="text-[10px] uppercase text-[#C5A880] font-semibold">{p.categoryDisplay}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          {/* Quick Stock Stepper */}
+                          <div className="flex items-center space-x-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const v = variants.find(vr => vr.productId === p.id);
+                                if (v) handleQuickStockStep(v, -1);
+                              }}
+                              disabled={(p.stockCount ?? 0) <= 0}
+                              className={`w-8 h-8 rounded-lg border disabled:opacity-30 flex items-center justify-center font-bold text-xs cursor-pointer active:scale-95 ${
+                                isDark ? 'border-white/[0.1] bg-[#1A1918] text-stone-100' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
+                              }`}
+                            >
+                              -
+                            </button>
+                            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold font-mono ${
+                              (p.stockCount ?? 0) === 0
+                                ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40'
+                                : (p.stockCount ?? 0) <= 3
+                                ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40'
+                                : isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            }`}>
+                              {p.stockCount ?? 0} left
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const v = variants.find(vr => vr.productId === p.id);
+                                if (v) handleQuickStockStep(v, 1);
+                              }}
+                              className={`w-8 h-8 rounded-lg border flex items-center justify-center font-bold text-xs cursor-pointer active:scale-95 ${
+                                isDark ? 'border-white/[0.1] bg-[#1A1918] text-stone-100' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
+                              }`}
+                            >
+                              +
+                            </button>
+                          </div>
+
+                          {/* Quick Actions */}
+                          <div className="flex items-center space-x-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleBestseller(p)}
+                              title={p.isBestseller ? 'Pinned to Home Bestsellers' : 'Pin to Home Bestsellers'}
+                              className={`p-2 rounded-lg border cursor-pointer transition-colors ${
+                                p.isBestseller
+                                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-400'
+                                  : isDark ? 'border-white/[0.08] text-stone-400 hover:text-amber-300' : 'border-[#E8E2D9] text-[#5C5652] hover:text-amber-700'
+                              }`}
+                            >
+                              <Flame className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleProductStatus(p)}
+                              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                                p.status === 'published'
+                                  ? isDark ? 'border-emerald-800/40 bg-emerald-950/40 text-emerald-300' : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                  : isDark ? 'border-amber-800/40 bg-amber-950/40 text-amber-300' : 'border-amber-200 bg-amber-50 text-amber-800'
+                              }`}
+                            >
+                              {p.status === 'published' ? 'Live' : 'Draft'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleArchiveProduct(p)}
+                              title="Archive product"
+                              className={`p-2 rounded-lg border cursor-pointer ${
+                                isDark ? 'border-white/[0.08] text-stone-400 hover:text-[#C5A880]' : 'border-[#E8E2D9] text-[#78716C] hover:text-[#1E1B18]'
+                              }`}
+                            >
+                              <Archive className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProductSafely(p)}
+                              title="Safe delete"
+                              className="p-2 rounded-lg border border-rose-500/20 text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs min-w-[700px]">
                     <thead className="bg-[#1A1918] text-stone-400 uppercase font-semibold text-[11px] tracking-wider border-b border-white/[0.08]">
                       <tr>
@@ -2201,6 +2424,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </td>
                             <td className="py-3.5 px-4 text-right">
                               <div className="flex items-center justify-end space-x-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleBestseller(p)}
+                                  title={p.isBestseller ? 'Pinned to Home Bestsellers (click to unpin)' : 'Pin to Home Bestsellers'}
+                                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                                    p.isBestseller
+                                      ? 'border-amber-500/40 bg-amber-500/15 text-amber-400'
+                                      : isDark ? 'border-white/[0.08] hover:bg-[#1A1918] text-stone-400 hover:text-amber-300' : 'border-[#E8E2D9] hover:bg-[#FAF8F5] text-[#5C5652] hover:text-amber-700'
+                                  }`}
+                                >
+                                  <Flame className="w-3.5 h-3.5" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => handleToggleProductStatus(p)}
@@ -2333,11 +2568,116 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              {/* Orders Table */}
+              {/* Orders List (Mobile Card View + Desktop Table) */}
               <div className={`rounded-2xl border shadow-subtle overflow-hidden transition-colors ${
                 isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
               }`}>
-                <div className="overflow-x-auto">
+                {/* Mobile Order Cards */}
+                <div className={`md:hidden divide-y ${isDark ? 'divide-white/[0.08]' : 'divide-[#F2ECE5]'}`}>
+                  {paginatedOrders.length === 0 ? (
+                    <div className="py-12 px-4 text-center text-xs text-stone-400">
+                      No orders found matching your search or filter.
+                    </div>
+                  ) : (
+                    paginatedOrders.map((o) => (
+                      <div key={o.id} className="p-4 space-y-3 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className={`font-mono font-bold text-xs block ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                              {o.id}
+                            </span>
+                            <span className={`text-[11px] block mt-0.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                              {o.date} • {o.orderTime || '02:30 PM'}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className={`font-mono font-bold text-sm block ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
+                              ₹{o.total.toLocaleString('en-IN')}
+                            </span>
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-semibold uppercase mt-0.5 ${
+                              o.paymentStatus === 'captured'
+                                ? isDark ? 'bg-emerald-950/60 text-emerald-300' : 'bg-emerald-50 text-emerald-800'
+                                : o.paymentStatus === 'refunded'
+                                ? isDark ? 'bg-rose-950/60 text-rose-300' : 'bg-rose-50 text-rose-800'
+                                : isDark ? 'bg-amber-950/60 text-amber-300' : 'bg-amber-50 text-amber-800'
+                            }`}>
+                              {o.paymentStatus || 'CAPTURED'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className={`p-2.5 rounded-xl border ${isDark ? 'bg-[#181716] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'}`}>
+                          <p className={`font-semibold text-xs ${isDark ? 'text-stone-200' : 'text-[#1E1B18]'}`}>
+                            {o.customerName} <span className="font-normal text-stone-400">({o.city}, {o.state})</span>
+                          </p>
+                          <p className={`text-[11px] mt-1 line-clamp-2 ${isDark ? 'text-stone-400' : 'text-[#5C5652]'}`}>
+                            {o.itemSnapshots?.map((s) => `${s.productTitle} (x${s.quantity})`).join(', ') ||
+                              (o.items || []).map((i) => `${i?.product?.name || 'Jewellery Design'} (x${i?.quantity || 1})`).join(', ') ||
+                              'Jewellery Order'}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <select
+                            value={o.status}
+                            disabled={o.status === 'Cancelled'}
+                            onChange={(e) => handleUpdateOrderStatus(o.id, e.target.value as any)}
+                            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer border ${
+                              isDark ? 'bg-[#1A1918] border-white/[0.1] text-stone-100' : 'bg-white border-[#E8E2D9] text-[#1E1B18]'
+                            }`}
+                          >
+                            <option value="Processing">Processing</option>
+                            <option value="Shipped">Shipped</option>
+                            <option value="Delivered">Delivered</option>
+                            <option value="Cancelled">Cancelled</option>
+                          </select>
+
+                          <div className="flex items-center space-x-1.5">
+                            {o.awbNumber ? (
+                              <span className={`px-2 py-1 rounded-lg border font-mono text-[10px] ${
+                                isDark ? 'border-white/[0.08] bg-[#1A1918] text-stone-300' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
+                              }`}>
+                                {o.awbNumber}
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setTrackingOrder(o);
+                                  setCourierPartner('Shiprocket Express');
+                                  setAwbNumber(`SR-${o.id.replace('RASS-ORD-', '')}-IN`);
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg border border-[#C5A880]/40 text-[11px] font-semibold text-[#C5A880] cursor-pointer"
+                              >
+                                + AWB
+                              </button>
+                            )}
+                            <button
+                              onClick={() => setPreviewInvoiceOrder(o)}
+                              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center space-x-1 cursor-pointer ${
+                                isDark ? 'bg-white/[0.04] border-white/[0.08] text-stone-200' : 'bg-white border-[#E8E2D9] text-[#1E1B18]'
+                              }`}
+                            >
+                              <Printer className="w-3 h-3 text-stone-400" />
+                              <span>Invoice</span>
+                            </button>
+                            <button
+                              onClick={() => setPreviewCourierSlipOrder(o)}
+                              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center space-x-1 cursor-pointer ${
+                                isDark ? 'bg-white/[0.04] border-white/[0.08] text-stone-200' : 'bg-white border-[#E8E2D9] text-[#1E1B18]'
+                              }`}
+                            >
+                              <Truck className="w-3 h-3 text-stone-400" />
+                              <span>Slip</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop Orders Table */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs min-w-[1040px]">
                     <thead className={`text-[11px] font-mono uppercase tracking-wider border-b transition-colors ${
                       isDark ? 'bg-[#181716] text-stone-400 border-white/[0.08]' : 'bg-[#F5F2EC] text-[#78716C] border-[#E8E2D9]'
@@ -2851,7 +3191,7 @@ Tracking Number: ${o.awbNumber}` : '') +
                           {c.code}
                         </span>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                          c.isActive ? 'bg-[#EEF3EC] text-emerald-300 border border-[#D3E0CE]' : 'bg-[#F2EFEA] text-[#6E6761] border border-[#E4DFD8]'
+                          c.isActive ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-[#F2EFEA] text-[#6E6761] border border-[#E4DFD8]'
                         }`}>
                           {c.isActive ? 'Active' : 'Inactive'}
                         </span>
@@ -3423,49 +3763,6 @@ Tracking Number: ${o.awbNumber}` : '') +
           )}
 
         </main>
-
-        {/* ===================================================================== */}
-        {/* MOBILE BOTTOM NAVIGATION DOCK (Native mobile feel, 1-tap switching) */}
-        {/* ===================================================================== */}
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#141312]/95 backdrop-blur-md border-t border-white/[0.08] px-2 py-1.5 flex items-center justify-around shadow-lg">
-          {[
-            { id: 'overview', label: 'Overview', icon: DollarSign },
-            { id: 'orders', label: 'Orders', icon: ShoppingCart, badge: orders.length > 0 ? `${orders.length}` : undefined },
-            { id: 'products', label: 'Products & Stock', icon: Package, badge: stockValuation.lowStockSKUs > 0 ? `${stockValuation.lowStockSKUs}` : undefined },
-            { id: 'coupons', label: 'Coupons', icon: Tag },
-          ].map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id as AdminNavTab)}
-                className={`relative flex flex-col items-center py-1 px-3 rounded-lg text-[10px] font-medium transition-colors cursor-pointer ${
-                  isActive ? 'text-stone-100 font-bold' : 'text-stone-400 hover:text-stone-100'
-                }`}
-              >
-                <div className="relative">
-                  <Icon className={`w-4 h-4 mb-0.5 ${isActive ? 'text-[#C5A880]' : 'text-stone-400'}`} />
-                  {item.badge && (
-                    <span className="absolute -top-1.5 -right-2 px-1 py-0.2 bg-[#B49A6C] text-white text-[8px] font-bold rounded-full leading-tight">
-                      {item.badge}
-                    </span>
-                  )}
-                </div>
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-
-          {/* More Drawer Button */}
-          <button
-            onClick={() => setIsMobileMenuOpen(true)}
-            className="flex flex-col items-center py-1 px-3 rounded-lg text-[10px] font-medium text-stone-400 hover:text-stone-100 cursor-pointer"
-          >
-            <Sliders className="w-4 h-4 mb-0.5 text-stone-400" />
-            <span>More</span>
-          </button>
-        </div>
       </div>
 
       {/* ===================================================================== */}
@@ -3803,65 +4100,195 @@ Tracking Number: ${o.awbNumber}` : '') +
       {/* CHARCOAL, BLACK & WHITE EYE-FRIENDLY LUXURY SUITE                   */}
       {/* ===================================================================== */}
       {isNewProductModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
-          <div className="relative bg-[#141312] rounded-2xl max-w-5xl w-full border border-white/[0.1] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+          <div className={`relative w-full sm:max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92vh] sm:rounded-2xl border shadow-2xl overflow-hidden flex flex-col transition-colors ${
+            isDark ? 'bg-[#141312] border-white/[0.1] text-white' : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#1E1B18]'
+          }`}>
             
-            {/* Modal Header: Crisp Charcoal & White */}
-            <div className="px-6 py-4 border-b border-white/[0.1] flex items-center justify-between bg-[#141312] shrink-0">
-              <div className="flex items-center space-x-3">
-                <div className="w-9 h-9 rounded-xl bg-[#18181B] text-white flex items-center justify-center">
+            {/* Modal Header */}
+            <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b flex items-center justify-between shrink-0 gap-3 ${
+              isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+            }`}>
+              <div className="flex items-center space-x-3 min-w-0">
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  isDark ? 'bg-[#1F1D1B] border border-white/[0.08]' : 'bg-[#FAF6F2] border border-[#E8E2D9]'
+                }`}>
                   <Sparkles className="w-4 h-4 text-[#C5A880]" />
                 </div>
-                <div>
-                  <h3 className="font-semibold text-sm sm:text-base text-white">
-                    Publish New Creation to Storefront
+                <div className="min-w-0">
+                  <h3 className="font-serif font-bold text-sm sm:text-base truncate">
+                    Add New Creation
                   </h3>
-                  <p className="text-[11px] text-stone-400">
-                    Input core details and artisan specifications. Preview updates live on the right.
+                  <p className={`text-[11px] truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    Quick-publish in seconds • Auto-fills artisan specs
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsNewProductModalOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-stone-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+
+              <div className="flex items-center space-x-2 shrink-0">
+                {/* Mobile Form / Live Preview Switcher */}
+                <div className={`md:hidden flex items-center p-0.5 rounded-xl border text-[11px] font-semibold ${
+                  isDark ? 'bg-[#1A1918] border-white/[0.1]' : 'bg-[#F2EFEA] border-[#E8E2D9]'
+                }`}>
+                  <button
+                    type="button"
+                    onClick={() => setAddProductMobileTab('form')}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      addProductMobileTab === 'form'
+                        ? isDark ? 'bg-[#C5A880] text-[#0C0B0A]' : 'bg-[#181615] text-white'
+                        : isDark ? 'text-stone-400' : 'text-[#78716C]'
+                    }`}
+                  >
+                    Details
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAddProductMobileTab('preview')}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer flex items-center space-x-1 ${
+                      addProductMobileTab === 'preview'
+                        ? isDark ? 'bg-[#C5A880] text-[#0C0B0A]' : 'bg-[#181615] text-white'
+                        : isDark ? 'text-stone-400' : 'text-[#78716C]'
+                    }`}
+                  >
+                    <Eye className="w-3 h-3" />
+                    <span>Preview</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsNewProductModalOpen(false)}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    isDark ? 'text-stone-400 hover:text-white hover:bg-white/[0.08]' : 'text-[#78716C] hover:text-[#1E1B18] hover:bg-[#F2EFEA]'
+                  }`}
+                  aria-label="Close Add Product Modal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Split Screen Grid: Form (7 cols) + Live Preview (5 cols) */}
             <div className="grid grid-cols-1 md:grid-cols-12 flex-1 overflow-y-auto">
               
-              {/* LEFT COLUMN: GUIDED CHARCOAL & WHITE SPECIFICATIONS FORM */}
-              <form onSubmit={handleSaveNewProduct} className="p-6 md:col-span-7 space-y-4 text-xs border-r border-white/[0.1] bg-[#141312]">
+              {/* LEFT COLUMN: ESSENTIALS-FIRST FORM */}
+              <form
+                id="new-product-form"
+                onSubmit={(e) => handleSaveNewProduct(e, false)}
+                className={`p-4 sm:p-6 md:col-span-7 space-y-4 sm:space-y-5 text-xs md:border-r ${
+                  addProductMobileTab === 'preview' ? 'hidden md:block' : 'block'
+                } ${isDark ? 'border-white/[0.08] bg-[#141312]' : 'border-[#E8E2D9] bg-white'}`}
+              >
                 
-                {/* 1. Photo Dropzone */}
-                <div>
-                  <label className="font-semibold text-white block mb-1">
-                    1. Creation Photography *
-                  </label>
+                {/* 1. Photo Upload / URL / Category Default */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="font-semibold text-xs">
+                      1. Product Photo *
+                    </label>
+                    <div className={`inline-flex p-0.5 rounded-lg border text-[10.5px] font-semibold ${
+                      isDark ? 'bg-[#1A1918] border-white/[0.08]' : 'bg-[#F5F2EC] border-[#E8E2D9]'
+                    }`}>
+                      {[
+                        { id: 'upload', label: 'Upload' },
+                        { id: 'url', label: 'Paste URL' },
+                        { id: 'gallery', label: 'Default' },
+                      ].map((mode) => (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => {
+                            const m = mode.id as 'upload' | 'url' | 'gallery';
+                            if (m === 'gallery') {
+                              const defaults = categoryDefaultImages[newProductForm.category];
+                              setNewProductForm(prev => ({
+                                ...prev,
+                                imageUploadMode: m,
+                                image: defaults?.image || prev.image,
+                                cleanImage: defaults?.cleanImage || prev.cleanImage,
+                              }));
+                              setImageOptimizationInfo(null);
+                            } else {
+                              setNewProductForm(prev => ({ ...prev, imageUploadMode: m }));
+                            }
+                          }}
+                          className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
+                            newProductForm.imageUploadMode === mode.id
+                              ? isDark ? 'bg-[#2B2724] text-[#C5A880]' : 'bg-white text-[#1E1B18] shadow-2xs'
+                              : isDark ? 'text-stone-400 hover:text-stone-200' : 'text-[#78716C] hover:text-[#1E1B18]'
+                          }`}
+                        >
+                          {mode.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   {isOptimizingImage ? (
-                    <div className="p-4 rounded-xl border border-white/[0.1] bg-[#181716] flex items-center justify-center space-x-2 text-white">
+                    <div className={`p-4 rounded-xl border flex items-center justify-center space-x-2 ${
+                      isDark ? 'border-white/[0.1] bg-[#181716] text-white' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
+                    }`}>
                       <Loader2 className="w-4 h-4 animate-spin text-[#C5A880]" />
                       <span className="font-medium text-[11px]">Auto-compressing to lightweight WebP...</span>
                     </div>
-                  ) : (
-                    <label className="flex items-center space-x-3 p-3 rounded-xl border-2 border-dashed border-[#CBD5E1] hover:border-[#18181B] bg-[#181716] hover:bg-[#141312] transition-all cursor-pointer group">
+                  ) : newProductForm.imageUploadMode === 'url' ? (
+                    <div className="flex items-center space-x-3">
                       <img
                         src={getOptimizedImageUrl(newProductForm.image)}
                         alt="Preview"
-                        className="w-12 h-12 rounded-lg object-cover bg-[#141312] border border-white/[0.1] shrink-0"
+                        className={`w-12 h-12 rounded-xl object-cover border shrink-0 ${
+                          isDark ? 'bg-[#181716] border-white/[0.1]' : 'bg-[#F5F2EC] border-[#E8E2D9]'
+                        }`}
+                      />
+                      <input
+                        type="url"
+                        placeholder="https://example.com/jewellery-photo.jpg"
+                        value={newProductForm.image.startsWith('http') ? newProductForm.image : ''}
+                        onChange={(e) => setNewProductForm(prev => ({ ...prev, image: e.target.value, cleanImage: e.target.value }))}
+                        className={`flex-1 px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none focus:border-[#C5A880] ${
+                          isDark ? 'bg-[#1A1918] border-white/[0.1] text-white placeholder:text-stone-500' : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#1E1B18]'
+                        }`}
+                      />
+                    </div>
+                  ) : (
+                    <label
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const file = e.dataTransfer.files?.[0];
+                        if (file) handleProductImageUpload(file);
+                      }}
+                      className={`flex items-center space-x-3 p-3 rounded-xl border-2 border-dashed transition-all cursor-pointer group ${
+                        isDark
+                          ? 'border-white/[0.18] hover:border-[#C5A880] bg-[#181716] hover:bg-[#1E1C1A]'
+                          : 'border-[#D6CFC5] hover:border-[#8E6D87] bg-[#FAF8F5] hover:bg-white'
+                      }`}
+                    >
+                      <img
+                        src={getOptimizedImageUrl(newProductForm.image)}
+                        alt="Preview"
+                        className={`w-14 h-14 rounded-xl object-cover border shrink-0 ${
+                          isDark ? 'bg-[#141312] border-white/[0.1]' : 'bg-white border-[#E8E2D9]'
+                        }`}
                       />
                       <div className="flex-1 min-w-0">
-                        <span className="font-semibold text-white block text-xs group-hover:text-black transition-colors">
-                          Choose Photo from Device
+                        <span className={`font-semibold block text-xs transition-colors ${
+                          isDark ? 'text-white group-hover:text-[#C5A880]' : 'text-[#1E1B18] group-hover:text-[#8E6D87]'
+                        }`}>
+                          Tap to Upload or Drop Photo
                         </span>
-                        <span className="text-[10.5px] text-stone-400 block mt-0.5">
-                          High resolution • Auto-optimized to lightweight WebP
+                        <span className={`text-[10.5px] block mt-0.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                          {imageOptimizationInfo
+                            ? `WebP Ready • ${imageOptimizationInfo.savedPercentage}% smaller (${Math.round(imageOptimizationInfo.optimizedSize / 1024)} KB)`
+                            : 'Camera / Gallery • Auto-compressed to WebP'}
                         </span>
                       </div>
-                      <Upload className="w-4 h-4 text-white shrink-0 mr-1" />
+                      <div className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center space-x-1 shrink-0 ${
+                        isDark ? 'bg-white/[0.06] text-[#C5A880]' : 'bg-[#F2EFEA] text-[#1E1B18]'
+                      }`}>
+                        <Upload className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Browse</span>
+                      </div>
                       <input
                         type="file"
                         accept="image/*"
@@ -3875,10 +4302,10 @@ Tracking Number: ${o.awbNumber}` : '') +
                   )}
                 </div>
 
-                {/* 2. Design Title */}
+                {/* 2. Jewellery Title */}
                 <div>
-                  <label className="font-semibold text-white block mb-1">
-                    2. Jewellery Title / Name *
+                  <label className="font-semibold block mb-1.5 text-xs">
+                    2. Jewellery Title *
                   </label>
                   <input
                     type="text"
@@ -3886,31 +4313,59 @@ Tracking Number: ${o.awbNumber}` : '') +
                     placeholder="e.g. Royal Kundan Meenakari Dome Jhumka"
                     value={newProductForm.name}
                     onChange={(e) => setNewProductForm(prev => ({ ...prev, name: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#1A1918] text-xs text-white placeholder:text-stone-500 focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm sm:text-xs focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 ${
+                      isDark
+                        ? 'border-white/[0.12] bg-[#1A1918] text-white placeholder:text-stone-500'
+                        : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18] placeholder:text-[#9C948C]'
+                    }`}
                   />
                 </div>
 
-                {/* 3. Category Selector */}
+                {/* 3. Quick Category Pills + Full Dropdown */}
                 <div>
-                  <label className="font-semibold text-white block mb-1">
-                    3. Collection Category *
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="font-semibold text-xs">
+                      3. Category *
+                    </label>
+                    <span className={`text-[10px] font-mono ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                      SKU: {newProductForm.sku}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {[
+                      { id: 'jhumka', label: 'Jhumka' },
+                      { id: 'necklaces', label: 'Necklaces' },
+                      { id: 'earrings', label: 'Earrings' },
+                      { id: 'rings', label: 'Rings' },
+                      { id: 'western', label: 'Western' },
+                      { id: 'kadas', label: 'Kadas' },
+                      { id: 'bracelets', label: 'Bracelets' },
+                      { id: 'tribal', label: 'Tribal' },
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => handleSelectNewProductCategory(cat.id as ProductCategory)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                          newProductForm.category === cat.id
+                            ? isDark
+                              ? 'bg-[#C5A880] text-[#0C0B0A] border-[#C5A880]'
+                              : 'bg-[#181615] text-white border-[#181615]'
+                            : isDark
+                              ? 'bg-[#1A1918] text-stone-300 border-white/[0.08] hover:border-white/[0.2]'
+                              : 'bg-[#FAF8F5] text-[#5C5652] border-[#E8E2D9] hover:border-[#1E1B18]'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
                   <select
                     value={newProductForm.category}
-                    onChange={(e) => {
-                      const cat = e.target.value as ProductCategory;
-                      const defaults = categoryDefaultImages[cat];
-                      const isCustomUploaded = newProductForm.image.startsWith('http') && newProductForm.image.includes('storage/v1/object/public');
-                      setNewProductForm(prev => ({
-                        ...prev,
-                        category: cat,
-                        categoryDisplay: categoryDisplayNames[cat] || cat,
-                        sku: generateCategorySku(cat),
-                        image: isCustomUploaded ? prev.image : (defaults?.image || prev.image),
-                        cleanImage: isCustomUploaded ? prev.cleanImage : (defaults?.cleanImage || prev.cleanImage),
-                      }));
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 cursor-pointer"
+                    onChange={(e) => handleSelectNewProductCategory(e.target.value as ProductCategory)}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none focus:border-[#C5A880] cursor-pointer ${
+                      isDark ? 'border-white/[0.1] bg-[#1A1918] text-white' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
+                    }`}
                   >
                     <option value="jhumka">Jhumka (Bell Domes)</option>
                     <option value="rings">Rings (Anguthi)</option>
@@ -3927,246 +4382,284 @@ Tracking Number: ${o.awbNumber}` : '') +
                   </select>
                 </div>
 
-                {/* 4. Commercial Pricing */}
-                <div className="grid grid-cols-2 gap-3.5">
+                {/* 4. Selling Price & Cut Price (Struck MRP) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="font-semibold text-white block mb-1">
+                    <label className="font-semibold block mb-1.5 text-xs">
                       4. Selling Price (₹) *
                     </label>
-                    <input
-                      type="number"
-                      required
-                      min={1}
-                      placeholder="e.g. 2490"
-                      value={newProductForm.price}
-                      onChange={(e) => setNewProductForm(prev => ({ ...prev, price: Number(e.target.value) }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs font-bold font-mono text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
-                    />
-                    <span className="text-[10px] text-stone-400 block mt-0.5">Authoritative patron checkout price</span>
+                    <div className="relative">
+                      <span className={`absolute left-3.5 top-1/2 -translate-y-1/2 font-mono font-bold text-xs ${
+                        isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
+                      }`}>₹</span>
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        inputMode="numeric"
+                        placeholder="1450"
+                        value={newProductForm.price || ''}
+                        onChange={(e) => setNewProductForm(prev => ({ ...prev, price: Number(e.target.value) }))}
+                        className={`w-full pl-7 pr-3.5 py-2.5 rounded-xl border text-sm sm:text-xs font-bold font-mono focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 ${
+                          isDark ? 'border-white/[0.1] bg-[#1A1918] text-white' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
+                        }`}
+                      />
+                    </div>
                   </div>
 
                   <div>
-                    <label className="font-semibold text-white block mb-1">
+                    <label className="font-semibold block mb-1.5 text-xs">
                       Cut Price / Struck MRP (₹)
                     </label>
-                    <input
-                      type="number"
-                      placeholder="e.g. 3490"
-                      value={newProductForm.costPrice ? Math.round(newProductForm.price * 1.35) : ''}
-                      onChange={(e) => {
-                        const mrp = Number(e.target.value);
-                        if (mrp > newProductForm.price) {
-                          setNewProductForm(prev => ({ ...prev, costPrice: Math.round(newProductForm.price * 0.45) }));
-                        }
-                      }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs font-mono text-stone-400 focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
-                    />
-                    <span className="text-[10px] text-stone-400 block mt-0.5">
-                      Optional struck-through display price
-                    </span>
+                    <div className="relative">
+                      <span className={`absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-xs ${
+                        isDark ? 'text-stone-400' : 'text-[#78716C]'
+                      }`}>₹</span>
+                      <input
+                        type="number"
+                        min={0}
+                        inputMode="numeric"
+                        placeholder="Optional (e.g. 1950)"
+                        value={newProductForm.originalPrice || ''}
+                        onChange={(e) => setNewProductForm(prev => ({ ...prev, originalPrice: Number(e.target.value) }))}
+                        className={`w-full pl-7 pr-3.5 py-2.5 rounded-xl border text-sm sm:text-xs font-mono focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 ${
+                          isDark ? 'border-white/[0.1] bg-[#1A1918] text-stone-200 placeholder:text-stone-500' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18] placeholder:text-[#78716C]'
+                        }`}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                {/* 5. Inventory & SKU */}
-                <div className="grid grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="font-semibold text-white block mb-1">
-                      5. Initial Available Stock *
-                    </label>
+                {/* 5. Initial Stock with 1-Tap Steppers */}
+                <div>
+                  <label className="font-semibold block mb-1.5 text-xs">
+                    5. Initial Stock Quantity *
+                  </label>
+                  <div className={`inline-flex items-center rounded-xl border overflow-hidden ${
+                    isDark ? 'border-white/[0.1] bg-[#1A1918]' : 'border-[#E8E2D9] bg-[#FAF8F5]'
+                  }`}>
+                    <button
+                      type="button"
+                      onClick={() => setNewProductForm(prev => ({ ...prev, initialStock: Math.max(1, (prev.initialStock || 1) - 1) }))}
+                      className={`w-10 h-10 flex items-center justify-center font-bold text-sm cursor-pointer transition-colors ${
+                        isDark ? 'hover:bg-white/[0.08] text-stone-200' : 'hover:bg-[#E8E2D9] text-[#1E1B18]'
+                      }`}
+                      aria-label="Decrease stock"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
                     <input
                       type="number"
                       min={1}
+                      inputMode="numeric"
                       value={newProductForm.initialStock}
-                      onChange={(e) => setNewProductForm(prev => ({ ...prev, initialStock: Number(e.target.value) }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs font-bold font-mono text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
+                      onChange={(e) => setNewProductForm(prev => ({ ...prev, initialStock: Math.max(1, Number(e.target.value)) }))}
+                      className="w-16 text-center font-mono font-bold text-sm bg-transparent focus:outline-none"
                     />
-                  </div>
-
-                  <div>
-                    <label className="font-semibold text-white block mb-1">
-                      System SKU Code
-                    </label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={newProductForm.sku}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#181716] text-xs font-mono text-stone-400"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setNewProductForm(prev => ({ ...prev, initialStock: (prev.initialStock || 0) + 1 }))}
+                      className={`w-10 h-10 flex items-center justify-center font-bold text-sm cursor-pointer transition-colors ${
+                        isDark ? 'hover:bg-white/[0.08] text-stone-200' : 'hover:bg-[#E8E2D9] text-[#1E1B18]'
+                      }`}
+                      aria-label="Increase stock"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
-                {/* 6. ARTISAN SPECIFICATIONS & CRAFTSMANSHIP (EXPANDED SUITE) */}
-                <div className="pt-3 border-t border-white/[0.1] space-y-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-white uppercase tracking-wider block">
-                      6. Artisan Specifications &amp; Materials
-                    </span>
-                    <span className="text-[10px] text-stone-400 font-medium">Surfaces on Product Page</span>
-                  </div>
-
-                  {/* Metal Purity & Plating */}
-                  <div>
-                    <label className="font-semibold text-white block mb-1">
-                      Base Metal &amp; Plating
-                    </label>
-                    <div className="flex flex-wrap gap-1.5 mb-1.5">
-                      {[
-                        'Solid Brass with 18k Micro Gold Polish',
-                        'Anti-Tarnish Stainless Steel',
-                        'Oxidised 925 Silver Finish',
-                        'Dual-Tone Gold & Silver',
-                      ].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setNewProductForm(prev => ({ ...prev, metal: preset }))}
-                          className={`text-[10px] px-2 py-0.5 rounded-md border transition-all cursor-pointer ${
-                            newProductForm.metal === preset
-                              ? 'bg-[#18181B] text-white border-[#18181B] font-semibold'
-                              : 'bg-[#181716] text-stone-400 border-white/[0.1] hover:text-white'
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="text"
-                      value={newProductForm.metal}
-                      onChange={(e) => setNewProductForm(prev => ({ ...prev, metal: e.target.value }))}
-                      className="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
-                    />
-                  </div>
-
-                  {/* Gemstones & Embellishments */}
-                  <div>
-                    <label className="font-semibold text-white block mb-1">
-                      Gemstones &amp; Embellishments
-                    </label>
-                    <div className="flex flex-wrap gap-1.5 mb-1.5">
-                      {[
-                        'Kundan & Pearls',
-                        'AAA Cubic Zirconia',
-                        'Uncut Polki & Hydro Beads',
-                        'Meenakari Enamel',
-                        'Pure Metal (No Stone)',
-                      ].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setNewProductForm(prev => ({ ...prev, gemstones: preset }))}
-                          className={`text-[10px] px-2 py-0.5 rounded-md border transition-all cursor-pointer ${
-                            newProductForm.gemstones === preset
-                              ? 'bg-[#18181B] text-white border-[#18181B] font-semibold'
-                              : 'bg-[#181716] text-stone-400 border-white/[0.1] hover:text-white'
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="text"
-                      value={newProductForm.gemstones}
-                      onChange={(e) => setNewProductForm(prev => ({ ...prev, gemstones: e.target.value }))}
-                      className="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
-                    />
-                  </div>
-
-                  {/* Dimensions & Weight Grid */}
-                  <div className="grid grid-cols-2 gap-3.5">
-                    <div>
-                      <label className="font-semibold text-white block mb-1">
-                        Dimensions &amp; Fit
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 42cm length + 5cm extender"
-                        value={newProductForm.dimensions}
-                        onChange={(e) => setNewProductForm(prev => ({ ...prev, dimensions: e.target.value }))}
-                        className="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
-                      />
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {['45cm + 5cm Extender', 'Drop: 5cm', 'Adjustable Free Size'].map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => setNewProductForm(prev => ({ ...prev, dimensions: d }))}
-                            className="text-[9.5px] px-1.5 py-0.5 rounded bg-[#181716] border border-white/[0.1] text-stone-400 hover:text-white cursor-pointer"
-                          >
-                            {d}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="font-semibold text-white block mb-1">
-                        Net Weight (grams)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 7.5g"
-                        value={newProductForm.weight}
-                        onChange={(e) => setNewProductForm(prev => ({ ...prev, weight: e.target.value }))}
-                        className="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20"
-                      />
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {['5.0g (Light)', '8.5g', '15.0g', '28.0g'].map((w) => (
-                          <button
-                            key={w}
-                            type="button"
-                            onClick={() => setNewProductForm(prev => ({ ...prev, weight: w }))}
-                            className="text-[9.5px] px-1.5 py-0.5 rounded bg-[#181716] border border-white/[0.1] text-stone-400 hover:text-white cursor-pointer"
-                          >
-                            {w}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Editorial Description */}
-                  <div>
-                    <label className="font-semibold text-white block mb-1">
-                      Artisan Story &amp; Description
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={newProductForm.description}
-                      onChange={(e) => setNewProductForm(prev => ({ ...prev, description: e.target.value }))}
-                      className="w-full px-3.5 py-2 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 resize-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="pt-4 border-t border-white/[0.1] flex items-center justify-end space-x-3">
+                {/* 6. COLLAPSIBLE ARTISAN SPECIFICATIONS (AUTO-FILLED) */}
+                <div className={`rounded-xl border overflow-hidden ${
+                  isDark ? 'border-white/[0.08] bg-[#181716]' : 'border-[#E8E2D9] bg-[#FAF8F5]'
+                }`}>
                   <button
                     type="button"
-                    onClick={() => setIsNewProductModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-stone-400 hover:text-white hover:bg-neutral-50 font-medium cursor-pointer transition-colors"
+                    onClick={() => setShowArtisanSpecs(prev => !prev)}
+                    className={`w-full px-4 py-3 flex items-center justify-between text-left cursor-pointer transition-colors ${
+                      isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-white/60'
+                    }`}
                   >
-                    Cancel
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider block">
+                        6. Artisan Specs &amp; Story
+                      </span>
+                      <span className={`text-[10.5px] block mt-0.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                        Pre-filled ({newProductForm.metal.split(' ')[0]} • {newProductForm.weight}) — tap to customize
+                      </span>
+                    </div>
+                    <ChevronRight className={`w-4 h-4 text-[#C5A880] transition-transform duration-200 ${showArtisanSpecs ? 'rotate-90' : ''}`} />
                   </button>
-                  <button
-                    type="submit"
-                    className="px-6 py-2.5 rounded-xl bg-[#18181B] hover:bg-black text-white font-bold tracking-wide shadow-sm flex items-center space-x-2 cursor-pointer transition-colors"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-[#C5A880]" />
-                    <span>Publish Creation to Storefront</span>
-                  </button>
+
+                  {showArtisanSpecs && (
+                    <div className={`p-4 pt-2 space-y-3.5 border-t ${isDark ? 'border-white/[0.08]' : 'border-[#E8E2D9]'}`}>
+                      {/* Metal Purity & Plating */}
+                      <div>
+                        <label className="font-semibold block mb-1 text-xs">
+                          Base Metal &amp; Plating
+                        </label>
+                        <div className="flex flex-wrap gap-1.5 mb-1.5">
+                          {[
+                            'Solid Brass with 18k Micro Gold Polish',
+                            'Anti-Tarnish Stainless Steel',
+                            'Oxidised 925 Silver Finish',
+                            'Dual-Tone Gold & Silver',
+                          ].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setNewProductForm(prev => ({ ...prev, metal: preset }))}
+                              className={`text-[10px] px-2 py-0.5 rounded-md border transition-all cursor-pointer ${
+                                newProductForm.metal === preset
+                                  ? isDark ? 'bg-[#C5A880] text-[#0C0B0A] border-[#C5A880] font-semibold' : 'bg-[#181615] text-white border-[#181615] font-semibold'
+                                  : isDark ? 'bg-[#141312] text-stone-400 border-white/[0.1] hover:text-white' : 'bg-white text-[#5C5652] border-[#E8E2D9] hover:text-[#1E1B18]'
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          type="text"
+                          value={newProductForm.metal}
+                          onChange={(e) => setNewProductForm(prev => ({ ...prev, metal: e.target.value }))}
+                          className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#C5A880] ${
+                            isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white text-[#1E1B18]'
+                          }`}
+                        />
+                      </div>
+
+                      {/* Gemstones & Embellishments */}
+                      <div>
+                        <label className="font-semibold block mb-1 text-xs">
+                          Gemstones &amp; Embellishments
+                        </label>
+                        <div className="flex flex-wrap gap-1.5 mb-1.5">
+                          {[
+                            'Kundan & Pearls',
+                            'AAA Cubic Zirconia',
+                            'Uncut Polki & Hydro Beads',
+                            'Meenakari Enamel',
+                            'Pure Metal (No Stone)',
+                          ].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setNewProductForm(prev => ({ ...prev, gemstones: preset }))}
+                              className={`text-[10px] px-2 py-0.5 rounded-md border transition-all cursor-pointer ${
+                                newProductForm.gemstones === preset
+                                  ? isDark ? 'bg-[#C5A880] text-[#0C0B0A] border-[#C5A880] font-semibold' : 'bg-[#181615] text-white border-[#181615] font-semibold'
+                                  : isDark ? 'bg-[#141312] text-stone-400 border-white/[0.1] hover:text-white' : 'bg-white text-[#5C5652] border-[#E8E2D9] hover:text-[#1E1B18]'
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          type="text"
+                          value={newProductForm.gemstones}
+                          onChange={(e) => setNewProductForm(prev => ({ ...prev, gemstones: e.target.value }))}
+                          className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#C5A880] ${
+                            isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white text-[#1E1B18]'
+                          }`}
+                        />
+                      </div>
+
+                      {/* Dimensions & Weight Grid */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="font-semibold block mb-1 text-xs">
+                            Dimensions &amp; Fit
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 42cm length + 5cm extender"
+                            value={newProductForm.dimensions}
+                            onChange={(e) => setNewProductForm(prev => ({ ...prev, dimensions: e.target.value }))}
+                            className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#C5A880] ${
+                              isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white text-[#1E1B18]'
+                            }`}
+                          />
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {['45cm + 5cm Extender', 'Drop: 5cm', 'Adjustable Free Size'].map((d) => (
+                              <button
+                                key={d}
+                                type="button"
+                                onClick={() => setNewProductForm(prev => ({ ...prev, dimensions: d }))}
+                                className={`text-[9.5px] px-1.5 py-0.5 rounded border cursor-pointer ${
+                                  isDark ? 'bg-[#141312] border-white/[0.1] text-stone-400 hover:text-white' : 'bg-white border-[#E8E2D9] text-[#78716C] hover:text-[#1E1B18]'
+                                }`}
+                              >
+                                {d}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="font-semibold block mb-1 text-xs">
+                            Net Weight (grams)
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 7.5g"
+                            value={newProductForm.weight}
+                            onChange={(e) => setNewProductForm(prev => ({ ...prev, weight: e.target.value }))}
+                            className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#C5A880] ${
+                              isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white text-[#1E1B18]'
+                            }`}
+                          />
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {['5.0g (Light)', '8.5g', '15.0g', '28.0g'].map((w) => (
+                              <button
+                                key={w}
+                                type="button"
+                                onClick={() => setNewProductForm(prev => ({ ...prev, weight: w }))}
+                                className={`text-[9.5px] px-1.5 py-0.5 rounded border cursor-pointer ${
+                                  isDark ? 'bg-[#141312] border-white/[0.1] text-stone-400 hover:text-white' : 'bg-white border-[#E8E2D9] text-[#78716C] hover:text-[#1E1B18]'
+                                }`}
+                              >
+                                {w}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Editorial Description */}
+                      <div>
+                        <label className="font-semibold block mb-1 text-xs">
+                          Artisan Story &amp; Description
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={newProductForm.description}
+                          onChange={(e) => setNewProductForm(prev => ({ ...prev, description: e.target.value }))}
+                          className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#C5A880] resize-none ${
+                            isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white text-[#1E1B18]'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </form>
 
-              {/* RIGHT COLUMN: LIVE STOREFRONT CARD PREVIEW (CHARCOAL & WHITE) */}
-              <div className="p-6 md:col-span-5 bg-[#181716] flex flex-col items-center justify-center border-t md:border-t-0 border-white/[0.1]">
-                <span className="text-[10px] uppercase font-bold tracking-widest text-white block mb-3">
+              {/* RIGHT COLUMN: LIVE STOREFRONT CARD PREVIEW */}
+              <div className={`p-6 md:col-span-5 flex flex-col items-center justify-center ${
+                addProductMobileTab === 'form' ? 'hidden md:flex' : 'flex'
+              } ${isDark ? 'bg-[#181716]' : 'bg-[#F5F2EC]'}`}>
+                <span className={`text-[10px] uppercase font-bold tracking-widest block mb-3 ${
+                  isDark ? 'text-stone-300' : 'text-[#78716C]'
+                }`}>
                   Live Storefront Preview
                 </span>
 
                 {/* Replica Product Card */}
-                <div className="w-full max-w-[250px] bg-[#141312] rounded-2xl border border-white/[0.1] shadow-card overflow-hidden">
+                <div className={`w-full max-w-[260px] rounded-2xl border shadow-card overflow-hidden ${
+                  isDark ? 'bg-[#141312] border-white/[0.1]' : 'bg-white border-[#E8E2D9]'
+                }`}>
                   <div className="relative aspect-[4/5] bg-[#F1F5F9] overflow-hidden">
                     <img
                       src={getOptimizedImageUrl(newProductForm.image)}
@@ -4176,41 +4669,106 @@ Tracking Number: ${o.awbNumber}` : '') +
                     <span className="absolute top-2.5 left-2.5 bg-[#18181B] text-white text-[8.5px] font-bold px-2 py-0.5 rounded-full shadow-xs">
                       NEW PIECE
                     </span>
+                    {newProductForm.originalPrice > newProductForm.price && (
+                      <span className="absolute top-2.5 right-2.5 bg-[#8E6D87] text-white text-[8.5px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                        {Math.round(((newProductForm.originalPrice - newProductForm.price) / newProductForm.originalPrice) * 100)}% OFF
+                      </span>
+                    )}
                   </div>
                   <div className="p-3.5 space-y-1.5">
                     <span className="text-[9.5px] uppercase tracking-wider text-[#C5A880] font-bold block">
                       {categoryDisplayNames[newProductForm.category] || 'Jewellery'}
                     </span>
-                    <h4 className="font-semibold text-white text-xs truncate">
+                    <h4 className={`font-semibold text-xs truncate ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
                       {newProductForm.name || 'Your Jewellery Title Here'}
                     </h4>
 
                     {/* Specifications Chip in Live Card */}
                     <div className="pt-0.5 pb-1">
-                      <span className="text-[9.5px] font-medium text-stone-400 bg-[#181716] px-1.5 py-0.5 rounded border border-white/[0.1] block truncate">
+                      <span className={`text-[9.5px] font-medium px-1.5 py-0.5 rounded border block truncate ${
+                        isDark ? 'text-stone-400 bg-[#181716] border-white/[0.1]' : 'text-[#5C5652] bg-[#FAF8F5] border-[#E8E2D9]'
+                      }`}>
                         ✦ {newProductForm.metal} • {newProductForm.gemstones}
                       </span>
                     </div>
 
-                    <div className="flex items-baseline space-x-1.5 pt-0.5">
-                      <span className="font-bold font-mono text-sm text-white">
-                        ₹{Number(newProductForm.price || 0).toLocaleString('en-IN')}
-                      </span>
-                      {newProductForm.costPrice ? (
-                        <span className="text-[10.5px] font-mono text-stone-500 line-through">
-                          ₹{Math.round(newProductForm.price * 1.35).toLocaleString('en-IN')}
+                    <div className="flex items-baseline justify-between pt-0.5">
+                      <div className="flex items-baseline space-x-1.5">
+                        <span className={`font-bold font-mono text-sm ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
+                          ₹{Number(newProductForm.price || 0).toLocaleString('en-IN')}
                         </span>
-                      ) : null}
+                        {newProductForm.originalPrice > newProductForm.price ? (
+                          <span className="text-[10.5px] font-mono text-stone-500 line-through">
+                            ₹{Number(newProductForm.originalPrice).toLocaleString('en-IN')}
+                          </span>
+                        ) : null}
+                      </div>
+                      <span className="text-[10px] font-mono text-emerald-500 font-semibold">
+                        {newProductForm.initialStock} in stock
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                <p className="text-[10.5px] text-stone-400 text-center mt-3 max-w-[220px]">
+                <p className={`text-[10.5px] text-center mt-3 max-w-[230px] ${
+                  isDark ? 'text-stone-400' : 'text-[#78716C]'
+                }`}>
                   Exact replica seen by patrons upon publication.
                 </p>
               </div>
-
             </div>
+
+            {/* Sticky Bottom Action Bar (Always reachable on Mobile & Desktop) */}
+            <div className={`px-4 sm:px-6 py-3 border-t flex items-center justify-between gap-2 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
+              isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+            }`}>
+              <button
+                type="button"
+                onClick={() => setIsNewProductModalOpen(false)}
+                className={`px-3.5 py-2.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+                  isDark
+                    ? 'border-white/[0.1] bg-[#1A1918] text-stone-300 hover:text-white hover:bg-white/[0.08]'
+                    : 'border-[#E8E2D9] bg-white text-[#5C5652] hover:text-[#1E1B18] hover:bg-[#F5F2EC]'
+                }`}
+              >
+                Cancel
+              </button>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  disabled={isPublishingProduct || isOptimizingImage}
+                  onClick={() => handleSaveNewProduct(undefined, true)}
+                  className={`hidden sm:inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
+                    isDark
+                      ? 'border-[#C5A880]/40 bg-[#C5A880]/10 text-[#C5A880] hover:bg-[#C5A880]/20'
+                      : 'border-[#181615]/20 bg-[#FAF8F5] text-[#1E1B18] hover:bg-[#F2EFEA]'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Save &amp; Add Another</span>
+                </button>
+
+                <button
+                  type="submit"
+                  form="new-product-form"
+                  disabled={isPublishingProduct || isOptimizingImage}
+                  className={`px-5 py-2.5 rounded-xl text-xs font-bold tracking-wide shadow-sm flex items-center space-x-1.5 cursor-pointer transition-all active:scale-95 disabled:opacity-50 ${
+                    isDark
+                      ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
+                      : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
+                  }`}
+                >
+                  {isPublishingProduct ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className={`w-3.5 h-3.5 ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
+                  )}
+                  <span>{isPublishingProduct ? 'Publishing...' : 'Publish Creation'}</span>
+                </button>
+              </div>
+            </div>
+
           </div>
         </div>
       )}

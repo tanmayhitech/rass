@@ -571,6 +571,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), supabaseDevMiddleware],
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     build: {
+      sourcemap: true,
       chunkSizeWarningLimit: 600,
       rollupOptions: {
         output: {

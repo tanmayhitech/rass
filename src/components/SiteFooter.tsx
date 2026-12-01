@@ -68,8 +68,12 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                   aria-label="Rass by Riddhima - Go to Homepage"
                 >
                   <img
-                    src="/images/Rass by Ridhima Wordmark.png"
+                    src="/images/Rass by Ridhima Wordmark.webp"
                     alt="Rass by Riddhima"
+                    width={180}
+                    height={48}
+                    loading="lazy"
+                    decoding="async"
                     className="h-9 sm:h-12 w-auto object-contain mb-3 select-none"
                   />
                 </button>
