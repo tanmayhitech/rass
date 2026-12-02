@@ -28,7 +28,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           p.name.toLowerCase().includes(query.toLowerCase()) ||
           p.categoryDisplay.toLowerCase().includes(query.toLowerCase()) ||
           p.gemstones.toLowerCase().includes(query.toLowerCase()) ||
-          p.description.toLowerCase().includes(query.toLowerCase())
+          p.description.toLowerCase().includes(query.toLowerCase()) ||
+          (p.sku && p.sku.toLowerCase().includes(query.toLowerCase()))
       );
 
   const quickTags: { label: string; cat: ProductCategory }[] = [

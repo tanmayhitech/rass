@@ -28,10 +28,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const rawImage = product.cleanImage || product.image;
   const optimizedImage = getOptimizedImageUrl(rawImage);
 
+  const isSoldOut = !product.inStock || (product.stockCount !== undefined && product.stockCount <= 0);
   const isAdded = isInCart || isJustAdded;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isSoldOut) return;
     onAddToCart(product, 1);
     setIsJustAdded(true);
     setTimeout(() => setIsJustAdded(false), 1200);
@@ -60,6 +62,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-black/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" 
           aria-hidden="true" 
         />
+
+        {/* Sold Out Badge */}
+        {isSoldOut && (
+          <span className="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 px-2.5 py-1 rounded-full bg-[#24211E]/90 text-white text-[9.5px] font-semibold tracking-[0.14em] uppercase z-10 shadow-sm">
+            Sold Out
+          </span>
+        )}
 
         {/* Floating Wishlist Heart */}
         <button
@@ -125,18 +134,23 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {/* Sleek + Add CTA */}
           <button
             onClick={handleAddToCart}
-            className={`h-7 sm:h-8 rounded-full text-[10.5px] font-sans font-medium tracking-[0.06em] uppercase transition-all duration-200 active:scale-90 flex items-center justify-center shrink-0 cursor-pointer ${
+            disabled={isSoldOut}
+            className={`h-7 sm:h-8 rounded-full text-[10.5px] font-sans font-medium tracking-[0.06em] uppercase transition-all duration-200 flex items-center justify-center shrink-0 ${
               isSingleColumnMobile 
                 ? 'px-3 gap-1' 
-                : 'w-7 sm:w-auto px-0 sm:px-3 sm:gap-1'
+                : isSoldOut ? 'px-2.5 sm:px-3' : 'w-7 sm:w-auto px-0 sm:px-3 sm:gap-1'
             } ${
-              isAdded 
-                ? 'bg-[#8E6D87] text-white shadow-sm ring-1 ring-[#8E6D87]/40' 
-                : 'bg-[#24211E] hover:bg-[#8E6D87] text-white shadow-sm'
+              isSoldOut
+                ? 'bg-[#ECE6E0] text-[#7A716A] cursor-not-allowed'
+                : isAdded 
+                  ? 'bg-[#8E6D87] text-white shadow-sm ring-1 ring-[#8E6D87]/40 active:scale-90 cursor-pointer' 
+                  : 'bg-[#24211E] hover:bg-[#8E6D87] text-white shadow-sm active:scale-90 cursor-pointer'
             }`}
-            aria-label={isAdded ? `${product.name} is in your bag` : `Add ${product.name} to bag`}
+            aria-label={isSoldOut ? `${product.name} is sold out` : isAdded ? `${product.name} is in your bag` : `Add ${product.name} to bag`}
           >
-            {isAdded ? (
+            {isSoldOut ? (
+              <span>Sold Out</span>
+            ) : isAdded ? (
               <>
                 <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                 <span className={isSingleColumnMobile ? 'inline' : 'hidden sm:inline'}>Added</span>

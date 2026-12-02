@@ -251,21 +251,27 @@ export const App: React.FC = () => {
 
   // Cart Handlers
   const handleAddToCart = (product: Product, quantity = 1) => {
+    const isSoldOut = !product.inStock || (product.stockCount !== undefined && product.stockCount <= 0);
+    if (isSoldOut) return;
+    const maxAllowed = product.stockCount !== undefined && product.stockCount > 0 ? product.stockCount : 25;
+
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
         return prev.map((item) =>
           item.product.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, product, quantity: Math.min(maxAllowed, item.quantity + quantity) }
             : item
         );
       }
-      return [...prev, { product, quantity }];
+      return [...prev, { product, quantity: Math.min(maxAllowed, Math.max(1, quantity)) }];
     });
     setIsCartOpen(true);
   };
 
   const handleBuyNow = (product: Product, quantity = 1) => {
+    const isSoldOut = !product.inStock || (product.stockCount !== undefined && product.stockCount <= 0);
+    if (isSoldOut) return;
     handleAddToCart(product, quantity);
     setIsCartOpen(false);
     setIsCheckoutOpen(true);
@@ -273,9 +279,14 @@ export const App: React.FC = () => {
 
   const handleUpdateCartQuantity = (productId: string, quantity: number) => {
     setCart((prev) =>
-      prev.map((item) =>
-        item.product.id === productId ? { ...item, quantity } : item
-      )
+      prev.map((item) => {
+        if (item.product.id !== productId) return item;
+        const maxAllowed =
+          item.product.stockCount !== undefined && item.product.stockCount > 0
+            ? item.product.stockCount
+            : 25;
+        return { ...item, quantity: Math.min(maxAllowed, Math.max(1, quantity)) };
+      })
     );
   };
 

@@ -135,55 +135,33 @@ export default defineConfig(({ mode }) => {
         }
 
         if (req.url === '/api/sync-home-media') {
-          if (req.method === 'GET') {
+          let body = '';
+          req.on('data', (chunk: any) => { body += chunk; });
+          req.on('end', async () => {
             try {
-              const { createClient } = await import('@supabase/supabase-js');
-              const supabase = createClient(supabaseUrl, serviceKey);
-              const pub = supabase.storage.from('product-images').getPublicUrl('home-media-config.json').data.publicUrl;
-              const resp = await fetch(pub);
-              if (resp.ok) {
-                const json = await resp.json();
-                res.setHeader('Content-Type', 'application/json');
-                res.end(JSON.stringify({ success: true, data: json }));
-                return;
-              }
-              res.statusCode = 404;
-              res.end(JSON.stringify({ success: false, message: 'No custom config found' }));
+              req.body = body ? JSON.parse(body) : {};
+              const wrappedRes = {
+                status(code: number) {
+                  res.statusCode = code;
+                  return this;
+                },
+                json(payload: any) {
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify(payload));
+                },
+                end() {
+                  res.end();
+                },
+              };
+              const { default: homeMediaHandler } = await import('./api/sync-home-media.js');
+              await homeMediaHandler(req, wrappedRes);
             } catch (e: any) {
               res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({ success: false, message: e.message }));
             }
-            return;
-          }
-
-          if (req.method === 'POST') {
-            let body = '';
-            req.on('data', (chunk: any) => { body += chunk; });
-            req.on('end', async () => {
-              try {
-                const { createClient } = await import('@supabase/supabase-js');
-                const supabase = createClient(supabaseUrl, serviceKey);
-                const { items } = JSON.parse(body);
-                const buffer = Buffer.from(JSON.stringify(items, null, 2));
-                const { error } = await supabase.storage.from('product-images').upload('home-media-config.json', buffer, {
-                  contentType: 'application/json',
-                  upsert: true,
-                });
-                if (error) {
-                  res.statusCode = 500;
-                  res.end(JSON.stringify({ success: false, message: error.message }));
-                  return;
-                }
-                const pub = supabase.storage.from('product-images').getPublicUrl('home-media-config.json').data.publicUrl;
-                res.setHeader('Content-Type', 'application/json');
-                res.end(JSON.stringify({ success: true, publicUrl: pub }));
-              } catch (e: any) {
-                res.statusCode = 500;
-                res.end(JSON.stringify({ success: false, message: e.message }));
-              }
-            });
-            return;
-          }
+          });
+          return;
         }
 
         next();

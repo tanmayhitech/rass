@@ -18,6 +18,17 @@ export const NewsletterSection: React.FC = () => {
 
     setStatus('loading');
     const subscriberEmail = email.trim();
+    if (typeof window !== 'undefined' && window.location?.host) {
+      try {
+        await fetch('/api/catalog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'subscribe_newsletter', email: subscriberEmail, source: 'footer' }),
+        });
+      } catch (err) {
+        console.warn('[Newsletter] Failed to persist subscriber:', err);
+      }
+    }
     try {
       await emailService.sendNewsletterWelcomeEmail(subscriberEmail);
     } catch (err) {
