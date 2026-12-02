@@ -585,6 +585,10 @@ export default async function handler(req, res) {
       if (couponRow.is_active === false) {
         return res.status(200).json({ success: true, valid: false, message: 'This coupon is currently inactive.', discountAmount: 0 });
       }
+      const startsAt = couponRow.start_date ? Date.parse(couponRow.start_date) : 0;
+      if (startsAt && startsAt > Date.now()) {
+        return res.status(200).json({ success: true, valid: false, message: 'This coupon is not active yet.', discountAmount: 0 });
+      }
       const exp = couponRow.expiry_date || couponRow.end_date;
       if (exp && new Date(exp).getTime() < Date.now()) {
         return res.status(200).json({ success: true, valid: false, message: 'This coupon has expired.', discountAmount: 0 });
@@ -686,54 +690,40 @@ export default async function handler(req, res) {
         p_discount_applied: Number(discountApplied) || 0,
       });
 
-      if (!rpcErr && rpcRes) {
-        if (rpcRes.success === false) {
-          return res.status(409).json({ success: false, message: rpcRes.message || 'Redemption rejected.' });
-        }
-        return res.status(200).json({ success: true, redemptionCount: rpcRes.redemptionCount });
+      if (rpcErr) {
+        console.error('[CatalogAPI] redeem_coupon_atomic RPC failed:', rpcErr);
+        return res.status(503).json({
+          success: false,
+          message: 'Coupon redemption service is temporarily unavailable. Please try again.',
+        });
       }
 
-      // Atomic conditional update fallback if migration 20261201000006 is not applied yet
-      const { data: couponRow, error: fetchErr } = await supabase
-        .from('coupons')
-        .select('*')
-        .eq('id', couponId)
-        .single();
-      if (fetchErr || !couponRow) {
-        return res.status(404).json({ success: false, message: 'Coupon not found in database.' });
-      }
-      const prevCount = Number(couponRow.redemption_count) || 0;
-      if (couponRow.max_redemptions && prevCount >= couponRow.max_redemptions) {
-        return res.status(409).json({ success: false, message: 'Coupon global redemption limit reached.' });
-      }
-      const { count: custCount } = await supabase
-        .from('coupon_redemptions')
-        .select('id', { count: 'exact', head: true })
-        .eq('coupon_id', couponId)
-        .eq('customer_email', String(customerEmail).toLowerCase());
-      if (couponRow.max_per_customer && (custCount || 0) >= couponRow.max_per_customer) {
-        return res.status(409).json({ success: false, message: 'Per-customer coupon limit reached.' });
+      if (!rpcRes || rpcRes.success === false) {
+        return res.status(409).json({
+          success: false,
+          message: rpcRes?.message || 'Coupon redemption was rejected.',
+        });
       }
 
-      const { data: updRow, error: updErr } = await supabase
-        .from('coupons')
-        .update({ redemption_count: prevCount + 1 })
-        .eq('id', couponId)
-        .eq('redemption_count', prevCount)
-        .select('redemption_count')
-        .maybeSingle();
-      if (updErr) throw new Error(`Redemption count update failed: ${updErr.message}`);
-      if (!updRow) return res.status(409).json({ success: false, message: 'Concurrent coupon redemption; retry.' });
+      return res.status(200).json({
+        success: true,
+        redemptionCount: rpcRes.redemptionCount,
+        idempotent: Boolean(rpcRes.idempotent),
+      });
+    }
 
-      const { error: redErr } = await supabase.from('coupon_redemptions').insert([{
-        coupon_id: couponId,
-        order_id: orderId,
-        customer_email: String(customerEmail).toLowerCase(),
-        discount_applied: Number(discountApplied) || 0,
-      }]);
-      if (redErr) throw new Error(`Redemption insert failed: ${redErr.message}`);
-
-      return res.status(200).json({ success: true, redemptionCount: updRow.redemption_count });
+    if (action === 'release_coupon') {
+      const { orderId } = req.body || {};
+      if (!orderId) {
+        return res.status(400).json({ success: false, message: 'orderId is required.' });
+      }
+      const { data: relRes, error: relErr } = await supabase.rpc('release_coupon_redemption_atomic', {
+        p_order_id: orderId,
+      });
+      if (relErr) {
+        return res.status(503).json({ success: false, message: 'Coupon release unavailable: ' + relErr.message });
+      }
+      return res.status(200).json({ success: true, releasedCount: relRes?.releasedCount || 0 });
     }
 
     if (action === 'get_campaign') {

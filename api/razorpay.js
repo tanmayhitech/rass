@@ -320,7 +320,14 @@ export default async function handler(req, res) {
       }
 
       const restockResult = await restoreOrderStockIdempotent(supabase, orderId, errorDescription || errorCode);
-      return res.status(200).json({ success: true, ...restockResult });
+      const { data: couponRel } = await supabase
+        .rpc('release_coupon_redemption_atomic', { p_order_id: orderId })
+        .catch(() => ({ data: null }));
+      return res.status(200).json({
+        success: true,
+        ...restockResult,
+        couponReleased: Boolean(couponRel?.releasedCount),
+      });
     }
 
     return res.status(400).json({ success: false, message: `Unknown action: ${action}` });
