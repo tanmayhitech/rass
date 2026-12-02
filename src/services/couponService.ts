@@ -1,4 +1,5 @@
 import { Coupon, CouponRedemption, ProductCategory, FestiveCampaignConfig } from '../types';
+import { authService } from './authService';
 
 const STORAGE_KEYS = {
   COUPONS: 'rass_db_coupons',
@@ -108,24 +109,52 @@ class CouponService {
 
   private syncCouponToCloud(coupon: Coupon) {
     if (typeof window === 'undefined' || !window.location?.host) return;
-    fetch('/api/catalog', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'save_coupon', coupon }),
-    })
-      .then(() => import('./realtimeSync').then(({ broadcastCouponChange }) => broadcastCouponChange()))
-      .catch((err) => console.warn('[CouponService] Cloud coupon sync deferred:', err));
+    authService.getAuthHeaders().then((headers) =>
+      fetch('/api/catalog', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'save_coupon', coupon }),
+      })
+    )
+      .then(async (resp) => {
+        if (resp.status === 404) return;
+        const json = await resp.json().catch(() => null);
+        if (!resp.ok || !json?.success) {
+          throw new Error(json?.message || `HTTP ${resp.status}`);
+        }
+        if (json.coupon?.id && json.coupon.id !== coupon.id) {
+          const idx = this.coupons.findIndex((c) => c.id === coupon.id || c.code === coupon.code);
+          if (idx !== -1) {
+            this.coupons[idx] = { ...this.coupons[idx], id: json.coupon.id };
+            this.saveState();
+            this.notifyListeners();
+          }
+        }
+        const { broadcastCouponChange } = await import('./realtimeSync');
+        await broadcastCouponChange();
+      })
+      .catch((err) => console.error('[CouponService] Cloud coupon save failed:', err));
   }
 
   private deleteCouponFromCloud(couponId: string, code: string) {
     if (typeof window === 'undefined' || !window.location?.host) return;
-    fetch('/api/catalog', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'delete_coupon', couponId, code }),
-    })
-      .then(() => import('./realtimeSync').then(({ broadcastCouponChange }) => broadcastCouponChange()))
-      .catch((err) => console.warn('[CouponService] Cloud coupon delete deferred:', err));
+    authService.getAuthHeaders().then((headers) =>
+      fetch('/api/catalog', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'delete_coupon', couponId, code }),
+      })
+    )
+      .then(async (resp) => {
+        if (resp.status === 404) return;
+        const json = await resp.json().catch(() => null);
+        if (!resp.ok || !json?.success) {
+          throw new Error(json?.message || `HTTP ${resp.status}`);
+        }
+        const { broadcastCouponChange } = await import('./realtimeSync');
+        await broadcastCouponChange();
+      })
+      .catch((err) => console.error('[CouponService] Cloud coupon delete failed:', err));
   }
 
   private loadState() {
@@ -174,54 +203,119 @@ class CouponService {
     return { ...this.festiveCampaign };
   }
 
+  private syncCampaignToCloud(campaign: FestiveCampaignConfig) {
+    if (typeof window === 'undefined' || !window.location?.host) return;
+    authService.getAuthHeaders().then((headers) =>
+      fetch('/api/catalog', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'save_campaign', campaign }),
+      })
+    )
+      .then(async (resp) => {
+        if (resp.status === 404) return;
+        const json = await resp.json().catch(() => null);
+        if (!resp.ok || !json?.success) {
+          throw new Error(json?.message || `HTTP ${resp.status}`);
+        }
+        const { broadcastCouponChange } = await import('./realtimeSync');
+        await broadcastCouponChange();
+      })
+      .catch((err) => console.error('[CouponService] Cloud campaign sync failed:', err));
+  }
+
   public saveFestiveCampaign(config: Partial<FestiveCampaignConfig>): FestiveCampaignConfig {
     this.festiveCampaign = {
       ...this.festiveCampaign,
       ...config,
     };
     this.saveState();
+    this.notifyListeners();
+    this.syncCampaignToCloud(this.festiveCampaign);
     return { ...this.festiveCampaign };
   }
 
   public toggleFestiveCampaign(): boolean {
     this.festiveCampaign.isEnabled = !this.festiveCampaign.isEnabled;
     this.saveState();
+    this.notifyListeners();
+    this.syncCampaignToCloud(this.festiveCampaign);
     return this.festiveCampaign.isEnabled;
   }
 
   public async syncWithSupabase(): Promise<Coupon[]> {
     if (typeof window === 'undefined' || !window.location?.host) return this.coupons;
-    try {
-      const resp = await fetch('/api/catalog', {
+    const redemptionsPromise = authService.isAuthenticated()
+      ? authService.getAuthHeaders().then((headers) =>
+          fetch('/api/catalog', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ action: 'get_coupon_redemptions' }),
+          })
+        ).catch(() => null)
+      : Promise.resolve(null);
+
+    const [resp, campResp, redResp] = await Promise.all([
+      fetch('/api/catalog', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'get_coupons' }),
-      });
-      if (resp.ok) {
-        const json = await resp.json();
-        if (json.success && Array.isArray(json.coupons) && json.coupons.length > 0) {
-          this.coupons = json.coupons.map((remote: any) => ({
-            id: remote.id,
-            code: String(remote.code).toUpperCase(),
-            discountType: remote.discount_type || 'percentage',
-            discountValue: Number(remote.discount_value) || 0,
-            minOrderValue: Number(remote.min_order_value) || 0,
-            maxDiscountCap: Number(remote.max_discount_cap) || 5000,
-            startDate: remote.start_date || remote.created_at,
-            expiryDate: remote.end_date || undefined,
-            maxRedemptions: Number(remote.max_redemptions) || 100,
-            redemptionCount: Number(remote.current_redemptions) || 0,
-            maxPerCustomer: 1,
-            isActive: remote.is_active !== false,
-            createdAt: remote.created_at,
-          }));
-          this.saveState();
-          this.notifyListeners();
-        }
-      }
-    } catch (e) {
-      console.warn('[CouponService] Cloud sync deferred:', e);
+      }),
+      fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'get_campaign' }),
+      }).catch(() => null),
+      redemptionsPromise,
+    ]);
+
+    if (!resp.ok) {
+      throw new Error(`Coupons sync failed (HTTP ${resp.status})`);
     }
+    const json = await resp.json();
+    if (!json.success || !Array.isArray(json.coupons)) {
+      throw new Error(json.message || 'Coupons sync returned invalid response');
+    }
+
+    this.coupons = json.coupons.map((remote: any) => ({
+      id: remote.id,
+      code: String(remote.code).toUpperCase(),
+      discountType: remote.discount_type || 'percentage',
+      discountValue: Number(remote.discount_value) || 0,
+      minOrderValue: Number(remote.min_order_value) || 0,
+      maxDiscountCap: Number(remote.max_discount_cap) || 5000,
+      startDate: remote.start_date || remote.created_at,
+      expiryDate: remote.end_date || remote.expiry_date || undefined,
+      maxRedemptions: Number(remote.max_redemptions) || 100,
+      redemptionCount: Number(remote.redemption_count ?? remote.current_redemptions) || 0,
+      maxPerCustomer: Number(remote.max_per_customer) || 1,
+      isActive: remote.is_active !== false,
+      createdAt: remote.created_at,
+    }));
+
+    if (campResp && campResp.ok) {
+      const campJson = await campResp.json().catch(() => null);
+      if (campJson?.success && campJson.campaign) {
+        this.festiveCampaign = { ...DEFAULT_FESTIVE_CAMPAIGN, ...campJson.campaign };
+      }
+    }
+
+    if (redResp && redResp.ok) {
+      const redJson = await redResp.json().catch(() => null);
+      if (redJson?.success && Array.isArray(redJson.redemptions)) {
+        this.redemptions = redJson.redemptions.map((r: any) => ({
+          id: r.id,
+          couponId: r.coupon_id,
+          orderId: r.order_id,
+          customerEmail: r.customer_email,
+          discountApplied: Number(r.discount_applied) || 0,
+          redeemedAt: r.redeemed_at || r.created_at,
+        }));
+      }
+    }
+
+    this.saveState();
+    this.notifyListeners();
     return this.coupons;
   }
 
@@ -393,6 +487,72 @@ class CouponService {
     };
   }
 
+  /**
+   * Live cloud validation against Supabase (checks global & per-customer limits in real time)
+   */
+  public async validateCouponLive(params: {
+    code: string;
+    subtotal: number;
+    customerEmail?: string;
+  }): Promise<{
+    valid: boolean;
+    message: string;
+    discountAmount: number;
+    coupon?: Coupon;
+  }> {
+    if (typeof window !== 'undefined' && window.location?.host) {
+      try {
+        const resp = await fetch('/api/catalog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'validate_coupon',
+            code: params.code,
+            subtotal: params.subtotal,
+            customerEmail: params.customerEmail,
+          }),
+        });
+        if (resp.ok) {
+          const json = await resp.json();
+          if (json?.success) {
+            let mappedCoupon: Coupon | undefined;
+            if (json.coupon) {
+              const r = json.coupon;
+              mappedCoupon = {
+                id: r.id,
+                code: String(r.code).toUpperCase(),
+                discountType: r.discount_type || 'percentage',
+                discountValue: Number(r.discount_value) || 0,
+                minOrderValue: Number(r.min_order_value) || 0,
+                maxDiscountCap: Number(r.max_discount_cap) || 5000,
+                startDate: r.start_date || r.created_at,
+                expiryDate: r.end_date || r.expiry_date || undefined,
+                maxRedemptions: Number(r.max_redemptions) || 100,
+                redemptionCount: Number(r.redemption_count ?? r.current_redemptions) || 0,
+                maxPerCustomer: Number(r.max_per_customer) || 1,
+                isActive: r.is_active !== false,
+                createdAt: r.created_at,
+              };
+              const idx = this.coupons.findIndex((c) => c.code === mappedCoupon!.code);
+              if (idx >= 0) this.coupons[idx] = mappedCoupon;
+              else this.coupons.unshift(mappedCoupon);
+              this.saveState();
+            }
+            return {
+              valid: Boolean(json.valid),
+              message: json.message || (json.valid ? 'Coupon applied.' : 'Invalid coupon.'),
+              discountAmount: Number(json.discountAmount) || 0,
+              coupon: mappedCoupon,
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('[CouponService] Live validation fallback to cache:', e);
+      }
+    }
+    return this.validateCoupon(params);
+  }
+
   public recordRedemption(params: {
     couponId: string;
     orderId: string;
@@ -404,19 +564,49 @@ class CouponService {
       coupon.redemptionCount += 1;
     }
 
-    this.redemptions.push({
+    const redemptionEntry: CouponRedemption = {
       id: `redemp-${Date.now()}`,
       couponId: params.couponId,
       orderId: params.orderId,
       customerEmail: params.customerEmail,
       discountApplied: params.discountApplied,
       redeemedAt: new Date().toISOString(),
-    });
+    };
+    this.redemptions.push(redemptionEntry);
 
     this.saveState();
     this.notifyListeners();
-    if (coupon) {
-      this.syncCouponToCloud(coupon);
+    if (coupon && typeof window !== 'undefined' && window.location?.host) {
+      fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'redeem_coupon',
+          couponId: coupon.id,
+          orderId: params.orderId,
+          customerEmail: params.customerEmail,
+          discountApplied: params.discountApplied,
+        }),
+      })
+        .then(async (resp) => {
+          if (resp.status === 404) return;
+          const json = await resp.json().catch(() => null);
+          if (!resp.ok || !json?.success) {
+            throw new Error(json?.message || `HTTP ${resp.status}`);
+          }
+          if (typeof json.redemptionCount === 'number') {
+            coupon.redemptionCount = json.redemptionCount;
+            this.saveState();
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => {
+          coupon.redemptionCount = Math.max(0, coupon.redemptionCount - 1);
+          this.redemptions = this.redemptions.filter((r) => r.id !== redemptionEntry.id);
+          this.saveState();
+          this.notifyListeners();
+          console.error('[CouponService] Cloud redemption rejected & reverted:', err);
+        });
     }
   }
 

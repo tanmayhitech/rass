@@ -40,12 +40,13 @@ export async function uploadImageToCloud(
       return { success: true, publicUrl: base64Data };
     }
 
+    const { authService } = await import('./authService');
+    const headers = await authService.getAuthHeaders();
+
     // Call serverless upload endpoint (which uploads directly to Supabase Storage)
     const response = await fetch('/api/upload', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({
         image: base64Data,
         filename: name,

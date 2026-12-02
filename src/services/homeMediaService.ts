@@ -370,9 +370,12 @@ class HomeMediaService {
         cleanImage: item.isCustom ? undefined : (item.cleanImage ?? item.defaultImage),
       }));
 
+      const { authService } = await import('./authService');
+      const headers = await authService.getAuthHeaders();
+
       const res = await fetch('/api/sync-home-media', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ items: sanitizedItems }),
       });
 
@@ -380,6 +383,9 @@ class HomeMediaService {
         console.warn('[HomeMediaService] /api/sync-home-media returned status:', res.status);
         return false;
       }
+      import('./realtimeSync')
+        .then(({ broadcastHomeMediaChange }) => broadcastHomeMediaChange())
+        .catch(() => {});
       return true;
     } catch (err) {
       console.warn('[HomeMediaService] Cloud push error:', err);

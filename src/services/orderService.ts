@@ -11,9 +11,11 @@ import { couponService } from './couponService';
 import { PRODUCTS } from '../data/products';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { emailService, EmailSendResult } from './emailService';
+import { authService } from './authService';
 
 const STORAGE_KEYS = {
   ORDERS: 'rass_orders',
+  PENDING_SYNC: 'rass_pending_sync_orders',
 };
 
 const INITIAL_ORDERS: Order[] = [
@@ -226,7 +228,7 @@ class OrderService {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Filter out / sanitize any historical mock items referencing rings, bracelets, kangna, kangan
+          // Preserve order snapshots and items as saved without stripping by product-name keywords
           this.orders = parsed.map((o: Order) => {
             const rawSnapshots = (o.itemSnapshots && o.itemSnapshots.length > 0)
               ? o.itemSnapshots
@@ -242,36 +244,12 @@ class OrderService {
                   lineSubtotal: (i?.product?.price || 0) * (i?.quantity || 1),
                 })) : []);
 
-            const validSnapshots = rawSnapshots.filter((s) => {
-              const id = (s.productId || '').toLowerCase();
-              const title = (s.productTitle || '').toLowerCase();
-              return !id.includes('ring') && !id.includes('bracelet') && !id.includes('kangan') && !id.includes('kangna') &&
-                     !title.includes('ring') && !title.includes('bracelet') && !title.includes('cuff') && !title.includes('kangan') && !title.includes('kangna');
-            });
-
             return {
               ...o,
-              items: Array.isArray(o.items) ? o.items.filter((i) => {
-                const id = (i?.product?.id || '').toLowerCase();
-                const name = (i?.product?.name || '').toLowerCase();
-                return !id.includes('ring') && !id.includes('bracelet') && !id.includes('kangan') && !id.includes('kangna') &&
-                       !name.includes('ring') && !name.includes('bracelet') && !name.includes('cuff') && !name.includes('kangan') && !name.includes('kangna');
-              }) : [],
-              itemSnapshots: validSnapshots.length > 0 ? validSnapshots : [
-                {
-                  id: `snap-${o.id}-def`,
-                  productId: 'rass-jhumka-01',
-                  productTitle: 'Pastel Tribal Silver Jhumka Earrings',
-                  variantName: 'Standard Pair',
-                  sku: 'RASS-JHM-01-STD',
-                  imageUrl: '/images/Pastel Tribal Silver Jhumka Earrings.png',
-                  unitPrice: 5000,
-                  quantity: 1,
-                  lineSubtotal: 5000,
-                }
-              ],
+              items: Array.isArray(o.items) ? o.items : [],
+              itemSnapshots: rawSnapshots,
               paymentStatus: o.paymentStatus || 'captured',
-              fulfilmentStatus: o.fulfilmentStatus || (o.status === 'Delivered' ? 'delivered' : o.status === 'Shipped' ? 'shipped' : 'processing'),
+              fulfilmentStatus: o.fulfilmentStatus || (o.status === 'Delivered' ? 'delivered' : o.status === 'Shipped' ? 'shipped' : o.status === 'Cancelled' ? 'cancelled' : 'processing'),
               orderTime: o.orderTime || (o.createdAt ? new Date(o.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : '02:30 PM'),
             };
           });
@@ -279,10 +257,16 @@ class OrderService {
           return;
         }
       }
-      this.orders = INITIAL_ORDERS;
-      this.saveOrders();
+      const isDemoMode =
+        typeof window !== 'undefined' &&
+        Boolean((import.meta as any).env?.DEV) &&
+        localStorage.getItem('rass_demo_mode') === 'true';
+      this.orders = isDemoMode ? INITIAL_ORDERS : [];
+      if (isDemoMode) {
+        this.saveOrders();
+      }
     } catch (e) {
-      this.orders = INITIAL_ORDERS;
+      this.orders = [];
     }
   }
 
@@ -550,10 +534,23 @@ class OrderService {
       });
     }
 
+    const addPendingSync = (id: string) => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.PENDING_SYNC);
+        const ids: string[] = raw ? JSON.parse(raw) : [];
+        if (!ids.includes(id)) {
+          ids.push(id);
+          localStorage.setItem(STORAGE_KEYS.PENDING_SYNC, JSON.stringify(ids));
+        }
+      } catch {
+        // ignore storage failure
+      }
+    };
+
     if (isSupabaseConfigured) {
       (async () => {
         try {
-          await supabase.from('orders').insert([
+          const { error: ordErr } = await supabase.from('orders').insert([
             {
               id: orderId,
               customer_name: params.customerName,
@@ -578,9 +575,10 @@ class OrderService {
               razorpay_signature: newOrder.razorpaySignature || null,
             }
           ]);
+          if (ordErr) throw ordErr;
 
           if (itemSnapshots.length > 0) {
-            await supabase.from('order_items').insert(
+            const { error: itemErr } = await supabase.from('order_items').insert(
               itemSnapshots.map((snap) => ({
                 order_id: orderId,
                 product_id_snapshot: snap.productId,
@@ -593,11 +591,15 @@ class OrderService {
                 line_subtotal: snap.lineSubtotal,
               }))
             );
+            if (itemErr) throw itemErr;
           }
         } catch (err) {
-          console.warn('Asynchronous Supabase order sync failed (local state preserved):', err);
+          addPendingSync(orderId);
+          console.warn('Asynchronous Supabase order sync failed (queued for sync):', err);
         }
       })();
+    } else {
+      addPendingSync(orderId);
     }
 
     return newOrder;
@@ -742,15 +744,20 @@ class OrderService {
     this.saveOrders();
 
     if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
+      const headers = await authService.getAuthHeaders();
+      const syncResp = await fetch('/api/catalog', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           action: 'sync_order',
           orderId,
           updates: { fulfilmentStatus: order.fulfilmentStatus }
         }),
-      }).catch((err) => console.warn('Order status sync deferred:', err));
+      });
+      if (!syncResp.ok && syncResp.status !== 404) {
+        const errJson = await syncResp.json().catch(() => null);
+        throw new Error(errJson?.message || `Cloud order update failed (HTTP ${syncResp.status})`);
+      }
     }
 
     // Await status update email dispatch via Resend
@@ -836,26 +843,32 @@ class OrderService {
 
     order.status = 'Cancelled';
     order.fulfilmentStatus = 'cancelled';
-    order.paymentStatus = 'refunded';
-    order.adminNotes = `Cancelled: ${reason}`;
+    // Keep paymentStatus as-is until Razorpay refund is confirmed
+    order.adminNotes = order.paymentStatus === 'captured'
+      ? `Cancelled: ${reason} (refund pending confirmation)`
+      : `Cancelled: ${reason}`;
     order.updatedAt = new Date().toISOString();
 
     this.saveOrders();
 
     if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
+      const headers = await authService.getAuthHeaders();
+      const cancelResp = await fetch('/api/catalog', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           action: 'sync_order',
           orderId,
           updates: {
             fulfilmentStatus: 'cancelled',
-            paymentStatus: 'refunded',
             adminNotes: order.adminNotes,
           }
         }),
-      }).catch((err) => console.warn('Order cancel sync deferred:', err));
+      });
+      if (!cancelResp.ok && cancelResp.status !== 404) {
+        const errJson = await cancelResp.json().catch(() => null);
+        throw new Error(errJson?.message || `Cloud cancel sync failed (HTTP ${cancelResp.status})`);
+      }
     }
 
     // Await cancellation notice via Resend
@@ -874,28 +887,74 @@ class OrderService {
    */
   public async syncWithSupabase(): Promise<Order[]> {
     if (typeof window === 'undefined' || !window.location?.host) return this.orders;
+
+    // 1. Flush any explicitly queued offline orders first
+    let pendingIds: string[] = [];
     try {
-      const resp = await fetch('/api/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'get_orders' }),
-      });
-      if (resp.ok) {
-        const json = await resp.json();
-        if (json.success && Array.isArray(json.orders)) {
-          const remoteOrders = json.orders as Order[];
-          const localOnly = this.orders.filter(
-            (local) => !remoteOrders.some((remote) => remote.id === local.id)
-          );
-          this.orders = [...remoteOrders, ...localOnly].sort((a, b) => 
-            new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-          );
-          this.saveOrders();
-          this.notifyListeners();
+      const rawPending = localStorage.getItem(STORAGE_KEYS.PENDING_SYNC);
+      pendingIds = rawPending ? JSON.parse(rawPending) : [];
+    } catch {
+      pendingIds = [];
+    }
+
+    if (pendingIds.length > 0) {
+      const stillPending: string[] = [];
+      for (const pendingId of pendingIds) {
+        const ord = this.orders.find((o) => o.id === pendingId);
+        if (!ord) continue;
+        try {
+          const uploadResp = await fetch('/api/catalog', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'create_order', order: ord }),
+          });
+          const uploadJson = uploadResp.ok ? await uploadResp.json().catch(() => null) : null;
+          if (!uploadResp.ok || !uploadJson?.success) {
+            stillPending.push(pendingId);
+          }
+        } catch {
+          stillPending.push(pendingId);
         }
       }
-    } catch (e) {
-      console.warn('[OrderService] Could not sync orders from cloud:', e);
+      pendingIds = stillPending;
+      try {
+        localStorage.setItem(STORAGE_KEYS.PENDING_SYNC, JSON.stringify(pendingIds));
+      } catch {
+        // ignore
+      }
+    }
+
+    // 2. Pull cloud orders as source of truth
+    const headers = await authService.getAuthHeaders();
+    const resp = await fetch('/api/catalog', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ action: 'get_orders' }),
+    });
+    if (!resp.ok) {
+      throw new Error(`Orders sync failed (HTTP ${resp.status})`);
+    }
+    const json = await resp.json();
+    if (!json.success || !Array.isArray(json.orders)) {
+      throw new Error(json.message || 'Orders sync returned invalid response');
+    }
+    const remoteOrders = json.orders as Order[];
+    const pendingSet = new Set(pendingIds);
+    const unsyncedOffline = this.orders.filter(
+      (local) => pendingSet.has(local.id) && !remoteOrders.some((remote) => remote.id === local.id)
+    );
+    const dedupMap = new Map<string, Order>();
+    for (const ord of [...remoteOrders, ...unsyncedOffline]) {
+      if (!dedupMap.has(ord.id)) dedupMap.set(ord.id, ord);
+    }
+    this.orders = Array.from(dedupMap.values()).sort((a, b) =>
+      new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+    );
+    this.saveOrders();
+    this.notifyListeners();
+
+    if (pendingIds.length > 0) {
+      throw new Error(`${pendingIds.length} offline order(s) could not be uploaded to cloud yet.`);
     }
     return this.orders;
   }
@@ -909,18 +968,21 @@ class OrderService {
       return { success: false, message: `Order #${orderId} was not found.` };
     }
 
+    if (typeof window !== 'undefined' && window.location?.host) {
+      const headers = await authService.getAuthHeaders();
+      const delResp = await fetch('/api/catalog', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'delete_order', orderId }),
+      });
+      if (!delResp.ok && delResp.status !== 404) {
+        const errJson = await delResp.json().catch(() => null);
+        throw new Error(errJson?.message || `Cloud order delete failed (HTTP ${delResp.status})`);
+      }
+    }
+
     this.orders.splice(index, 1);
     this.saveOrders();
-
-    if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete_order', orderId }),
-      }).catch((err) => {
-        console.warn('Serverless order delete error:', err);
-      });
-    }
 
     if (isSupabaseConfigured && supabase) {
       try {

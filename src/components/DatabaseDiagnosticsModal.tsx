@@ -7,6 +7,7 @@ import {
   RefreshCw, 
   Activity, 
   ShieldCheck, 
+  AlertTriangle,
   ExternalLink,
   Layers,
   Sparkles,
@@ -125,29 +126,67 @@ export const DatabaseDiagnosticsModal: React.FC<DatabaseDiagnosticsModalProps> =
                 <Activity className="w-4 h-4 text-emerald-600" />
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="font-serif text-2xl font-bold text-emerald-700">
+                <span className={`font-serif text-2xl font-bold ${
+                  diagnostics?.failedTests
+                    ? 'text-red-700'
+                    : diagnostics?.unverifiedTests
+                      ? 'text-amber-700'
+                      : 'text-emerald-700'
+                }`}>
                   {diagnostics ? `${diagnostics.passedTests}/${diagnostics.totalTests}` : '—'}
                 </span>
-                <span className="text-xs text-[#77716F]">Features Verified</span>
+                <span className="text-xs text-[#77716F]">Checks Passed</span>
               </div>
-              <p className="mt-2 text-[11px] text-emerald-800 font-medium">
-                100% Operational Integrity
+              <p className={`mt-2 text-[11px] font-medium ${
+                diagnostics?.failedTests
+                  ? 'text-red-700'
+                  : diagnostics?.unverifiedTests
+                    ? 'text-amber-700'
+                    : 'text-emerald-800'
+              }`}>
+                {diagnostics
+                  ? diagnostics.failedTests > 0
+                    ? `${diagnostics.failedTests} check(s) failed`
+                    : diagnostics.unverifiedTests
+                      ? `Needs attention (${diagnostics.unverifiedTests} unverified)`
+                      : '100% Operational Integrity'
+                  : 'Running checks...'}
               </p>
             </div>
 
             {/* Security Status */}
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E0DA] flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-[#77716F] mb-1 font-medium">
-                <span>Security Engine</span>
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div className="font-serif text-lg font-semibold text-[#292624]">
-                RLS Enforced
-              </div>
-              <p className="mt-2 text-[11px] text-[#77716F]">
-                Anon roles isolated from orders & stock ledger
-              </p>
-            </div>
+            {(() => {
+              const rlsResult = diagnostics?.results.find((r) => r.id === 'feat-rls');
+              const rlsStatus = rlsResult?.status;
+              return (
+                <div className="p-4 rounded-2xl bg-white border border-[#E7E0DA] flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-xs text-[#77716F] mb-1 font-medium">
+                    <span>Security Engine</span>
+                    {rlsStatus === 'failed' ? (
+                      <XCircle className="w-4 h-4 text-red-600" />
+                    ) : rlsStatus === 'unverified' ? (
+                      <AlertTriangle className="w-4 h-4 text-amber-600" />
+                    ) : (
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    )}
+                  </div>
+                  <div className="font-serif text-lg font-semibold text-[#292624]">
+                    {rlsStatus === 'failed'
+                      ? 'RLS Exposed'
+                      : rlsStatus === 'unverified'
+                        ? 'RLS Unverified'
+                        : 'RLS Enforced'}
+                  </div>
+                  <p className="mt-2 text-[11px] text-[#77716F]">
+                    {rlsStatus === 'failed'
+                      ? 'Anonymous client can read protected rows'
+                      : rlsStatus === 'unverified'
+                        ? 'Zero rows returned; confirm policies in Supabase'
+                        : 'Anon roles isolated from orders & stock ledger'}
+                  </p>
+                </div>
+              );
+            })()}
 
           </div>
 
@@ -171,6 +210,8 @@ export const DatabaseDiagnosticsModal: React.FC<DatabaseDiagnosticsModalProps> =
                   <div key={result.id} className="p-4 flex items-start gap-3.5 hover:bg-[#FAF8F5]/60 transition-colors">
                     {result.status === 'passed' ? (
                       <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : result.status === 'unverified' ? (
+                      <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                     ) : (
                       <XCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
                     )}

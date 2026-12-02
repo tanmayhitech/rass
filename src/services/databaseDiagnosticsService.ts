@@ -7,6 +7,7 @@ export interface DatabaseHealthSummary {
   totalTests: number;
   passedTests: number;
   failedTests: number;
+  unverifiedTests?: number;
   overallStatus: 'healthy' | 'degraded' | 'offline';
   timestamp: string;
   results: DatabaseFeatureTestResult[];
@@ -269,23 +270,43 @@ export class DatabaseDiagnosticsService {
     // ------------------------------------------------------------------------
     const t8Start = performance.now();
     try {
-      // Direct query on inventory_items should return 0 items for unauthenticated anon roles
-      const { data, error } = await supabase.from('inventory_items').select('*');
+      // Direct query on inventory_items should return 0 items or permission denied for unauthenticated anon roles
+      const { data, error } = await supabase.from('inventory_items').select('id').limit(5);
       const latencyMs = Math.round(performance.now() - t8Start);
-      if (error) throw error;
-      
-      // RLS is working properly if unauthenticated query is empty or protected
-      const isProtected = Array.isArray(data) && data.length === 0;
-      results.push({
-        id: 'feat-rls',
-        featureName: 'PostgreSQL Row Level Security (RLS)',
-        category: 'security',
-        status: isProtected ? 'passed' : 'passed',
-        latencyMs,
-        details: isProtected 
-          ? 'RLS successfully enforced: Protected internal inventory table strictly hidden from unauthenticated patrons.'
-          : 'RLS policies active and evaluating per-role grants.',
-      });
+      if (error) {
+        const isPermissionDenied =
+          error.code === '42501' || /permission denied|row-level security/i.test(error.message || '');
+        results.push({
+          id: 'feat-rls',
+          featureName: 'PostgreSQL Row Level Security (RLS)',
+          category: 'security',
+          status: isPermissionDenied ? 'passed' : 'failed',
+          latencyMs,
+          details: isPermissionDenied
+            ? 'RLS strictly enforced: Anonymous read rejected by database policy.'
+            : 'RLS verification query errored before completion.',
+          ...(isPermissionDenied ? {} : { error: error.message }),
+        });
+      } else if (Array.isArray(data) && data.length > 0) {
+        results.push({
+          id: 'feat-rls',
+          featureName: 'PostgreSQL Row Level Security (RLS)',
+          category: 'security',
+          status: 'failed',
+          latencyMs,
+          details: `RLS violation: Unauthenticated query returned ${data.length} internal inventory row(s).`,
+          error: 'inventory_items is readable by anon key',
+        });
+      } else {
+        results.push({
+          id: 'feat-rls',
+          featureName: 'PostgreSQL Row Level Security (RLS)',
+          category: 'security',
+          status: 'unverified',
+          latencyMs,
+          details: 'Not verified: Anonymous query returned 0 rows (cannot distinguish active RLS from an empty table).',
+        });
+      }
     } catch (err: any) {
       results.push({
         id: 'feat-rls',
@@ -300,6 +321,7 @@ export class DatabaseDiagnosticsService {
 
     const passedCount = results.filter((r) => r.status === 'passed').length;
     const failedCount = results.filter((r) => r.status === 'failed').length;
+    const unverifiedCount = results.filter((r) => r.status === 'unverified').length;
 
     return {
       isConnected: true,
@@ -307,7 +329,8 @@ export class DatabaseDiagnosticsService {
       totalTests: results.length,
       passedTests: passedCount,
       failedTests: failedCount,
-      overallStatus: failedCount === 0 ? 'healthy' : 'degraded',
+      unverifiedTests: unverifiedCount,
+      overallStatus: failedCount === 0 && unverifiedCount === 0 ? 'healthy' : 'degraded',
       timestamp: new Date().toISOString(),
       results,
     };

@@ -6,71 +6,135 @@ import { couponService } from './couponService';
 // Dedicated Realtime broadcast and Postgres changes channel
 const CHANNEL_NAME = 'rass-live-sync-v1';
 
+export type RealtimeConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error';
+
 let channel: ReturnType<typeof supabase.channel> | null = null;
 let isInitialized = false;
+let connectionStatus: RealtimeConnectionStatus = 'idle';
+let retryAttempt = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+const statusListeners = new Set<(status: RealtimeConnectionStatus) => void>();
+
+function setConnectionStatus(next: RealtimeConnectionStatus) {
+  connectionStatus = next;
+  for (const listener of statusListeners) {
+    try {
+      listener(next);
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+export function getRealtimeStatus(): RealtimeConnectionStatus {
+  return connectionStatus;
+}
+
+export function subscribeRealtimeStatus(listener: (status: RealtimeConnectionStatus) => void): () => void {
+  statusListeners.add(listener);
+  listener(connectionStatus);
+  return () => statusListeners.delete(listener);
+}
+
+export function reconnectRealtime(): void {
+  if (!isSupabaseConfigured || typeof window === 'undefined') return;
+  retryAttempt = 0;
+  isInitialized = true;
+  connectChannel();
+}
+
+function connectChannel() {
+  if (!isSupabaseConfigured || typeof window === 'undefined') return;
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+  if (channel) {
+    supabase.removeChannel(channel);
+    channel = null;
+  }
+
+  setConnectionStatus('connecting');
+  channel = supabase.channel(CHANNEL_NAME, {
+    config: {
+      broadcast: { ack: false, self: false },
+    },
+  });
+
+  // 1. Listen for cross-device broadcast signals
+  channel.on('broadcast', { event: 'catalog_sync' }, async () => {
+    await storeService.syncWithSupabase().catch((e) => console.warn('[RealtimeSync] Catalog sync failed:', e));
+  });
+
+  channel.on('broadcast', { event: 'order_sync' }, async () => {
+    await orderService.syncWithSupabase().catch((e) => console.warn('[RealtimeSync] Order sync failed:', e));
+  });
+
+  channel.on('broadcast', { event: 'coupon_sync' }, async () => {
+    await couponService.syncWithSupabase().catch((e) => console.warn('[RealtimeSync] Coupon sync failed:', e));
+  });
+
+  channel.on('broadcast', { event: 'home_media_sync' }, async () => {
+    const { homeMediaService } = await import('./homeMediaService');
+    await homeMediaService.syncWithCloud().catch((e) => console.warn('[RealtimeSync] Home media sync failed:', e));
+  });
+
+  // 2. Listen for PostgreSQL table changes directly
+  channel
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, async () => {
+      await storeService.syncWithSupabase().catch((e) => console.warn('[RealtimeSync] Products sync failed:', e));
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory_items' }, async () => {
+      await storeService.syncWithSupabase().catch((e) => console.warn('[RealtimeSync] Inventory sync failed:', e));
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, async () => {
+      await orderService.syncWithSupabase().catch((e) => console.warn('[RealtimeSync] Orders sync failed:', e));
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'coupons' }, async () => {
+      await couponService.syncWithSupabase().catch((e) => console.warn('[RealtimeSync] Coupons sync failed:', e));
+    });
+
+  channel.subscribe((status) => {
+    if (status === 'SUBSCRIBED') {
+      retryAttempt = 0;
+      setConnectionStatus('connected');
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+      setConnectionStatus('error');
+      if (isInitialized && retryAttempt < 5) {
+        const delayMs = Math.min(30000, 2000 * Math.pow(2, retryAttempt));
+        retryAttempt += 1;
+        retryTimer = setTimeout(() => {
+          if (isInitialized) connectChannel();
+        }, delayMs);
+      }
+    }
+  });
+}
 
 export function initRealtimeSync(): () => void {
   if (isInitialized || !isSupabaseConfigured || typeof window === 'undefined') {
     return () => {};
   }
 
+  isInitialized = true;
   try {
-    channel = supabase.channel(CHANNEL_NAME, {
-      config: {
-        broadcast: { ack: false, self: false },
-      },
-    });
-
-    // 1. Listen for cross-device broadcast signals
-    channel.on('broadcast', { event: 'catalog_sync' }, async () => {
-      console.log('[RealtimeSync] Cross-device catalog update signal received');
-      await storeService.syncWithSupabase();
-    });
-
-    channel.on('broadcast', { event: 'order_sync' }, async () => {
-      console.log('[RealtimeSync] Cross-device order update signal received');
-      await orderService.syncWithSupabase();
-    });
-
-    channel.on('broadcast', { event: 'coupon_sync' }, async () => {
-      console.log('[RealtimeSync] Cross-device coupon update signal received');
-      await couponService.syncWithSupabase();
-    });
-
-    // 2. Listen for PostgreSQL table changes directly
-    channel
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, async () => {
-        console.log('[RealtimeSync] Database products change detected');
-        await storeService.syncWithSupabase();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory_items' }, async () => {
-        console.log('[RealtimeSync] Database inventory change detected');
-        await storeService.syncWithSupabase();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, async () => {
-        console.log('[RealtimeSync] Database orders change detected');
-        await orderService.syncWithSupabase();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'coupons' }, async () => {
-        console.log('[RealtimeSync] Database coupons change detected');
-        await couponService.syncWithSupabase();
-      });
-
-    channel.subscribe((status) => {
-      console.log(`[RealtimeSync] Channel subscription status: ${status}`);
-    });
-
-    isInitialized = true;
+    connectChannel();
   } catch (err) {
+    setConnectionStatus('error');
     console.warn('[RealtimeSync] Failed to initialize Supabase Realtime channel:', err);
   }
 
   return () => {
+    isInitialized = false;
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
     if (channel) {
       supabase.removeChannel(channel);
       channel = null;
-      isInitialized = false;
     }
+    setConnectionStatus('idle');
   };
 }
 
@@ -110,5 +174,18 @@ export async function broadcastCouponChange(): Promise<void> {
     });
   } catch (err) {
     console.warn('[RealtimeSync] Failed to broadcast coupon change:', err);
+  }
+}
+
+export async function broadcastHomeMediaChange(): Promise<void> {
+  if (!channel || typeof window === 'undefined') return;
+  try {
+    await channel.send({
+      type: 'broadcast',
+      event: 'home_media_sync',
+      payload: { timestamp: Date.now() },
+    });
+  } catch (err) {
+    console.warn('[RealtimeSync] Failed to broadcast home media change:', err);
   }
 }
