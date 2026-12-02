@@ -476,7 +476,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           ? Number(newProductForm.originalPrice)
           : undefined;
 
-      storeService.createProduct({
+      await storeService.createProductAsync({
         name: newProductForm.name.trim(),
         category: newProductForm.category,
         categoryDisplay: newProductForm.categoryDisplay,
@@ -504,7 +504,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         status: 'published',
         isNew: true,
       });
-      showNotification(`Published "${newProductForm.name.trim()}" (${newProductForm.sku})`);
+      showNotification(`Published "${newProductForm.name.trim()}" (${newProductForm.sku}) to cloud`);
       const prevCat = newProductForm.category;
       setNewProductForm({
         ...getInitialProductForm(),
@@ -532,10 +532,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleToggleProductStatus = (prod: Product) => {
     try {
       const next: ProductStatus = prod.status === 'published' ? 'inactive' : 'published';
-      storeService.setProductStatus(prod.id, next);
-      showNotification(`"${prod.name}" status updated to ${next.toUpperCase()}`);
-      refreshAllData();
-      if (onRefreshStorefront) onRefreshStorefront();
+      storeService.setProductStatus(prod.id, next, {
+        onSyncSuccess: () => {
+          showNotification(`"${prod.name}" status updated to ${next.toUpperCase()}`);
+          loadLocalData();
+          if (onRefreshStorefront) onRefreshStorefront();
+        },
+        onSyncError: (msg) => showNotification(`Status update failed & reverted: ${msg}`, 'error'),
+      });
+      loadLocalData();
     } catch (err: any) {
       showNotification(err.message, 'error');
     }
@@ -544,14 +549,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleToggleBestseller = (prod: Product) => {
     try {
       const next = !prod.isBestseller;
-      storeService.updateProduct(prod.id, { isBestseller: next });
-      showNotification(
-        next
-          ? `"${prod.name}" pinned to Home Bestsellers`
-          : `"${prod.name}" removed from pinned Bestsellers`
-      );
-      refreshAllData();
-      if (onRefreshStorefront) onRefreshStorefront();
+      storeService.updateProduct(prod.id, { isBestseller: next }, {
+        onSyncSuccess: () => {
+          showNotification(
+            next
+              ? `"${prod.name}" pinned to Home Bestsellers`
+              : `"${prod.name}" removed from pinned Bestsellers`
+          );
+          loadLocalData();
+          if (onRefreshStorefront) onRefreshStorefront();
+        },
+        onSyncError: (msg) => showNotification(`Bestseller update failed & reverted: ${msg}`, 'error'),
+      });
+      loadLocalData();
     } catch (err: any) {
       showNotification(err.message, 'error');
     }
@@ -559,10 +569,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleArchiveProduct = (prod: Product) => {
     try {
-      storeService.archiveProduct(prod.id);
-      showNotification(`"${prod.name}" archived successfully`);
-      refreshAllData();
-      if (onRefreshStorefront) onRefreshStorefront();
+      storeService.archiveProduct(prod.id, {
+        onSyncSuccess: () => {
+          showNotification(`"${prod.name}" archived successfully`);
+          loadLocalData();
+          if (onRefreshStorefront) onRefreshStorefront();
+        },
+        onSyncError: (msg) => showNotification(`Archive failed & reverted: ${msg}`, 'error'),
+      });
+      loadLocalData();
     } catch (err: any) {
       showNotification(err.message, 'error');
     }
@@ -573,10 +588,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
     try {
-      const res = storeService.deleteProductSafely(prod.id);
-      showNotification(res.message);
-      refreshAllData();
-      if (onRefreshStorefront) onRefreshStorefront();
+      const res = storeService.deleteProductSafely(prod.id, {
+        onSyncSuccess: () => {
+          showNotification(`"${prod.name}" permanently deleted`);
+          loadLocalData();
+          if (onRefreshStorefront) onRefreshStorefront();
+        },
+        onSyncError: (msg) => showNotification(`Delete failed & restored: ${msg}`, 'error'),
+      });
+      if (!res.success) showNotification(res.message, 'error');
+      loadLocalData();
     } catch (err: any) {
       showNotification(err.message, 'error');
     }
@@ -593,9 +614,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         movementType: step > 0 ? 'purchase_receipt' : 'manual_adjustment',
         notes: step > 0 ? 'Quick stock increment (+1)' : 'Quick stock decrement (-1)',
         createdBy: 'admin@rassbyriddhima.com',
+        onSyncSuccess: (qty) => showNotification(`Stock for ${variant.sku} synced: ${qty} units`),
         onSyncError: (msg) => showNotification(`Stock update reverted: ${msg}`, 'error'),
       });
-      showNotification(`Stock for ${variant.sku}: ${variant.stockQuantity + step} units`);
       loadLocalData();
     } catch (err: any) {
       showNotification(err.message, 'error');
@@ -605,16 +626,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleApplyQuickRestockModal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickAdjustVariant) return;
+    const targetVariant = quickAdjustVariant;
+    const units = quickAdjustUnits;
     try {
       storeService.adjustStock({
-        variantId: quickAdjustVariant.id,
-        quantityChange: quickAdjustUnits,
-        movementType: quickAdjustUnits >= 0 ? 'purchase_receipt' : 'manual_adjustment',
+        variantId: targetVariant.id,
+        quantityChange: units,
+        movementType: units >= 0 ? 'purchase_receipt' : 'manual_adjustment',
         notes: quickAdjustReason || 'Batch restock',
         createdBy: 'admin@rassbyriddhima.com',
+        onSyncSuccess: (qty) => showNotification(`Updated ${targetVariant.sku}: ${qty} units`),
         onSyncError: (msg) => showNotification(`Stock update reverted: ${msg}`, 'error'),
       });
-      showNotification(`Updated ${quickAdjustVariant.sku}: ${quickAdjustVariant.stockQuantity + quickAdjustUnits} units`);
       setQuickAdjustVariant(null);
       loadLocalData();
     } catch (err: any) {
@@ -833,10 +856,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  const handleSaveCoupon = (e: React.FormEvent) => {
+  const handleSaveCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      couponService.createCoupon({
+      await couponService.createCouponAsync({
         code: couponForm.code,
         discountType: couponForm.discountType,
         discountValue: Number(couponForm.discountValue),
@@ -845,11 +868,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         maxRedemptions: Number(couponForm.maxRedemptions),
         maxPerCustomer: Number(couponForm.maxPerCustomer),
       });
-      showNotification(`Coupon ${couponForm.code.toUpperCase()} activated`);
+      showNotification(`Coupon ${couponForm.code.toUpperCase()} activated & synced`);
       setIsNewCouponModalOpen(false);
       loadLocalData();
     } catch (err: any) {
-      showNotification(err.message, 'error');
+      showNotification(err?.message || 'Failed to save coupon to cloud database.', 'error');
     }
   };
 
@@ -3289,20 +3312,28 @@ Tracking Number: ${o.awbNumber}` : '') +
 
                     <div className="pt-3 mt-3 border-t border-white/[0.08] flex justify-between text-xs">
                       <button
-                        onClick={() => {
-                          couponService.toggleCouponActive(c.id);
-                          showNotification(`Coupon ${c.code} toggled`);
-                          loadLocalData();
+                        onClick={async () => {
+                          try {
+                            await couponService.toggleCouponActiveAsync(c.id);
+                            showNotification(`Coupon ${c.code} updated & synced`);
+                            loadLocalData();
+                          } catch (err: any) {
+                            showNotification(err?.message || `Failed to update coupon ${c.code}`, 'error');
+                          }
                         }}
                         className="font-medium text-[#C5A880] hover:text-[#9B8153] transition-colors cursor-pointer"
                       >
                         {c.isActive ? 'Deactivate' : 'Activate'}
                       </button>
                       <button
-                        onClick={() => {
-                          couponService.deleteCoupon(c.id);
-                          showNotification(`Coupon ${c.code} deleted`);
-                          loadLocalData();
+                        onClick={async () => {
+                          try {
+                            await couponService.deleteCouponAsync(c.id);
+                            showNotification(`Coupon ${c.code} deleted`);
+                            loadLocalData();
+                          } catch (err: any) {
+                            showNotification(err?.message || `Failed to delete coupon ${c.code}`, 'error');
+                          }
                         }}
                         className="font-medium text-rose-300 hover:underline cursor-pointer"
                       >

@@ -1,5 +1,7 @@
 import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
+import { verifyAdminUser } from './_auth.js';
+import { verifyOrderAccessToken } from './_orderAuth.js';
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
@@ -118,7 +120,7 @@ export default async function handler(req, res) {
 
   try {
     if (action === 'create_razorpay_order') {
-      const { orderId, amount } = req.body || {};
+      const { orderId, orderToken } = req.body || {};
       if (!orderId) {
         return res.status(400).json({ success: false, message: 'orderId is required.' });
       }
@@ -128,21 +130,28 @@ export default async function handler(req, res) {
         return res.status(500).json({ success: false, message: 'Razorpay server credentials are not configured.' });
       }
 
-      // Use authoritative total from DB if order exists
-      let authoritativeRupees = Number(amount) || 0;
-      const { data: dbOrder } = await supabase
+      // Require authoritative order row from DB + order ownership proof
+      const { data: dbOrder, error: ordLookupErr } = await supabase
         .from('orders')
-        .select('id, total_amount, payment_status')
+        .select('id, customer_email, total_amount, payment_status')
         .eq('id', orderId)
         .maybeSingle();
 
-      if (dbOrder) {
-        if (dbOrder.payment_status === 'captured') {
-          return res.status(409).json({ success: false, message: 'Order is already paid.' });
-        }
-        authoritativeRupees = Number(dbOrder.total_amount) || authoritativeRupees;
+      if (ordLookupErr) {
+        return res.status(500).json({ success: false, message: `Order lookup failed: ${ordLookupErr.message}` });
+      }
+      if (!dbOrder) {
+        return res.status(404).json({ success: false, message: 'Order not found in database. Please retry checkout.' });
+      }
+      const adminUser = await verifyAdminUser(req, supabase);
+      if (!adminUser && !verifyOrderAccessToken(orderId, dbOrder.customer_email, orderToken)) {
+        return res.status(403).json({ success: false, message: 'Order ownership verification failed.' });
+      }
+      if (dbOrder.payment_status === 'captured') {
+        return res.status(409).json({ success: false, message: 'Order is already paid.' });
       }
 
+      const authoritativeRupees = Number(dbOrder.total_amount) || 0;
       const amountPaise = Math.round(authoritativeRupees * 100);
       if (amountPaise <= 0) {
         return res.status(400).json({ success: false, message: 'Invalid order amount.' });
@@ -171,11 +180,12 @@ export default async function handler(req, res) {
         });
       }
 
-      if (dbOrder) {
-        await supabase
-          .from('orders')
-          .update({ razorpay_order_id: rzpJson.id, updated_at: new Date().toISOString() })
-          .eq('id', orderId);
+      const { error: rzpSaveErr } = await supabase
+        .from('orders')
+        .update({ razorpay_order_id: rzpJson.id, updated_at: new Date().toISOString() })
+        .eq('id', orderId);
+      if (rzpSaveErr) {
+        return res.status(500).json({ success: false, message: `Failed to persist Razorpay order ID: ${rzpSaveErr.message}` });
       }
 
       return res.status(200).json({
@@ -217,58 +227,72 @@ export default async function handler(req, res) {
         return res.status(502).json({ success: false, message: 'Could not verify payment with Razorpay gateway.' });
       }
 
-      if (payData.status !== 'captured' && payData.status !== 'authorized') {
-        return res.status(400).json({ success: false, message: `Payment not captured (status: ${payData.status}).` });
+      if (payData.status !== 'captured') {
+        return res.status(400).json({ success: false, message: `Payment not captured yet (status: ${payData.status}).` });
       }
       if (payData.order_id && payData.order_id !== razorpayOrderId) {
         return res.status(400).json({ success: false, message: 'Razorpay order ID mismatch.' });
       }
 
-      // 3. Compare Razorpay payment amount against authoritative order total in DB
-      const { data: dbOrder } = await supabase
+      // 3. Compare Razorpay payment amount & bound Razorpay order ID against authoritative order in DB
+      const { data: dbOrder, error: dbOrderErr } = await supabase
         .from('orders')
-        .select('id, total_amount, payment_status')
+        .select('id, total_amount, payment_status, razorpay_order_id')
         .eq('id', orderId)
         .maybeSingle();
 
-      if (dbOrder) {
-        const expectedPaise = Math.round(Number(dbOrder.total_amount) * 100);
-        if (Number(payData.amount) !== expectedPaise) {
-          return res.status(400).json({
-            success: false,
-            message: `Payment amount mismatch: expected ₹${dbOrder.total_amount}, gateway received ₹${Number(payData.amount) / 100}.`,
-          });
+      if (dbOrderErr) {
+        return res.status(500).json({ success: false, message: `Order lookup failed: ${dbOrderErr.message}` });
+      }
+      if (!dbOrder) {
+        return res.status(404).json({ success: false, message: 'Order not found in database.' });
+      }
+      if (!dbOrder.razorpay_order_id || dbOrder.razorpay_order_id !== razorpayOrderId) {
+        return res.status(400).json({ success: false, message: 'Order does not have a matching bound Razorpay order ID.' });
+      }
+
+      const expectedPaise = Math.round(Number(dbOrder.total_amount) * 100);
+      if (Number(payData.amount) !== expectedPaise) {
+        return res.status(400).json({
+          success: false,
+          message: `Payment amount mismatch: expected ₹${dbOrder.total_amount}, gateway received ₹${Number(payData.amount) / 100}.`,
+        });
+      }
+
+      // Idempotent success if already captured
+      if (dbOrder.payment_status !== 'captured') {
+        const { error: updErr } = await supabase
+          .from('orders')
+          .update({
+            payment_status: 'captured',
+            fulfilment_status: 'processing',
+            razorpay_order_id: razorpayOrderId,
+            razorpay_payment_id: razorpayPaymentId,
+            razorpay_signature: razorpaySignature,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', orderId);
+        if (updErr) {
+          return res.status(500).json({ success: false, message: `Failed to mark order captured: ${updErr.message}` });
         }
 
-        // Idempotent success if already captured
-        if (dbOrder.payment_status !== 'captured') {
-          await supabase
-            .from('orders')
-            .update({
-              payment_status: 'captured',
-              fulfilment_status: 'processing',
-              razorpay_order_id: razorpayOrderId,
-              razorpay_payment_id: razorpayPaymentId,
-              razorpay_signature: razorpaySignature,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', orderId);
-
-          await supabase.from('payment_transactions').insert([{
-            order_id: orderId,
-            gateway: 'razorpay',
-            gateway_order_id: razorpayOrderId,
-            gateway_payment_id: razorpayPaymentId,
-            amount: Number(payData.amount) / 100,
-            currency: payData.currency || 'INR',
-            status: 'success',
-            raw_payload: {
-              razorpay_order_id: razorpayOrderId,
-              razorpay_payment_id: razorpayPaymentId,
-              gateway_status: payData.status,
-              verified_at: new Date().toISOString(),
-            },
-          }]);
+        const { error: txErr } = await supabase.from('payment_transactions').insert([{
+          order_id: orderId,
+          gateway: 'razorpay',
+          gateway_order_id: razorpayOrderId,
+          gateway_payment_id: razorpayPaymentId,
+          amount: Number(payData.amount) / 100,
+          currency: payData.currency || 'INR',
+          status: 'success',
+          raw_payload: {
+            razorpay_order_id: razorpayOrderId,
+            razorpay_payment_id: razorpayPaymentId,
+            gateway_status: payData.status,
+            verified_at: new Date().toISOString(),
+          },
+        }]);
+        if (txErr) {
+          return res.status(500).json({ success: false, message: `Failed to log payment transaction: ${txErr.message}` });
         }
       }
 
@@ -280,49 +304,82 @@ export default async function handler(req, res) {
     }
 
     if (action === 'fail_payment') {
-      const { orderId, errorCode, errorDescription } = req.body || {};
+      const { orderId, orderToken, errorCode, errorDescription } = req.body || {};
       if (!orderId) {
         return res.status(400).json({ success: false, message: 'orderId is required.' });
       }
 
-      const { data: dbOrder } = await supabase
+      const { data: dbOrder, error: dbOrderErr } = await supabase
         .from('orders')
-        .select('id, total_amount, payment_status')
+        .select('id, customer_email, total_amount, payment_status')
         .eq('id', orderId)
         .maybeSingle();
 
-      if (dbOrder && dbOrder.payment_status === 'captured') {
+      if (dbOrderErr) {
+        return res.status(500).json({ success: false, message: `Order lookup failed: ${dbOrderErr.message}` });
+      }
+      if (!dbOrder) {
+        return res.status(404).json({ success: false, message: 'Order not found in database.' });
+      }
+      const adminUser = await verifyAdminUser(req, supabase);
+      if (!adminUser && !verifyOrderAccessToken(orderId, dbOrder.customer_email, orderToken)) {
+        return res.status(403).json({ success: false, message: 'Order ownership verification failed.' });
+      }
+      if (dbOrder.payment_status === 'captured') {
         return res.status(409).json({ success: false, message: 'Cannot fail an already captured order.' });
       }
 
-      if (dbOrder) {
-        const note = errorDescription ? `Payment Failed: ${errorDescription}` : 'Payment Failed';
-        await supabase
-          .from('orders')
-          .update({
-            payment_status: 'failed',
-            fulfilment_status: 'unfulfilled',
-            admin_notes: note,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', orderId);
-
-        await supabase.from('payment_transactions').insert([{
-          order_id: orderId,
-          gateway: 'razorpay',
-          amount: Number(dbOrder.total_amount) || 0,
-          currency: 'INR',
-          status: 'failed',
-          error_code: errorCode || 'PAYMENT_FAILED',
-          error_description: errorDescription || 'Transaction aborted or rejected',
-          raw_payload: { errorCode, errorDescription, failed_at: new Date().toISOString() },
-        }]);
+      const { error: txErr } = await supabase.from('payment_transactions').insert([{
+        order_id: orderId,
+        gateway: 'razorpay',
+        amount: Number(dbOrder.total_amount) || 0,
+        currency: 'INR',
+        status: 'failed',
+        error_code: errorCode || 'PAYMENT_FAILED',
+        error_description: errorDescription || 'Transaction aborted or rejected',
+        raw_payload: { errorCode, errorDescription, failed_at: new Date().toISOString() },
+      }]);
+      if (txErr) {
+        console.warn('[RazorpayAPI] Failed payment transaction log warning:', txErr.message);
       }
 
+      // Single-transaction atomic fail + restock + coupon release RPC
+      const { data: failRpc, error: failRpcErr } = await supabase.rpc('fail_payment_and_release_atomic', {
+        p_order_id: orderId,
+        p_reason: errorDescription || errorCode || 'Transaction aborted or rejected',
+      });
+
+      if (!failRpcErr && failRpc) {
+        if (failRpc.success === false) {
+          return res.status(failRpc.status || 409).json({ success: false, message: failRpc.message });
+        }
+        return res.status(200).json({
+          success: true,
+          restocked: Boolean(failRpc.restocked),
+          alreadyRestocked: Boolean(failRpc.alreadyRestocked),
+          couponReleased: (failRpc.couponsReleased || 0) > 0,
+        });
+      }
+
+      // Explicit checked fallback if fail_payment_and_release_atomic RPC is not yet deployed
+      const note = errorDescription ? `Payment Failed: ${errorDescription}` : 'Payment Failed';
+      const { error: updOrdErr } = await supabase
+        .from('orders')
+        .update({
+          payment_status: 'failed',
+          fulfilment_status: 'unfulfilled',
+          admin_notes: note,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', orderId);
+      if (updOrdErr) throw new Error(`Order failure status update failed: ${updOrdErr.message}`);
+
       const restockResult = await restoreOrderStockIdempotent(supabase, orderId, errorDescription || errorCode);
-      const { data: couponRel } = await supabase
-        .rpc('release_coupon_redemption_atomic', { p_order_id: orderId })
-        .catch(() => ({ data: null }));
+      const { data: couponRel, error: relErr } = await supabase
+        .rpc('release_coupon_redemption_atomic', { p_order_id: orderId });
+      if (relErr) {
+        throw new Error(`Coupon release failed after payment failure: ${relErr.message}`);
+      }
       return res.status(200).json({
         success: true,
         ...restockResult,

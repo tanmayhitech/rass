@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Trash2, 
   ArrowLeft, 
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { CartItem } from '../types';
 import { pincodeService, PincodeDetails } from '../services/pincodeService';
+import { couponService } from '../services/couponService';
 
 interface CartViewProps {
   items: CartItem[];
@@ -22,6 +23,8 @@ interface CartViewProps {
   onRemoveItem: (productId: string) => void;
   onCheckout: () => void;
   onContinueShopping: () => void;
+  appliedCoupon?: string | null;
+  onAppliedCouponChange?: (code: string | null) => void;
 }
 
 export const CartView: React.FC<CartViewProps> = ({
@@ -30,11 +33,15 @@ export const CartView: React.FC<CartViewProps> = ({
   onRemoveItem,
   onCheckout,
   onContinueShopping,
+  appliedCoupon: propCoupon,
+  onAppliedCouponChange,
 }) => {
-  const [promoCode, setPromoCode] = useState('');
-  const [activeCoupon, setActiveCoupon] = useState<'RASS20' | 'WELCOME10' | null>(null);
-  const [discountPercent, setDiscountPercent] = useState(0);
+  const [promoCode, setPromoCode] = useState(propCoupon || '');
+  const [activeCoupon, setActiveCoupon] = useState<string | null>(propCoupon || null);
+  const [discountAmount, setDiscountAmount] = useState(0);
   const [promoError, setPromoError] = useState('');
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
+  const validationSeqRef = useRef(0);
 
   // Delivery PIN Code State & Auto-Detection
   const [pincode, setPincode] = useState<string>(() => {
@@ -111,38 +118,88 @@ export const CartView: React.FC<CartViewProps> = ({
 
   const FREE_SHIPPING_THRESHOLD = 3999;
   const subtotal = items.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
-  const discount = Math.round(subtotal * (discountPercent / 100));
-  const total = subtotal - discount;
+  const tierDiscount = !activeCoupon && subtotal > 30000 ? Math.round(subtotal * 0.1) : 0;
+  const discount = activeCoupon ? discountAmount : tierDiscount;
+  const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 250;
+  const total = Math.max(0, subtotal - discount + shippingFee);
   const totalQuantity = items.reduce((s, i) => s + i.quantity, 0);
 
-  const applyCoupon = (code: string) => {
-    const formatted = code.trim().toUpperCase();
-    if (formatted === 'RASS20') {
-      setActiveCoupon('RASS20');
-      setDiscountPercent(20);
-      setPromoCode('RASS20');
-      setPromoError('');
-    } else if (formatted === 'WELCOME10') {
-      setActiveCoupon('WELCOME10');
-      setDiscountPercent(10);
-      setPromoCode('WELCOME10');
-      setPromoError('');
-    } else {
-      setPromoError('Invalid coupon code. Try RASS20 or WELCOME10');
+  const getCustomerEmailForCoupon = () => {
+    try {
+      return localStorage.getItem('rass_checkout_email') || undefined;
+    } catch {
+      return undefined;
     }
   };
 
+  const applyCoupon = async (code: string) => {
+    const cleaned = code.trim().toUpperCase();
+    if (!cleaned) return;
+    const reqId = ++validationSeqRef.current;
+    setIsApplyingCoupon(true);
+    try {
+      const res = await couponService.validateCouponLive({
+        code: cleaned,
+        subtotal,
+        customerEmail: getCustomerEmailForCoupon(),
+      });
+      if (reqId !== validationSeqRef.current) return;
+
+      if (res.valid) {
+        const finalCode = res.coupon?.code || cleaned;
+        setActiveCoupon(finalCode);
+        setDiscountAmount(res.discountAmount);
+        setPromoCode(finalCode);
+        setPromoError('');
+        onAppliedCouponChange?.(finalCode);
+      } else {
+        setActiveCoupon(null);
+        setDiscountAmount(0);
+        setPromoError(res.message);
+        onAppliedCouponChange?.(null);
+      }
+    } finally {
+      if (reqId === validationSeqRef.current) {
+        setIsApplyingCoupon(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const incoming = (propCoupon || '').trim().toUpperCase();
+    if (incoming && subtotal > 0 && incoming !== activeCoupon) {
+      applyCoupon(incoming);
+    } else if (!incoming && activeCoupon) {
+      setActiveCoupon(null);
+      setDiscountAmount(0);
+      setPromoCode('');
+      setPromoError('');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propCoupon]);
+
+  useEffect(() => {
+    if (activeCoupon && subtotal > 0) {
+      applyCoupon(activeCoupon);
+    } else if (subtotal === 0 && activeCoupon) {
+      setDiscountAmount(0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal]);
+
   const handleCouponSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!promoCode.trim()) return;
+    if (!promoCode.trim() || isApplyingCoupon) return;
     applyCoupon(promoCode);
   };
 
   const handleRemoveCoupon = () => {
+    validationSeqRef.current += 1;
     setActiveCoupon(null);
-    setDiscountPercent(0);
+    setDiscountAmount(0);
     setPromoCode('');
     setPromoError('');
+    onAppliedCouponChange?.(null);
   };
 
   return (
@@ -295,9 +352,9 @@ export const CartView: React.FC<CartViewProps> = ({
                   <div className="flex items-center justify-between p-3 bg-[#FAF8F5] rounded-[8px] border border-[#E7E0DA] text-xs">
                     <div>
                       <span className="font-sans font-semibold text-[#292624] tracking-wide block">
-                        {activeCoupon} ({discountPercent}% OFF)
+                        {activeCoupon} (-₹{discount.toLocaleString('en-IN')})
                       </span>
-                      <span className="text-[10px] text-[#77716F]">Discount applied</span>
+                      <span className="text-[10px] text-emerald-700 font-medium">Promotional discount applied</span>
                     </div>
                     <button
                       onClick={handleRemoveCoupon}
@@ -312,16 +369,19 @@ export const CartView: React.FC<CartViewProps> = ({
                       <input
                         type="text"
                         value={promoCode}
-                        onChange={(e) => setPromoCode(e.target.value)}
+                        onChange={(e) => {
+                          setPromoCode(e.target.value);
+                          if (promoError) setPromoError('');
+                        }}
                         placeholder="Coupon code"
                         className="flex-1 h-9 px-3 rounded-[6px] border border-[#E7E0DA] bg-[#FAF8F5] text-xs font-sans uppercase tracking-wider text-[#292624] placeholder:text-[#A8A19C] placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:border-[#292624] focus:bg-white transition-colors"
                       />
                       <button
                         type="submit"
-                        disabled={!promoCode.trim()}
+                        disabled={!promoCode.trim() || isApplyingCoupon}
                         className="px-4 h-9 rounded-[6px] bg-[#24211E] hover:bg-black disabled:opacity-40 text-white text-[11px] font-sans font-medium tracking-wider uppercase transition-colors shrink-0 cursor-pointer"
                       >
-                        Apply
+                        {isApplyingCoupon ? 'Checking...' : 'Apply'}
                       </button>
                     </form>
                     {promoError && (
@@ -435,8 +495,8 @@ export const CartView: React.FC<CartViewProps> = ({
                 </div>
 
                 {discount > 0 && (
-                  <div className="flex justify-between items-baseline text-[#292624] font-medium">
-                    <span>Preferred Discount ({discountPercent}%)</span>
+                  <div className="flex justify-between items-baseline text-emerald-700 font-medium">
+                    <span>{activeCoupon ? `Discount (${activeCoupon})` : 'VIP Privilege (10% above ₹30,000)'}</span>
                     <span className="font-sans font-semibold">
                       -₹{discount.toLocaleString('en-IN')}
                     </span>
@@ -446,7 +506,7 @@ export const CartView: React.FC<CartViewProps> = ({
                 <div className="flex justify-between items-baseline">
                   <span>Insured Express Shipping</span>
                   <span className="font-medium text-[#292624]">
-                    {subtotal >= FREE_SHIPPING_THRESHOLD ? 'Complimentary' : 'Calculated at checkout'}
+                    {shippingFee === 0 ? 'Complimentary' : `₹${shippingFee}`}
                   </span>
                 </div>
 

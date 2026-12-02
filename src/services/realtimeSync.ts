@@ -100,8 +100,8 @@ function connectChannel() {
       setConnectionStatus('connected');
     } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
       setConnectionStatus('error');
-      if (isInitialized && retryAttempt < 5) {
-        const delayMs = Math.min(30000, 2000 * Math.pow(2, retryAttempt));
+      if (isInitialized) {
+        const delayMs = Math.min(30000, 2000 * Math.pow(2, Math.min(retryAttempt, 4)));
         retryAttempt += 1;
         retryTimer = setTimeout(() => {
           if (isInitialized) connectChannel();
@@ -117,6 +117,21 @@ export function initRealtimeSync(): () => void {
   }
 
   isInitialized = true;
+  const handleOnline = () => {
+    if (isInitialized && connectionStatus !== 'connected') {
+      retryAttempt = 0;
+      connectChannel();
+    }
+  };
+  const handleVisibility = () => {
+    if (isInitialized && document.visibilityState === 'visible' && connectionStatus === 'error') {
+      retryAttempt = 0;
+      connectChannel();
+    }
+  };
+  window.addEventListener('online', handleOnline);
+  document.addEventListener('visibilitychange', handleVisibility);
+
   try {
     connectChannel();
   } catch (err) {
@@ -126,6 +141,8 @@ export function initRealtimeSync(): () => void {
 
   return () => {
     isInitialized = false;
+    window.removeEventListener('online', handleOnline);
+    document.removeEventListener('visibilitychange', handleVisibility);
     if (retryTimer) {
       clearTimeout(retryTimer);
       retryTimer = null;

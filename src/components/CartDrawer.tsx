@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Trash2,
@@ -22,6 +22,8 @@ interface CartDrawerProps {
   onRemoveItem: (productId: string) => void;
   onCheckout: () => void;
   onViewCart?: () => void;
+  appliedCoupon?: string | null;
+  onAppliedCouponChange?: (code: string | null) => void;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
@@ -32,11 +34,23 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onRemoveItem,
   onCheckout,
   onViewCart,
+  appliedCoupon: propCoupon,
+  onAppliedCouponChange,
 }) => {
-  const [promoCode, setPromoCode] = useState('');
-  const [activeCoupon, setActiveCoupon] = useState<string | null>(null);
+  const [promoCode, setPromoCode] = useState(propCoupon || '');
+  const [activeCoupon, setActiveCoupon] = useState<string | null>(propCoupon || null);
   const [discountAmount, setDiscountAmount] = useState(0);
   const [promoError, setPromoError] = useState('');
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
+  const validationSeqRef = useRef(0);
+
+  const getCustomerEmailForCoupon = () => {
+    try {
+      return localStorage.getItem('rass_checkout_email') || undefined;
+    } catch {
+      return undefined;
+    }
+  };
 
   // Silently refresh coupons when bag opens so newly created mobile/admin coupons work immediately
   useEffect(() => {
@@ -56,43 +70,87 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   const FREE_SHIPPING_THRESHOLD = 3999;
   const subtotal = items.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
-  const discount = discountAmount;
-  const total = Math.max(0, subtotal - discount);
-  const totalQuantity = items.reduce((s, i) => s + i.quantity, 0);
 
   const applyCoupon = async (code: string) => {
-    const res = await couponService.validateCouponLive({
-      code,
-      subtotal,
-    });
+    const cleaned = code.trim().toUpperCase();
+    if (!cleaned) return;
+    const reqId = ++validationSeqRef.current;
+    setIsApplyingCoupon(true);
+    try {
+      const res = await couponService.validateCouponLive({
+        code: cleaned,
+        subtotal,
+        customerEmail: getCustomerEmailForCoupon(),
+      });
+      if (reqId !== validationSeqRef.current) return;
 
-    if (res.valid) {
-      setActiveCoupon(res.coupon?.code || code.trim().toUpperCase());
-      setDiscountAmount(res.discountAmount);
-      setPromoCode(res.coupon?.code || code.trim().toUpperCase());
-      setPromoError('');
-    } else {
-      setActiveCoupon(null);
-      setDiscountAmount(0);
-      setPromoError(res.message);
+      if (res.valid) {
+        const finalCode = res.coupon?.code || cleaned;
+        setActiveCoupon(finalCode);
+        setDiscountAmount(res.discountAmount);
+        setPromoCode(finalCode);
+        setPromoError('');
+        onAppliedCouponChange?.(finalCode);
+      } else {
+        setActiveCoupon(null);
+        setDiscountAmount(0);
+        setPromoError(res.message);
+        onAppliedCouponChange?.(null);
+      }
+    } finally {
+      if (reqId === validationSeqRef.current) {
+        setIsApplyingCoupon(false);
+      }
     }
   };
 
+  // Sync incoming coupon from Welcome Offer / CartView / App
+  useEffect(() => {
+    const incoming = (propCoupon || '').trim().toUpperCase();
+    if (incoming && subtotal > 0 && incoming !== activeCoupon) {
+      applyCoupon(incoming);
+    } else if (!incoming && activeCoupon) {
+      setActiveCoupon(null);
+      setDiscountAmount(0);
+      setPromoCode('');
+      setPromoError('');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propCoupon, isOpen]);
+
+  // Recalculate and re-verify coupon eligibility whenever subtotal changes
+  useEffect(() => {
+    if (activeCoupon && subtotal > 0) {
+      applyCoupon(activeCoupon);
+    } else if (subtotal === 0 && activeCoupon) {
+      setDiscountAmount(0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal]);
+
+  if (!isOpen) return null;
+
+  const tierDiscount = !activeCoupon && subtotal > 30000 ? Math.round(subtotal * 0.1) : 0;
+  const discount = activeCoupon ? discountAmount : tierDiscount;
+  const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 250;
+  const total = Math.max(0, subtotal - discount + shippingFee);
+  const totalQuantity = items.reduce((s, i) => s + i.quantity, 0);
+
   const handleCouponSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!promoCode.trim()) return;
+    if (!promoCode.trim() || isApplyingCoupon) return;
     applyCoupon(promoCode);
   };
 
   const handleRemoveCoupon = () => {
+    validationSeqRef.current += 1;
     setActiveCoupon(null);
     setDiscountAmount(0);
     setPromoCode('');
     setPromoError('');
+    onAppliedCouponChange?.(null);
   };
 
   return (
@@ -293,10 +351,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     />
                     <button
                       type="submit"
-                      disabled={!promoCode.trim()}
+                      disabled={!promoCode.trim() || isApplyingCoupon}
                       className="px-4 h-8 rounded-lg bg-[#1A1715] hover:bg-black disabled:bg-[#EAE3DC] disabled:text-[#8C827A] text-white text-[10.5px] font-sans font-semibold tracking-[0.1em] uppercase transition-colors shrink-0 cursor-pointer disabled:cursor-not-allowed"
                     >
-                      Apply
+                      {isApplyingCoupon ? 'Checking...' : 'Apply'}
                     </button>
                   </form>
                   {promoError && (
@@ -317,7 +375,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
               {discount > 0 && (
                 <div className="flex justify-between items-center text-emerald-700 font-medium">
-                  <span className="text-[11.5px] tracking-wide">Discount {activeCoupon ? `(${activeCoupon})` : ''}</span>
+                  <span className="text-[11.5px] tracking-wide">
+                    {activeCoupon ? `Discount (${activeCoupon})` : 'VIP Privilege (10% above ₹30,000)'}
+                  </span>
                   <span className="font-semibold text-[13.5px]">
                     -₹{discount.toLocaleString('en-IN')}
                   </span>
@@ -327,7 +387,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="flex justify-between items-center text-[#7A726B]">
                 <span className="text-[11.5px] tracking-wide">Shipping</span>
                 <span className="font-medium text-[#1A1715] text-[12.5px]">
-                  {subtotal >= FREE_SHIPPING_THRESHOLD ? 'Complimentary' : 'Calculated at checkout'}
+                  {shippingFee === 0 ? 'Complimentary' : `₹${shippingFee}`}
                 </span>
               </div>
 

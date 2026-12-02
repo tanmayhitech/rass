@@ -123,6 +123,7 @@ class PaymentService {
         action: 'create_razorpay_order',
         orderId: params.orderId,
         amount: params.amount,
+        orderToken: orderService.getOrderToken(params.orderId),
       }),
     });
     const json = await resp.json().catch(() => null);
