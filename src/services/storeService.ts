@@ -2,6 +2,7 @@ import { broadcastCatalogChange } from './realtimeSync';
 import { authService } from './authService';
 import { 
   Product, 
+  ProductGalleryImage,
   ProductVariant, 
   InventoryMovement, 
   ProductStatus, 
@@ -1258,11 +1259,29 @@ class StoreService {
     }
     if (!remoteProducts || !remoteProducts.length) return;
 
-      const { data: remoteImages } = await supabase.from('product_images').select('*').eq('is_primary', true);
+      const { data: remoteImages } = await supabase
+        .from('product_images')
+        .select('*')
+        .order('is_primary', { ascending: false })
+        .order('display_order', { ascending: true });
       const imageMap = new Map<string, { image_url: string; clean_image_url?: string }>();
+      const galleryMap = new Map<string, ProductGalleryImage[]>();
       if (remoteImages) {
         for (const img of remoteImages) {
-          imageMap.set(img.product_id, { image_url: img.image_url, clean_image_url: img.clean_image_url });
+          if (!imageMap.has(img.product_id) || img.is_primary) {
+            imageMap.set(img.product_id, { image_url: img.image_url, clean_image_url: img.clean_image_url });
+          }
+          if (!galleryMap.has(img.product_id)) galleryMap.set(img.product_id, []);
+          const existingList = galleryMap.get(img.product_id)!;
+          if (img.image_url && !existingList.some((g) => g.url === img.image_url)) {
+            existingList.push({
+              url: img.image_url,
+              cleanUrl: img.clean_image_url || img.image_url,
+              altText: String(img.alt_text || '').trim(),
+              displayOrder: Number(img.display_order) || 0,
+              isPrimary: Boolean(img.is_primary),
+            });
+          }
         }
       }
 
@@ -1284,26 +1303,35 @@ class StoreService {
       }
 
       const variantMap = new Map<string, ProductVariant[]>();
+      const syncedActiveVariants: ProductVariant[] = [];
       if (remoteVariants) {
         for (const v of remoteVariants) {
+          const isVarActive = v.is_active !== false;
+          if (!isVarActive) continue;
           if (!variantMap.has(v.product_id)) {
             variantMap.set(v.product_id, []);
           }
           const invInfo = invMap.get(v.id);
           const stock = invInfo?.available ?? 0;
-          variantMap.get(v.product_id)!.push({
+          const parsedVar: ProductVariant = {
             id: v.id,
             productId: v.product_id,
             sku: v.sku,
             variantName: v.variant_name || 'Standard',
             optionType: v.option_type || 'Standard',
             optionValue: v.option_value || 'Standard',
-            isActive: v.is_active !== false,
-            stockQuantity: stock,
-            reservedQuantity: invInfo?.reserved ?? 0,
+            ...(v.price_override != null ? { priceOverride: Number(v.price_override) } : {}),
+            isActive: isVarActive,
+            stockQuantity: Math.min(stock, 25),
+            reservedQuantity: 0,
             lowStockThreshold: 3,
-          });
+          };
+          variantMap.get(v.product_id)!.push(parsedVar);
+          syncedActiveVariants.push(parsedVar);
         }
+      }
+      if (syncedActiveVariants.length > 0) {
+        this.variants = syncedActiveVariants;
       }
 
       const remoteIds = new Set(remoteProducts.map((p) => p.id));
@@ -1316,6 +1344,10 @@ class StoreService {
         const totalStock = attachedVariants.length > 0
           ? attachedVariants.reduce((sum, v) => sum + v.stockQuantity, 0)
           : 0;
+        const galleryItems = galleryMap.get(remote.id) || [];
+        const imgInfo = imageMap.get(remote.id);
+        const primaryUrl = imgInfo?.image_url || galleryItems[0]?.url;
+        const extraUrls = primaryUrl ? galleryItems.map((g) => g.url).filter((u) => u && u !== primaryUrl) : [];
 
         const existingIdx = this.products.findIndex((p) => p.id === remote.id);
         if (existingIdx !== -1) {
@@ -1323,27 +1355,23 @@ class StoreService {
           const newPrice = Number(remote.base_price) || current.price;
           const newStatus = (remote.status || current.status) as ProductStatus;
           const newInStock = newStatus === 'published' && totalStock > 0;
+          const exposedTotal = Math.min(totalStock, 25);
 
-          if (
-            current.price !== newPrice ||
-            current.stockCount !== totalStock ||
-            current.status !== newStatus ||
-            current.inStock !== newInStock
-          ) {
-            this.products[existingIdx] = {
-              ...current,
-              price: newPrice,
-              stockCount: totalStock,
-              status: newStatus,
-              inStock: newInStock,
-              variants: attachedVariants.length > 0 ? attachedVariants : current.variants,
-              updatedAt: remote.updated_at || current.updatedAt,
-            };
-            stateChanged = true;
-          }
+          this.products[existingIdx] = {
+            ...current,
+            price: newPrice,
+            stockCount: exposedTotal,
+            status: newStatus,
+            inStock: newInStock,
+            variants: attachedVariants,
+            ...(primaryUrl ? { image: primaryUrl, cleanImage: imgInfo?.clean_image_url || primaryUrl } : {}),
+            additionalImages: extraUrls.length > 0 ? extraUrls : undefined,
+            galleryImages: galleryItems.length > 0 ? galleryItems : undefined,
+            updatedAt: remote.updated_at || current.updatedAt,
+          };
+          stateChanged = true;
         } else if (remote.id.startsWith('rass-prod-')) {
           const category = (remote.category_id || 'western') as ProductCategory;
-          const imgInfo = imageMap.get(remote.id);
           const primarySku = attachedVariants[0]?.sku || `RASS-SKU-${remote.id.toUpperCase()}`;
 
           const newProduct: Product = {
@@ -1356,8 +1384,10 @@ class StoreService {
             price: Number(remote.base_price) || 0,
             originalPrice: remote.compare_at_price ? Number(remote.compare_at_price) : undefined,
             costPrice: remote.cost_price ? Number(remote.cost_price) : undefined,
-            image: imgInfo?.image_url || '/images/western/scarlet-bee-necklace.png',
-            cleanImage: imgInfo?.clean_image_url || imgInfo?.image_url || '/images/western/scarlet-bee-necklace.png',
+            image: primaryUrl || '/images/western/scarlet-bee-necklace.png',
+            cleanImage: imgInfo?.clean_image_url || primaryUrl || '/images/western/scarlet-bee-necklace.png',
+            ...(extraUrls.length > 0 ? { additionalImages: extraUrls } : {}),
+            ...(galleryItems.length > 0 ? { galleryImages: galleryItems } : {}),
             description: remote.short_description || remote.long_description || '',
             details: Array.isArray(remote.details) ? remote.details : [],
             metal: remote.metal_type || '18k Gold Vermeil',
@@ -1368,7 +1398,7 @@ class StoreService {
             inStock: remote.status === 'published' && totalStock > 0,
             status: (remote.status || 'published') as ProductStatus,
             variants: attachedVariants,
-            stockCount: totalStock,
+            stockCount: Math.min(totalStock, 25),
             lowStockThreshold: 3,
             createdAt: remote.created_at || new Date().toISOString(),
             updatedAt: remote.updated_at || new Date().toISOString(),
@@ -1412,7 +1442,12 @@ class StoreService {
     costPrice?: number;
     image: string;
     cleanImage?: string;
+    additionalImages?: string[];
+    galleryImages?: ProductGalleryImage[];
+    newlyUploadedUrls?: string[];
     description: string;
+    seoTitle?: string;
+    seoDescription?: string;
     details: string[];
     metal: string;
     gemstones: string;
@@ -1449,7 +1484,12 @@ class StoreService {
     costPrice?: number;
     image: string;
     cleanImage?: string;
+    additionalImages?: string[];
+    galleryImages?: ProductGalleryImage[];
+    newlyUploadedUrls?: string[];
     description: string;
+    seoTitle?: string;
+    seoDescription?: string;
     details: string[];
     metal: string;
     gemstones: string;
@@ -1473,10 +1513,11 @@ class StoreService {
     if (!data.name.trim()) throw new Error('Product title is required.');
     if (data.price <= 0) throw new Error('Valid price greater than ₹0 is required.');
 
-    const newId = `rass-prod-${Date.now().toString(36)}`;
+    const entropy = Math.random().toString(36).slice(2, 6);
+    const newId = `rass-prod-${Date.now().toString(36)}-${entropy}`;
     const baseSlug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || newId;
     const slugTaken = this.products.some((p) => p.slug === baseSlug);
-    const slug = slugTaken ? `${baseSlug}-${newId.slice(-4)}` : baseSlug;
+    const slug = slugTaken ? `${baseSlug}-${newId.slice(-5).toLowerCase()}` : baseSlug;
     const stockQty = data.initialStock ?? 10;
     const threshold = data.lowStockThreshold ?? 3;
 
@@ -1495,6 +1536,14 @@ class StoreService {
       lowStockThreshold: threshold,
     };
 
+    const primaryUrl = data.image || '/images/cat_rings.png';
+    const galleryImages = Array.isArray(data.galleryImages) && data.galleryImages.length > 0
+      ? data.galleryImages
+      : undefined;
+    const additionalImages = Array.isArray(data.additionalImages) && data.additionalImages.length > 0
+      ? data.additionalImages.filter((u) => u && u !== primaryUrl)
+      : (galleryImages ? galleryImages.map((g) => g.url).filter((u) => u && u !== primaryUrl) : undefined);
+
     const newProduct: Product = {
       id: newId,
       name: data.name.trim(),
@@ -1505,16 +1554,20 @@ class StoreService {
       price: data.price,
       originalPrice: data.originalPrice,
       costPrice: data.costPrice || Math.round(data.price * 0.45),
-      image: data.image || '/images/cat_rings.png',
-      cleanImage: data.cleanImage || data.image || '/images/clean_cat_rings.png',
+      image: primaryUrl,
+      cleanImage: data.cleanImage || primaryUrl || '/images/clean_cat_rings.png',
+      ...(additionalImages && additionalImages.length > 0 ? { additionalImages } : {}),
+      ...(galleryImages ? { galleryImages } : {}),
       description: data.description,
+      ...(data.seoTitle?.trim() ? { seoTitle: data.seoTitle.trim() } : {}),
+      ...(data.seoDescription?.trim() ? { seoDescription: data.seoDescription.trim() } : {}),
       details: data.details,
       metal: data.metal,
       gemstones: data.gemstones,
       dimensions: data.dimensions,
       weight: data.weight,
       sku: data.sku.trim().toUpperCase(),
-      inStock: stockQty > 0,
+      inStock: (data.status || 'published') === 'published' && stockQty > 0,
       isBestseller: Boolean(data.isBestseller),
       isNew: Boolean(data.isNew),
       status: data.status || 'published',
@@ -1531,7 +1584,7 @@ class StoreService {
     // Initial movement
     if (stockQty > 0) {
       this.movements.unshift({
-        id: `mov-${Date.now()}`,
+        id: `mov-${Date.now()}-${entropy}`,
         variantId,
         productTitle: newProduct.name,
         sku: newVariant.sku,
@@ -1556,11 +1609,21 @@ class StoreService {
             headers,
             body: JSON.stringify({
               action: 'create_product',
-              product: newProduct,
+              product: {
+                ...newProduct,
+                ...(Array.isArray(data.newlyUploadedUrls) && data.newlyUploadedUrls.length > 0
+                  ? { newlyUploadedUrls: data.newlyUploadedUrls }
+                  : {}),
+              },
             }),
           });
           const apiJson = await apiResp.json().catch(() => null);
           if (apiResp.ok && apiJson?.success) {
+            if (apiJson.slug && apiJson.slug !== newProduct.slug) {
+              newProduct.slug = apiJson.slug;
+              this.saveState();
+              this.notifyListeners();
+            }
             console.log('[StoreService] Product successfully synced to Supabase via serverless API');
             await broadcastCatalogChange();
             data.onSyncSuccess?.();
@@ -1589,7 +1652,7 @@ class StoreService {
 
   public updateProduct(
     id: string,
-    updates: Partial<Product> & { _syncImages?: boolean },
+    updates: Partial<Product> & { _syncImages?: boolean; newlyUploadedUrls?: string[] },
     callbacks?: { onSyncSuccess?: (updated: Product) => void; onSyncError?: (msg: string) => void }
   ): Product {
     const index = this.products.findIndex((p) => p.id === id);
@@ -1598,16 +1661,19 @@ class StoreService {
     }
 
     const current = this.products[index];
+    const { newlyUploadedUrls, ...cleanUpdates } = updates;
     const updated: Product = {
       ...current,
-      ...updates,
+      ...cleanUpdates,
       updatedAt: new Date().toISOString(),
     };
 
-    // If title changed, update slug
+    // If title changed, update slug cleanly
     if (updates.name && updates.name !== current.name) {
       updated.title = updates.name;
-      updated.slug = updates.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      const baseSlug = updates.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || id;
+      const slugTaken = this.products.some((p) => p.id !== id && p.slug === baseSlug);
+      updated.slug = slugTaken ? `${baseSlug}-${id.slice(-5).toLowerCase()}` : baseSlug;
     }
 
     this.products[index] = updated;
@@ -1620,13 +1686,27 @@ class StoreService {
           headers,
           body: JSON.stringify({
             action: 'update_product',
-            product: updated,
+            product: {
+              ...updated,
+              ...(Array.isArray(newlyUploadedUrls) && newlyUploadedUrls.length > 0
+                ? { newlyUploadedUrls }
+                : {}),
+            },
           }),
         })
       )
         .then(async (resp) => {
           const json = await resp.json().catch(() => null);
           if (!resp.ok || !json?.success) throw new Error(json?.message || `HTTP ${resp.status}`);
+          if (json.slug && json.slug !== updated.slug) {
+            const idx = this.products.findIndex((p) => p.id === id);
+            if (idx !== -1) {
+              this.products[idx] = { ...this.products[idx], slug: json.slug };
+              updated.slug = json.slug;
+              this.saveState();
+              this.notifyListeners();
+            }
+          }
           broadcastCatalogChange();
           callbacks?.onSyncSuccess?.(updated);
         })
@@ -1652,7 +1732,7 @@ class StoreService {
 
   public async updateProductAsync(
     id: string,
-    updates: Partial<Product> & { _syncImages?: boolean }
+    updates: Partial<Product> & { _syncImages?: boolean; newlyUploadedUrls?: string[] }
   ): Promise<Product> {
     let resolveCloud!: (p: Product) => void;
     let rejectCloud!: (err: Error) => void;
@@ -1665,6 +1745,41 @@ class StoreService {
       onSyncError: (msg) => rejectCloud(new Error(msg)),
     });
     return cloudPromise;
+  }
+
+  public async saveProductVariantsAsync(
+    productId: string,
+    variants: Array<{
+      id?: string;
+      sku: string;
+      variantName: string;
+      optionType: string;
+      optionValue: string;
+      priceOverride?: number | null;
+      stockQuantity: number;
+      lowStockThreshold: number;
+      isActive: boolean;
+    }>
+  ): Promise<void> {
+    if (typeof window === 'undefined' || !window.location?.host) {
+      throw new Error('Variant management requires an active backend connection.');
+    }
+    const headers = await authService.getAuthHeaders();
+    const resp = await fetch('/api/catalog', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        action: 'save_variants',
+        productId,
+        variants,
+      }),
+    });
+    const json = await resp.json().catch(() => null);
+    if (!resp.ok || !json?.success) {
+      throw new Error(json?.message || `Failed to save variants (HTTP ${resp.status})`);
+    }
+    await this.syncWithSupabase();
+    await broadcastCatalogChange();
   }
 
   public setProductStatus(
@@ -1817,7 +1932,9 @@ class StoreService {
     const previousProductInStock = product?.inStock;
     if (product) {
       const allProductVariants = this.variants.filter((v) => v.productId === product.id);
-      const totalStock = allProductVariants.reduce((sum, v) => sum + v.stockQuantity, 0);
+      const totalStock = allProductVariants
+        .filter((v) => v.isActive !== false)
+        .reduce((sum, v) => sum + Math.max(0, v.stockQuantity), 0);
       product.stockCount = totalStock;
       product.inStock = totalStock > 0 && product.status === 'published';
       product.variants = allProductVariants;

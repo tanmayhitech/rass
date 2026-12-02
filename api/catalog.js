@@ -8,6 +8,7 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE
 const ADMIN_ONLY_ACTIONS = new Set([
   'update_product',
   'create_product',
+  'save_variants',
   'update_status',
   'delete_product',
   'adjust_stock',
@@ -27,6 +28,110 @@ const ADMIN_ONLY_ACTIONS = new Set([
 ]);
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function slugifyProductTitle(text, fallback = 'product') {
+  const clean = String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+  return clean || String(fallback || 'product').toLowerCase();
+}
+
+function isMissingFunctionRpc(err) {
+  if (!err) return false;
+  return (
+    err.code === 'PGRST202' ||
+    err.code === '42883' ||
+    String(err.message || '').toLowerCase().includes('could not find the function')
+  );
+}
+
+function buildNormalizedImageRows(product) {
+  const title = (product?.name || product?.title || product?.id || 'Jewellery Design').trim();
+  const candidates = [];
+
+  if (Array.isArray(product?.galleryImages) && product.galleryImages.length > 0) {
+    const sorted = [...product.galleryImages].sort((a, b) => {
+      if (Boolean(a?.isPrimary) !== Boolean(b?.isPrimary)) return a?.isPrimary ? -1 : 1;
+      return (Number(a?.displayOrder) || 0) - (Number(b?.displayOrder) || 0);
+    });
+    for (const item of sorted) {
+      const url = String(item?.url || item?.imageUrl || '').trim();
+      if (!url) continue;
+      candidates.push({
+        url,
+        cleanUrl: String(item?.cleanUrl || url).trim() || url,
+        altText: String(item?.altText || '').trim(),
+        isPrimary: Boolean(item?.isPrimary),
+      });
+    }
+  } else {
+    const primaryUrl = String(product?.image || '').trim();
+    if (primaryUrl) {
+      candidates.push({
+        url: primaryUrl,
+        cleanUrl: String(product?.cleanImage || primaryUrl).trim() || primaryUrl,
+        altText: '',
+        isPrimary: true,
+      });
+    }
+    if (Array.isArray(product?.additionalImages)) {
+      for (const rawUrl of product.additionalImages) {
+        const u = String(rawUrl || '').trim();
+        if (u) candidates.push({ url: u, cleanUrl: u, altText: '', isPrimary: false });
+      }
+    }
+  }
+
+  const deduped = [];
+  const seen = new Set();
+  for (const c of candidates) {
+    if (seen.has(c.url)) continue;
+    seen.add(c.url);
+    deduped.push(c);
+  }
+
+  let primaryAssigned = false;
+  const normalized = deduped.map((c, idx) => {
+    const isPrim = !primaryAssigned && (c.isPrimary || idx === 0);
+    if (isPrim) primaryAssigned = true;
+    return {
+      image_url: c.url,
+      clean_image_url: c.cleanUrl || c.url,
+      alt_text: c.altText || (isPrim ? title : `${title} — Angle ${idx + 1}`),
+      display_order: idx,
+      is_primary: isPrim,
+    };
+  });
+
+  if (normalized.length > 0 && !normalized.some((r) => r.is_primary)) {
+    normalized[0].is_primary = true;
+  }
+  return normalized;
+}
+
+async function cleanupUploadedStorageUrls(supabase, urls) {
+  if (!Array.isArray(urls) || urls.length === 0) return;
+  const marker = '/storage/v1/object/public/product-images/';
+  const relPaths = Array.from(
+    new Set(
+      urls
+        .map((u) => {
+          const s = String(u || '').trim();
+          const idx = s.indexOf(marker);
+          if (idx === -1) return '';
+          return s.slice(idx + marker.length).split('?')[0].replace(/^\/+/, '');
+        })
+        .filter((rel) => rel && /^(products|catalog|uploads)\/[a-zA-Z0-9._-]+$/.test(rel))
+    )
+  ).slice(0, 20);
+
+  if (relPaths.length === 0) return;
+  const { error } = await supabase.storage.from('product-images').remove(relPaths);
+  if (error) {
+    console.warn('[CatalogAPI] Failed to remove orphaned storage uploads:', error.message);
+  }
+}
 
 async function validateCouponInDb(supabase, { code, subtotal, customerEmail }) {
   const formatted = String(code || '').trim().toUpperCase();
@@ -153,13 +258,28 @@ export default async function handler(req, res) {
       if (imgErr) throw new Error(`Product images fetch error: ${imgErr.message}`);
       const imageMap = new Map();
       const galleryMap = new Map();
+      const seenGalleryUrlByProduct = new Map();
       if (remoteImages) {
         for (const img of remoteImages) {
           if (!imageMap.has(img.product_id) || img.is_primary) {
             imageMap.set(img.product_id, { image_url: img.image_url, clean_image_url: img.clean_image_url });
           }
-          if (!galleryMap.has(img.product_id)) galleryMap.set(img.product_id, []);
-          if (img.image_url) galleryMap.get(img.product_id).push(img.image_url);
+          if (!galleryMap.has(img.product_id)) {
+            galleryMap.set(img.product_id, []);
+            seenGalleryUrlByProduct.set(img.product_id, new Set());
+          }
+          const url = String(img.image_url || '').trim();
+          const seenSet = seenGalleryUrlByProduct.get(img.product_id);
+          if (url && !seenSet.has(url)) {
+            seenSet.add(url);
+            galleryMap.get(img.product_id).push({
+              url,
+              cleanUrl: img.clean_image_url || url,
+              altText: String(img.alt_text || '').trim(),
+              displayOrder: Number(img.display_order) || 0,
+              isPrimary: Boolean(img.is_primary),
+            });
+          }
         }
       }
 
@@ -223,8 +343,9 @@ export default async function handler(req, res) {
         const exposedStockCount = isAdminCaller ? rawAvailableStock : Math.min(rawAvailableStock, 25);
         const primarySku = activeVariants[0]?.sku || attachedVariants[0]?.sku || `RASS-SKU-${remote.id.toUpperCase()}`;
         const imgInfo = imageMap.get(remote.id);
-        const primaryUrl = imgInfo?.image_url || '/images/western/scarlet-bee-necklace.png';
-        const extraUrls = (galleryMap.get(remote.id) || []).filter((u) => u && u !== primaryUrl);
+        const galleryItems = galleryMap.get(remote.id) || [];
+        const primaryUrl = imgInfo?.image_url || galleryItems[0]?.url || '/images/western/scarlet-bee-necklace.png';
+        const extraUrls = galleryItems.map((g) => g.url).filter((u) => u && u !== primaryUrl);
 
         return {
           id: remote.id,
@@ -239,7 +360,10 @@ export default async function handler(req, res) {
           image: primaryUrl,
           cleanImage: imgInfo?.clean_image_url || primaryUrl,
           ...(extraUrls.length > 0 ? { additionalImages: extraUrls } : {}),
+          ...(galleryItems.length > 0 ? { galleryImages: galleryItems } : {}),
           description: remote.short_description || remote.long_description || '',
+          ...(remote.seo_title ? { seoTitle: remote.seo_title } : {}),
+          ...(remote.seo_description ? { seoDescription: remote.seo_description } : {}),
           details: Array.isArray(remote.details) ? remote.details : [],
           metal: remote.metal_type || '18k Gold Vermeil',
           gemstones: remote.gemstones || '',
@@ -267,8 +391,9 @@ export default async function handler(req, res) {
       }
 
       const pId = product.id;
+      const trimmedTitle = (product.name || product.title || '').trim();
       const dbUpdates = {
-        title: (product.name || product.title || '').trim(),
+        title: trimmedTitle,
         base_price: Number(product.price) || 0,
         compare_at_price: product.originalPrice ? Number(product.originalPrice) : null,
         short_description: product.description || '',
@@ -281,88 +406,79 @@ export default async function handler(req, res) {
         status: product.status || 'published',
         updated_at: new Date().toISOString(),
       };
+      if (product.slug && String(product.slug).trim()) {
+        dbUpdates.slug = slugifyProductTitle(product.slug, pId);
+      }
       if (product.costPrice !== undefined) {
         dbUpdates.cost_price = Number(product.costPrice) || Math.round((Number(product.price) || 0) * 0.45);
       }
       if (product.category) dbUpdates.category_id = product.category;
       if (product.isBestseller !== undefined) dbUpdates.is_bestseller = Boolean(product.isBestseller);
       if (product.isNew !== undefined) dbUpdates.is_new = Boolean(product.isNew);
+      if (product.seoTitle !== undefined) dbUpdates.seo_title = String(product.seoTitle || '').trim() || null;
+      if (product.seoDescription !== undefined) dbUpdates.seo_description = String(product.seoDescription || '').trim() || null;
 
-      const { error: updErr } = await supabase.from('products').update(dbUpdates).eq('id', pId);
-      if (updErr) throw new Error(`Product update error: ${updErr.message}`);
+      const imageRows = product._syncImages ? buildNormalizedImageRows(product) : [];
+      const shouldSyncImages = Boolean(product._syncImages);
 
-      // Sync primary/additional images only when explicitly requested by product edit form
-      if (product._syncImages && product.image) {
-        const { error: delImgErr } = await supabase.from('product_images').delete().eq('product_id', pId);
-        if (delImgErr) throw new Error(`Product image reset error: ${delImgErr.message}`);
-        const extras = Array.isArray(product.additionalImages)
-          ? product.additionalImages.filter((u) => u && u !== product.image)
-          : [];
-        const imgRows = [
-          {
-            product_id: pId,
-            image_url: product.image,
-            clean_image_url: product.cleanImage || product.image,
-            alt_text: dbUpdates.title || pId,
-            display_order: 0,
-            is_primary: true,
-          },
-          ...extras.map((url, idx) => ({
-            product_id: pId,
-            image_url: url,
-            clean_image_url: url,
-            alt_text: `${dbUpdates.title || pId} view ${idx + 2}`,
-            display_order: idx + 1,
-            is_primary: false,
-          })),
-        ];
-        const { error: insImgErr } = await supabase.from('product_images').insert(imgRows);
-        if (insImgErr) throw new Error(`Product image update error: ${insImgErr.message}`);
+      const { data: atomicUpdRes, error: atomicUpdErr } = await supabase.rpc('update_product_atomic', {
+        p_product_id: pId,
+        p_updates: dbUpdates,
+        p_sync_images: shouldSyncImages,
+        p_images: imageRows,
+      });
+
+      if (atomicUpdErr) {
+        await cleanupUploadedStorageUrls(supabase, product.newlyUploadedUrls);
+        if (isMissingFunctionRpc(atomicUpdErr)) {
+          return res.status(503).json({
+            success: false,
+            message: 'Atomic product update is currently unavailable. Please apply the latest database migration.',
+          });
+        }
+        throw new Error(`Atomic product update failed: ${atomicUpdErr.message}`);
       }
 
-      return res.status(200).json({ success: true, message: 'Product updated successfully.' });
+      if (!atomicUpdRes || atomicUpdRes.success === false) {
+        await cleanupUploadedStorageUrls(supabase, product.newlyUploadedUrls);
+        return res.status(atomicUpdRes?.status || 400).json({
+          success: false,
+          message: atomicUpdRes?.message || 'Product update failed.',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Product updated successfully.',
+        slug: atomicUpdRes.slug || dbUpdates.slug || null,
+      });
     }
 
     if (action === 'create_product') {
-      if (!product || !product.id) {
+      const trimmedTitle = (product?.name || product?.title || '').trim();
+      if (!product || !product.id || !trimmedTitle) {
+        await cleanupUploadedStorageUrls(supabase, product?.newlyUploadedUrls);
         return res.status(400).json({ success: false, message: 'Invalid product payload.' });
       }
 
       const pId = product.id;
       const vId = product.variants?.[0]?.id || `var-${pId}-std`;
-      const stock = product.stockCount ?? 10;
-      const threshold = product.lowStockThreshold ?? 3;
+      const stock = Math.max(0, Number(product.stockCount ?? 10) || 0);
+      const threshold = Math.max(0, Number(product.lowStockThreshold ?? 3) || 0);
       const sku = (product.sku || `RASS-SKU-${pId}`).trim().toUpperCase();
+      const baseSlug = slugifyProductTitle(product.slug || trimmedTitle, pId);
+      const imageRows = buildNormalizedImageRows({ ...product, name: trimmedTitle, title: trimmedTitle });
 
-      let safeSlug = (product.slug || pId || '').trim().toLowerCase() || pId;
-      const { data: existingSlug } = await supabase
-        .from('products')
-        .select('id')
-        .eq('slug', safeSlug)
-        .neq('id', pId)
-        .maybeSingle();
-      if (existingSlug) {
-        safeSlug = `${safeSlug}-${String(pId).slice(-5).toLowerCase()}`;
-      }
-
-      const rollbackCreatedProduct = async () => {
-        await supabase.from('product_images').delete().eq('product_id', pId);
-        await supabase.from('inventory_items').delete().eq('variant_id', vId);
-        await supabase.from('product_variants').delete().eq('id', vId);
-        await supabase.from('products').delete().eq('id', pId);
-      };
-
-      // 1. Insert Product
-      const { error: pErr } = await supabase.from('products').upsert([{
+      const productPayload = {
         id: pId,
         category_id: product.category || 'western',
-        title: (product.name || product.title).trim(),
-        slug: safeSlug,
+        title: trimmedTitle,
+        slug: baseSlug,
         short_description: product.description || '',
         long_description: product.description || '',
-        base_price: product.price || 0,
-        compare_at_price: product.originalPrice || null,
-        cost_price: product.costPrice || Math.round((product.price || 0) * 0.45),
+        base_price: Number(product.price) || 0,
+        compare_at_price: product.originalPrice ? Number(product.originalPrice) : null,
+        cost_price: product.costPrice || Math.round((Number(product.price) || 0) * 0.45),
         metal_type: product.metal || '18k Gold Vermeil',
         gemstones: product.gemstones || '',
         dimensions: product.dimensions || '',
@@ -371,71 +487,131 @@ export default async function handler(req, res) {
         is_bestseller: Boolean(product.isBestseller),
         is_new: Boolean(product.isNew),
         status: product.status || 'published',
-        updated_at: new Date().toISOString(),
-      }]);
-
-      if (pErr) throw new Error(`Product upsert error: ${pErr.message}`);
-
-      // 2. Insert Default Variant (roll back product if it fails)
-      const { error: vErr } = await supabase.from('product_variants').upsert([{
+        ...(product.seoTitle ? { seo_title: String(product.seoTitle).trim() } : {}),
+        ...(product.seoDescription ? { seo_description: String(product.seoDescription).trim() } : {}),
+      };
+      const variantPayload = {
         id: vId,
-        product_id: pId,
         sku,
         variant_name: 'Standard',
         option_type: 'Standard',
         option_value: 'Standard',
         is_active: true,
-      }]);
-
-      if (vErr) {
-        await rollbackCreatedProduct();
-        throw new Error(`Variant upsert error: ${vErr.message}`);
-      }
-
-      // 3. Insert Inventory Item (roll back product & variant if it fails)
-      const { error: iErr } = await supabase.from('inventory_items').upsert([{
-        variant_id: vId,
+      };
+      const inventoryPayload = {
         quantity_on_hand: stock,
-        quantity_reserved: 0,
         low_stock_threshold: threshold,
-      }], { onConflict: 'variant_id' });
+      };
 
-      if (iErr) {
-        await rollbackCreatedProduct();
-        throw new Error(`Inventory upsert error: ${iErr.message}`);
-      }
+      const { data: atomicCreateRes, error: atomicCreateErr } = await supabase.rpc('create_product_atomic', {
+        p_product: productPayload,
+        p_variant: variantPayload,
+        p_inventory: inventoryPayload,
+        p_images: imageRows,
+      });
 
-      // 4. Insert Product Images (primary + optional additional gallery angles)
-      if (product.image) {
-        const extraImgs = Array.isArray(product.additionalImages)
-          ? product.additionalImages.filter((u) => u && u !== product.image)
-          : [];
-        const imgPayload = [
-          {
-            product_id: pId,
-            image_url: product.image,
-            clean_image_url: product.cleanImage || product.image,
-            alt_text: product.name || product.title,
-            display_order: 0,
-            is_primary: true,
-          },
-          ...extraImgs.map((url, idx) => ({
-            product_id: pId,
-            image_url: url,
-            clean_image_url: url,
-            alt_text: `${product.name || product.title} view ${idx + 2}`,
-            display_order: idx + 1,
-            is_primary: false,
-          })),
-        ];
-        const { error: imgErr } = await supabase.from('product_images').insert(imgPayload);
-        if (imgErr) {
-          await rollbackCreatedProduct();
-          throw new Error(`Product image insert error: ${imgErr.message}`);
+      if (atomicCreateErr) {
+        await cleanupUploadedStorageUrls(supabase, product.newlyUploadedUrls);
+        if (isMissingFunctionRpc(atomicCreateErr)) {
+          return res.status(503).json({
+            success: false,
+            message: 'Atomic product creation is currently unavailable. Please apply the latest database migration.',
+          });
         }
+        throw new Error(`Atomic product creation failed: ${atomicCreateErr.message}`);
       }
 
-      return res.status(200).json({ success: true, message: 'Product successfully saved to cloud database.', id: pId, slug: safeSlug });
+      if (!atomicCreateRes || atomicCreateRes.success === false) {
+        await cleanupUploadedStorageUrls(supabase, product.newlyUploadedUrls);
+        return res.status(atomicCreateRes?.status || 409).json({
+          success: false,
+          message: atomicCreateRes?.message || 'Product creation rejected.',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Product successfully saved to cloud database.',
+        id: pId,
+        slug: atomicCreateRes.slug || baseSlug,
+      });
+    }
+
+    if (action === 'save_variants') {
+      const { variants: rawVariants } = req.body || {};
+      if (!productId || !Array.isArray(rawVariants) || rawVariants.length === 0) {
+        return res.status(400).json({ success: false, message: 'Missing productId or variants list.' });
+      }
+
+      const seenSkus = new Set();
+      const normalizedVariants = [];
+      for (const v of rawVariants) {
+        const cleanSku = String(v?.sku || '').trim().toUpperCase();
+        const optVal = String(v?.optionValue || v?.variantName || 'Standard').trim() || 'Standard';
+        const optType = String(v?.optionType || 'Size').trim() || 'Size';
+        const varName = String(v?.variantName || optVal).trim() || optVal;
+        if (!cleanSku) {
+          return res.status(400).json({ success: false, message: 'Every variant must have a non-empty SKU.' });
+        }
+        if (seenSkus.has(cleanSku)) {
+          return res.status(400).json({ success: false, message: `Duplicate SKU "${cleanSku}" in submitted variants.` });
+        }
+        seenSkus.add(cleanSku);
+
+        const stockQty = Number(v?.stockQuantity ?? 0);
+        const lowThresh = Number(v?.lowStockThreshold ?? 3);
+        const rawOverride = v?.priceOverride;
+        const priceOverride =
+          rawOverride !== undefined && rawOverride !== null && String(rawOverride).trim() !== ''
+            ? Number(rawOverride)
+            : null;
+        if (!Number.isInteger(stockQty) || stockQty < 0 || !Number.isInteger(lowThresh) || lowThresh < 0) {
+          return res.status(400).json({ success: false, message: `Invalid stock or threshold for SKU "${cleanSku}".` });
+        }
+        if (priceOverride !== null && (!Number.isFinite(priceOverride) || priceOverride < 0)) {
+          return res.status(400).json({ success: false, message: `Invalid price override for SKU "${cleanSku}".` });
+        }
+
+        normalizedVariants.push({
+          ...(v?.id ? { id: String(v.id).trim() } : {}),
+          sku: cleanSku,
+          variant_name: varName,
+          option_type: optType,
+          option_value: optVal,
+          price_override: priceOverride,
+          is_active: v?.isActive !== false,
+          stock_quantity: stockQty,
+          low_stock_threshold: lowThresh,
+        });
+      }
+
+      if (!normalizedVariants.some((v) => v.is_active)) {
+        return res.status(400).json({ success: false, message: 'At least one variant must remain active.' });
+      }
+
+      const { data: varRpcRes, error: varRpcErr } = await supabase.rpc('save_product_variants_atomic', {
+        p_product_id: productId,
+        p_variants: normalizedVariants,
+      });
+
+      if (varRpcErr) {
+        if (isMissingFunctionRpc(varRpcErr)) {
+          return res.status(503).json({
+            success: false,
+            message: 'Atomic variant management is currently unavailable. Please apply the latest database migration.',
+          });
+        }
+        throw new Error(`Atomic variant save failed: ${varRpcErr.message}`);
+      }
+
+      if (!varRpcRes || varRpcRes.success === false) {
+        return res.status(varRpcRes?.status || 409).json({
+          success: false,
+          message: varRpcRes?.message || 'Failed to save variants.',
+        });
+      }
+
+      return res.status(200).json({ success: true, message: 'Product variants saved atomically.' });
     }
 
     if (action === 'update_status') {

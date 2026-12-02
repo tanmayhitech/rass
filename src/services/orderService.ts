@@ -403,10 +403,19 @@ class OrderService {
         throw new Error(`Security Violation: Product "${item.product.id}" does not exist in authoritative catalog.`);
       }
 
-      const resolvedVariant =
-        resolveProductVariant(canonical, item.variantId) ||
-        storeService.getVariants(canonical.id).find((v) => v.isActive !== false && (!item.variantId || v.id === item.variantId)) ||
-        storeService.getVariants(canonical.id)[0];
+      const canonicalVariants = canonical.variants && canonical.variants.length > 0
+        ? canonical.variants
+        : storeService.getVariants(canonical.id);
+      const activeCanonicalVariants = canonicalVariants.filter((v) => v.isActive !== false);
+      const resolvedVariant = item.variantId
+        ? activeCanonicalVariants.find((v) => v.id === item.variantId)
+        : resolveProductVariant({ ...canonical, variants: activeCanonicalVariants });
+
+      if (item.variantId && !resolvedVariant) {
+        throw new Error(
+          `Selected option for "${canonical.name}" is no longer available. Please re-select it before checking out.`
+        );
+      }
 
       const authoritativeUnitPrice =
         resolvedVariant && typeof resolvedVariant.priceOverride === 'number' && resolvedVariant.priceOverride >= 0

@@ -28,6 +28,14 @@ export interface ProductVariant {
   lowStockThreshold: number;
 }
 
+export interface ProductGalleryImage {
+  url: string;
+  cleanUrl?: string;
+  altText: string;
+  displayOrder: number;
+  isPrimary: boolean;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -41,7 +49,10 @@ export interface Product {
   image: string;
   cleanImage: string;
   additionalImages?: string[];
+  galleryImages?: ProductGalleryImage[];
   description: string;
+  seoTitle?: string;
+  seoDescription?: string;
   details: string[];
   metal: string;
   gemstones: string;
