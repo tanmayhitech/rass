@@ -379,7 +379,8 @@ class OrderService {
       throw new Error('Order creation aborted: cart cannot be empty.');
     }
 
-    const orderId = `RASS-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+    const uniqueTail = `${Date.now().toString(36).toUpperCase().slice(-3)}${Math.floor(10000 + Math.random() * 90000)}`;
+    const orderId = `RASS-ORD-${uniqueTail}`;
 
     // 1. Authoritative Line-Item Verification & Anti-Price-Tampering Defense
     const verifiedItems: CartItem[] = [];
@@ -482,7 +483,10 @@ class OrderService {
     verifiedDiscount = Math.max(0, Math.min(verifiedDiscount, verifiedSubtotal));
 
     // 4. Authoritative Shipping Fee Calculation
-    const verifiedShippingFee = verifiedSubtotal >= 3999 ? 0 : (typeof params.shippingFee === 'number' && params.shippingFee >= 0 ? params.shippingFee : 250);
+    const verifiedShippingFee =
+      verifiedCouponCode === 'TESTPAY' || verifiedSubtotal >= 3999
+        ? 0
+        : (typeof params.shippingFee === 'number' && params.shippingFee >= 0 ? params.shippingFee : 250);
 
     // 5. Authoritative Net Total Calculation
     const verifiedTax = typeof params.tax === 'number' && params.tax >= 0 ? params.tax : 0;

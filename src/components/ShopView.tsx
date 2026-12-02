@@ -27,7 +27,7 @@ interface ShopViewProps {
   onBackToHome: () => void;
 }
 
-type PriceTier = 'all' | 'under-18k' | '18k-25k' | 'above-25k';
+type PriceTier = 'all' | 'under-1k' | '1k-1500' | 'above-1500';
 type GemstoneFilter = 'all' | 'emerald' | 'pearl' | 'amethyst' | 'jade' | 'tourmaline';
 type SortOption = 'featured' | 'price-low' | 'price-high' | 'name-asc';
 
@@ -65,29 +65,39 @@ export const ShopView: React.FC<ShopViewProps> = ({
     };
   }, [mobileDrawerOpen]);
 
-  // Categories metadata
-  const categories: { id: ProductCategory | 'all'; label: string }[] = [
-    { id: 'all', label: 'All Collections' },
-    { id: 'jhumka', label: 'Jhumka' },
-    { id: 'tribal', label: 'Tribal Jewellery' },
-    { id: 'rings', label: 'Rings' },
-    { id: 'western', label: 'Western Jewellery' },
-    { id: 'kadas', label: 'Kadas' },
-    { id: 'accessories', label: 'Earpins & Bugadi' },
-    { id: 'toran', label: 'Toran' },
-    { id: 'earrings', label: 'Earrings' },
-    { id: 'necklaces', label: 'Necklaces' },
-    { id: 'kangan-sets', label: 'Kangan Sets' },
-    { id: 'kangna', label: 'Kangna' },
-    { id: 'bracelets', label: 'Bracelets' },
-  ];
+  // Categories metadata (preset order + any dynamic category present in products)
+  const categories = useMemo(() => {
+    const preset: { id: string; label: string }[] = [
+      { id: 'all', label: 'All Collections' },
+      { id: 'jhumka', label: 'Jhumka' },
+      { id: 'tribal', label: 'Tribal Jewellery' },
+      { id: 'rings', label: 'Rings' },
+      { id: 'western', label: 'Western Jewellery' },
+      { id: 'kadas', label: 'Kadas' },
+      { id: 'accessories', label: 'Earpins & Bugadi' },
+      { id: 'toran', label: 'Toran' },
+      { id: 'earrings', label: 'Earrings' },
+      { id: 'necklaces', label: 'Necklaces' },
+      { id: 'kangan-sets', label: 'Kangan Sets' },
+      { id: 'kangna', label: 'Kangna' },
+      { id: 'bracelets', label: 'Bracelets' },
+    ];
+    const knownIds = new Set(preset.map((c) => c.id));
+    products.forEach((p) => {
+      if (p.category && !knownIds.has(p.category)) {
+        knownIds.add(p.category);
+        preset.push({ id: p.category, label: p.categoryDisplay || p.category });
+      }
+    });
+    return preset as { id: ProductCategory | 'all'; label: string }[];
+  }, [products]);
 
-  // Price Tiers metadata
+  // Price Tiers metadata (calibrated to actual catalog prices)
   const priceTiers: { id: PriceTier; label: string }[] = [
     { id: 'all', label: 'All Prices' },
-    { id: 'under-18k', label: 'Under ₹18,000' },
-    { id: '18k-25k', label: '₹18,000 – ₹25,000' },
-    { id: 'above-25k', label: 'Above ₹25,000' },
+    { id: 'under-1k', label: 'Under ₹1,000' },
+    { id: '1k-1500', label: '₹1,000 – ₹1,500' },
+    { id: 'above-1500', label: 'Above ₹1,500' },
   ];
 
   // Gemstones metadata
@@ -137,9 +147,9 @@ export const ShopView: React.FC<ShopViewProps> = ({
       if (selectedCategory !== 'all') {
         if (product.category !== selectedCategory) return false;
       }
-      if (priceTier === 'under-18k' && product.price >= 18000) return false;
-      if (priceTier === '18k-25k' && (product.price < 18000 || product.price > 25000)) return false;
-      if (priceTier === 'above-25k' && product.price <= 25000) return false;
+      if (priceTier === 'under-1k' && product.price >= 1000) return false;
+      if (priceTier === '1k-1500' && (product.price < 1000 || product.price > 1500)) return false;
+      if (priceTier === 'above-1500' && product.price <= 1500) return false;
 
       if (selectedGemstone !== 'all') {
         const gem = product.gemstones.toLowerCase();

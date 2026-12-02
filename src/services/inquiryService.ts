@@ -1,4 +1,5 @@
 import { CustomerInquiry } from '../types';
+import { authService } from './authService';
 
 const STORAGE_KEY = 'rass_customer_inquiries';
 
@@ -16,25 +17,31 @@ class InquiryService {
       if (saved) {
         this.inquiries = JSON.parse(saved);
       } else {
-        // Initial sample inquiry for immediate demo & testing
-        this.inquiries = [
-          {
-            id: 'INQ-94821',
-            name: 'Priyanka Sharma',
-            email: 'priyanka.s@example.com',
-            phone: '+91 98765 43210',
-            subject: 'Custom Sizing for Basra Pearl Kada',
-            message: 'Hello, I loved the Basra Pearl kada in size 2.4. Could you let me know if custom sizing is possible for smaller wrists (approx 54mm)?',
-            createdAt: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
-            status: 'unread',
-            source: 'about_modal'
-          }
-        ];
-        this.saveToStorage();
+        this.inquiries = [];
       }
     } catch (e) {
       console.warn('[InquiryService] Failed to load inquiries from storage:', e);
       this.inquiries = [];
+    }
+  }
+
+  public async syncWithCloud(): Promise<void> {
+    if (typeof window === 'undefined' || !window.location?.host || !authService.isAuthenticated()) return;
+    try {
+      const headers = await authService.getAuthHeaders();
+      const resp = await fetch('/api/catalog', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'get_inquiries' }),
+      });
+      if (!resp.ok) return;
+      const json = await resp.json().catch(() => null);
+      if (json?.success && Array.isArray(json.inquiries)) {
+        this.inquiries = json.inquiries;
+        this.saveToStorage();
+      }
+    } catch (e) {
+      console.warn('[InquiryService] Cloud sync failed:', e);
     }
   }
 
@@ -64,7 +71,7 @@ class InquiryService {
     source?: 'about_modal' | 'help_view' | 'contact_form';
   }): CustomerInquiry {
     const newInquiry: CustomerInquiry = {
-      id: `INQ-${Math.floor(10000 + Math.random() * 90000)}`,
+      id: `INQ-${Date.now().toString(36).toUpperCase().slice(-4)}${Math.floor(100 + Math.random() * 900)}`,
       name: data.name,
       email: data.email,
       phone: data.phone || '',
@@ -77,6 +84,14 @@ class InquiryService {
 
     this.inquiries = [newInquiry, ...this.inquiries];
     this.saveToStorage();
+
+    if (typeof window !== 'undefined' && window.location?.host) {
+      fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'submit_inquiry', inquiry: newInquiry }),
+      }).catch((e) => console.warn('[InquiryService] Cloud inquiry submit failed:', e));
+    }
     return newInquiry;
   }
 
@@ -85,6 +100,17 @@ class InquiryService {
       inq.id === id ? { ...inq, status: 'read' as const } : inq
     );
     this.saveToStorage();
+    if (typeof window !== 'undefined' && window.location?.host && authService.isAuthenticated()) {
+      authService.getAuthHeaders()
+        .then((headers) =>
+          fetch('/api/catalog', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ action: 'update_inquiry', inquiryId: id, status: 'read' }),
+          })
+        )
+        .catch(() => {});
+    }
   }
 
   public markAsReplied(id: string): void {
@@ -92,11 +118,33 @@ class InquiryService {
       inq.id === id ? { ...inq, status: 'replied' as const } : inq
     );
     this.saveToStorage();
+    if (typeof window !== 'undefined' && window.location?.host && authService.isAuthenticated()) {
+      authService.getAuthHeaders()
+        .then((headers) =>
+          fetch('/api/catalog', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ action: 'update_inquiry', inquiryId: id, status: 'replied' }),
+          })
+        )
+        .catch(() => {});
+    }
   }
 
   public deleteInquiry(id: string): void {
     this.inquiries = this.inquiries.filter((inq) => inq.id !== id);
     this.saveToStorage();
+    if (typeof window !== 'undefined' && window.location?.host && authService.isAuthenticated()) {
+      authService.getAuthHeaders()
+        .then((headers) =>
+          fetch('/api/catalog', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ action: 'delete_inquiry', inquiryId: id }),
+          })
+        )
+        .catch(() => {});
+    }
   }
 
   public subscribe(listener: (inquiries: CustomerInquiry[]) => void): () => void {

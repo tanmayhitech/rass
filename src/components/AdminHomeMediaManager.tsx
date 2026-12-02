@@ -273,8 +273,14 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
   };
 
   // Toggle Visibility (Hide / Show)
-  const handleToggleVisibility = (item: HomeMediaItem) => {
+  const handleToggleVisibility = async (item: HomeMediaItem) => {
     const isNowVisible = homeMediaService.toggleVisibility(item.id);
+    const synced = await homeMediaService.pushToCloud();
+    if (!synced) {
+      homeMediaService.setVisibility(item.id, item.isVisible);
+      showToast(`Cloud sync failed for "${item.title}". Reverted.`, 'error');
+      return;
+    }
     if (isNowVisible) {
       showToast(`"${item.title}" is now visible on storefront homepage.`, 'success', true);
     } else {
@@ -283,17 +289,29 @@ export const AdminHomeMediaManager: React.FC<AdminHomeMediaManagerProps> = ({
   };
 
   // Reset to Default Image
-  const handleResetToDefault = (item: HomeMediaItem) => {
+  const handleResetToDefault = async (item: HomeMediaItem) => {
     if (window.confirm(`Reset "${item.title}" back to its original brand photography?`)) {
       homeMediaService.resetToDefault(item.id);
+      const synced = await homeMediaService.pushToCloud();
+      if (!synced) {
+        await homeMediaService.syncWithCloud().catch(() => {});
+        showToast(`Cloud sync failed while resetting "${item.title}".`, 'error');
+        return;
+      }
       showToast(`"${item.title}" restored to factory default image.`, 'info', true);
     }
   };
 
   // Reset All to Default
-  const handleResetAll = () => {
+  const handleResetAll = async () => {
     if (window.confirm('Are you sure you want to restore ALL homepage images back to original defaults?')) {
       homeMediaService.resetAllToDefault();
+      const synced = await homeMediaService.pushToCloud();
+      if (!synced) {
+        await homeMediaService.syncWithCloud().catch(() => {});
+        showToast('Cloud sync failed while resetting homepage media.', 'error');
+        return;
+      }
       showToast('All homepage media restored to factory defaults.', 'info', true);
     }
   };

@@ -504,9 +504,10 @@ class HomeMediaService {
     // If new image is a base64 data URL, upload to Supabase Cloud Storage BEFORE saving
     if (finalImageUrl.startsWith('data:')) {
       const uploadRes = await uploadImageToCloud(finalImageUrl, id, 'home-media');
-      if (uploadRes.success && uploadRes.publicUrl) {
-        finalImageUrl = uploadRes.publicUrl;
+      if (!uploadRes.success || !uploadRes.publicUrl) {
+        throw new Error('Failed to upload image to cloud storage.');
       }
+      finalImageUrl = uploadRes.publicUrl;
     }
 
     const current = this.mediaItems[index];
@@ -523,7 +524,12 @@ class HomeMediaService {
 
     this.mediaItems[index] = updated;
     this.saveToStorage();
-    await this.pushToCloud();
+    const pushed = await this.pushToCloud();
+    if (!pushed) {
+      this.mediaItems[index] = current;
+      this.saveToStorage();
+      throw new Error('Failed to sync homepage media update to cloud storage.');
+    }
 
     return updated;
   }

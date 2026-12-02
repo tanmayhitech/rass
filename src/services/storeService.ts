@@ -1177,9 +1177,12 @@ class StoreService {
     // 1. Primary: Pull authoritative catalog via serverless API (service-role backed)
     let apiUnavailableForLocalDev = false;
     if (typeof window !== 'undefined' && window.location?.host) {
+      const headers = authService.isAuthenticated()
+        ? await authService.getAuthHeaders()
+        : { 'Content-Type': 'application/json' };
       const resp = await fetch('/api/catalog', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ action: 'get_catalog' }),
       });
 
@@ -1268,10 +1271,15 @@ class StoreService {
       const { data: remoteInventory, error: invErr } = await supabase.from('inventory_items').select('*');
       if (invErr) throw new Error(`Inventory sync failed: ${invErr.message}`);
 
-      const invMap = new Map<string, number>();
+      const invMap = new Map<string, { available: number; reserved: number }>();
       if (remoteInventory) {
         for (const inv of remoteInventory) {
-          invMap.set(inv.variant_id, inv.quantity_on_hand ?? 0);
+          const onHand = Number(inv.quantity_on_hand) || 0;
+          const reserved = Math.max(0, Number(inv.quantity_reserved) || 0);
+          invMap.set(inv.variant_id, {
+            available: Math.max(0, onHand - reserved),
+            reserved,
+          });
         }
       }
 
@@ -1281,7 +1289,8 @@ class StoreService {
           if (!variantMap.has(v.product_id)) {
             variantMap.set(v.product_id, []);
           }
-          const stock = invMap.get(v.id) ?? 0;
+          const invInfo = invMap.get(v.id);
+          const stock = invInfo?.available ?? 0;
           variantMap.get(v.product_id)!.push({
             id: v.id,
             productId: v.product_id,
@@ -1291,7 +1300,7 @@ class StoreService {
             optionValue: v.option_value || 'Standard',
             isActive: v.is_active !== false,
             stockQuantity: stock,
-            reservedQuantity: 0,
+            reservedQuantity: invInfo?.reserved ?? 0,
             lowStockThreshold: 3,
           });
         }
@@ -1303,7 +1312,7 @@ class StoreService {
       for (const remote of remoteProducts) {
         if (DEPRECATED_LEGACY_IDS.has(remote.id) || remote.id.startsWith('rass-seed-')) continue;
 
-        const attachedVariants = variantMap.get(remote.id) || [];
+        const attachedVariants = (variantMap.get(remote.id) || []).filter((v) => v.isActive !== false);
         const totalStock = attachedVariants.length > 0
           ? attachedVariants.reduce((sum, v) => sum + v.stockQuantity, 0)
           : 0;
@@ -1465,7 +1474,9 @@ class StoreService {
     if (data.price <= 0) throw new Error('Valid price greater than ₹0 is required.');
 
     const newId = `rass-prod-${Date.now().toString(36)}`;
-    const slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const baseSlug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || newId;
+    const slugTaken = this.products.some((p) => p.slug === baseSlug);
+    const slug = slugTaken ? `${baseSlug}-${newId.slice(-4)}` : baseSlug;
     const stockQty = data.initialStock ?? 10;
     const threshold = data.lowStockThreshold ?? 3;
 
@@ -1578,7 +1589,7 @@ class StoreService {
 
   public updateProduct(
     id: string,
-    updates: Partial<Product>,
+    updates: Partial<Product> & { _syncImages?: boolean },
     callbacks?: { onSyncSuccess?: (updated: Product) => void; onSyncError?: (msg: string) => void }
   ): Product {
     const index = this.products.findIndex((p) => p.id === id);
@@ -1637,6 +1648,23 @@ class StoreService {
 
     this.notifyListeners();
     return updated;
+  }
+
+  public async updateProductAsync(
+    id: string,
+    updates: Partial<Product> & { _syncImages?: boolean }
+  ): Promise<Product> {
+    let resolveCloud!: (p: Product) => void;
+    let rejectCloud!: (err: Error) => void;
+    const cloudPromise = new Promise<Product>((res, rej) => {
+      resolveCloud = res;
+      rejectCloud = rej;
+    });
+    this.updateProduct(id, updates, {
+      onSyncSuccess: (updated) => resolveCloud(updated),
+      onSyncError: (msg) => rejectCloud(new Error(msg)),
+    });
+    return cloudPromise;
   }
 
   public setProductStatus(

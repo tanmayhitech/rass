@@ -228,7 +228,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const defaultDiscount = subtotal > 30000 ? Math.round(subtotal * 0.1) : 0;
   const discount = appliedCouponCode ? couponDiscount : defaultDiscount;
-  const shipping = subtotal >= 3999 ? 0 : 250;
+  const shipping = appliedCouponCode === 'TESTPAY' || subtotal >= 3999 ? 0 : 250;
   const total = Math.max(0, subtotal - discount + shipping);
   const totalItemsCount = items.reduce((s, i) => s + i.quantity, 0);
 
@@ -333,6 +333,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     // Re-validate applied coupon against live cloud state right before payment/order creation
     let effectiveDiscount = discount;
     let effectiveCoupon = appliedCouponCode || undefined;
+    let validatedCouponObj = appliedCouponCode ? couponService.getCouponByCode(appliedCouponCode) : undefined;
     if (appliedCouponCode) {
       const liveCouponCheck = await couponService.validateCouponLive({
         code: appliedCouponCode,
@@ -352,9 +353,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setCouponDiscount(liveCouponCheck.discountAmount);
       effectiveDiscount = liveCouponCheck.discountAmount;
       effectiveCoupon = liveCouponCheck.coupon?.code || appliedCouponCode;
+      if (liveCouponCheck.coupon) {
+        validatedCouponObj = liveCouponCheck.coupon;
+      }
     }
 
-    const effectiveTotal = Math.max(0, subtotal - effectiveDiscount + shipping);
+    const effectiveShipping = effectiveCoupon === 'TESTPAY' || subtotal >= 3999 ? 0 : 250;
+    const effectiveTotal = Math.max(0, subtotal - effectiveDiscount + effectiveShipping);
 
     // 1. Create authoritative repriced pending order in database (with atomic stock deduction)
     let pendingOrder: Order;
@@ -371,7 +376,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         items: [...items],
         subtotal,
         discount: effectiveDiscount,
-        shippingFee: shipping,
+        shippingFee: effectiveShipping,
         tax: 0,
         total: effectiveTotal,
         paymentMethod: 'Razorpay Secure (UPI, Cards, NetBanking)',
@@ -385,7 +390,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
     // 2. Reserve coupon atomically BEFORE charging customer (using authoritative server-repriced discount)
     if (pendingOrder.appliedCoupon) {
-      const couponObj = couponService.getCouponByCode(pendingOrder.appliedCoupon);
+      const couponObj = validatedCouponObj || couponService.getCouponByCode(pendingOrder.appliedCoupon);
       if (!couponObj) {
         await paymentService.recordPaymentFailure({
           orderId: pendingOrder.id,
@@ -400,6 +405,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       }
       const reserveRes = await couponService.recordRedemption({
         couponId: couponObj.id,
+        couponCode: pendingOrder.appliedCoupon,
         orderId: pendingOrder.id,
         customerEmail: formData.email,
         discountApplied: pendingOrder.discount,

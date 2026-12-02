@@ -58,7 +58,8 @@ import {
   Sun,
   Moon,
   LayoutDashboard,
-  ShoppingBag
+  ShoppingBag,
+  Pencil
 } from 'lucide-react';
 import { 
   Product, 
@@ -76,6 +77,7 @@ import {
 import { storeService } from '../services/storeService';
 import { orderService } from '../services/orderService';
 import { couponService } from '../services/couponService';
+import { inquiryService } from '../services/inquiryService';
 import { AnalyticsService } from '../services/analyticsService';
 import { PDFService } from '../services/pdfService';
 import { DatabaseDiagnosticsModal } from './DatabaseDiagnosticsModal';
@@ -199,6 +201,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
 
   const [isNewProductModalOpen, setIsNewProductModalOpen] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [isNewCouponModalOpen, setIsNewCouponModalOpen] = useState(false);
   const [previewInvoiceOrder, setPreviewInvoiceOrder] = useState<Order | null>(null);
   const [previewCourierSlipOrder, setPreviewCourierSlipOrder] = useState<Order | null>(null);
@@ -250,6 +253,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           storeService.syncWithSupabase(),
           orderService.syncWithSupabase(),
           couponService.syncWithSupabase(),
+          inquiryService.syncWithCloud(),
         ]);
         loadLocalData();
         const failed = results
@@ -376,18 +380,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     ],
     initialStock: 5,
     lowStockThreshold: 1,
+    status: 'published' as ProductStatus,
     image: '/images/cat_western.png',
     cleanImage: '/images/cat_western.png',
     imageUploadMode: 'upload' as 'upload' | 'gallery' | 'url',
   });
 
-  // Form State for NEW Product
+  // Form State for NEW / EDIT Product
   const [newProductForm, setNewProductForm] = useState(getInitialProductForm);
   const [isOptimizingImage, setIsOptimizingImage] = useState(false);
   const [imageOptimizationInfo, setImageOptimizationInfo] = useState<ImageOptimizationResult | null>(null);
   const [addProductMobileTab, setAddProductMobileTab] = useState<'form' | 'preview'>('form');
   const [showArtisanSpecs, setShowArtisanSpecs] = useState(false);
   const [isPublishingProduct, setIsPublishingProduct] = useState(false);
+
+  const handleOpenEditProduct = (prod: Product) => {
+    setEditingProductId(prod.id);
+    setNewProductForm({
+      name: prod.name || prod.title || '',
+      category: prod.category || 'western',
+      categoryDisplay: prod.categoryDisplay || categoryDisplayNames[prod.category] || 'Jewellery',
+      price: Number(prod.price) || 0,
+      originalPrice: prod.originalPrice ? Number(prod.originalPrice) : 0,
+      costPrice: prod.costPrice ? Number(prod.costPrice) : Math.round((Number(prod.price) || 0) * 0.45),
+      sku: prod.sku || `RASS-SKU-${prod.id}`,
+      description: prod.description || '',
+      metal: prod.metal || 'Solid Brass with 18k Micro Gold Polish',
+      gemstones: prod.gemstones || 'Cubic Zirconia & Crystal',
+      dimensions: prod.dimensions || '',
+      weight: prod.weight || '7.5g',
+      details: Array.isArray(prod.details) && prod.details.length > 0 ? prod.details : getInitialProductForm().details,
+      initialStock: prod.stockCount ?? 0,
+      lowStockThreshold: prod.lowStockThreshold ?? 1,
+      status: (prod.status || 'published') as ProductStatus,
+      image: prod.image || '/images/cat_western.png',
+      cleanImage: prod.cleanImage || prod.image || '/images/cat_western.png',
+      imageUploadMode: 'upload',
+    });
+    setImageOptimizationInfo(null);
+    setAddProductMobileTab('form');
+    setShowArtisanSpecs(false);
+    setIsNewProductModalOpen(true);
+  };
 
   const handleSelectNewProductCategory = (cat: ProductCategory) => {
     const defaults = categoryDefaultImages[cat];
@@ -398,7 +432,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ...prev,
       category: cat,
       categoryDisplay: categoryDisplayNames[cat] || cat,
-      sku: generateCategorySku(cat),
+      sku: editingProductId ? prev.sku : generateCategorySku(cat),
       image: isCustomUploaded ? prev.image : (defaults?.image || prev.image),
       cleanImage: isCustomUploaded ? prev.cleanImage : (defaults?.cleanImage || prev.cleanImage),
     }));
@@ -476,6 +510,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           ? Number(newProductForm.originalPrice)
           : undefined;
 
+      if (editingProductId) {
+        const existingProd = storeService.getProductById(editingProductId);
+        await storeService.updateProductAsync(editingProductId, {
+          name: newProductForm.name.trim(),
+          title: newProductForm.name.trim(),
+          category: newProductForm.category,
+          categoryDisplay: newProductForm.categoryDisplay,
+          price: sellingPrice,
+          originalPrice: originalPriceVal,
+          costPrice: Number(newProductForm.costPrice) || Math.round(sellingPrice * 0.45),
+          image: finalImg,
+          cleanImage: finalClean,
+          description: newProductForm.description,
+          details: newProductForm.details,
+          metal: newProductForm.metal,
+          gemstones: newProductForm.gemstones,
+          dimensions: newProductForm.dimensions,
+          weight: newProductForm.weight,
+          status: newProductForm.status || 'published',
+          inStock:
+            (newProductForm.status || 'published') === 'published' &&
+            (existingProd?.stockCount ?? 0) > 0,
+          _syncImages: true,
+        });
+        showNotification(`Updated "${newProductForm.name.trim()}" in cloud catalog`);
+        setEditingProductId(null);
+        setIsNewProductModalOpen(false);
+        setImageOptimizationInfo(null);
+        setAddProductMobileTab('form');
+        refreshAllData();
+        if (onRefreshStorefront) onRefreshStorefront();
+        return;
+      }
+
       await storeService.createProductAsync({
         name: newProductForm.name.trim(),
         category: newProductForm.category,
@@ -501,7 +569,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         sku: newProductForm.sku,
         initialStock: Math.max(1, Number(newProductForm.initialStock) || 1),
         lowStockThreshold: Number(newProductForm.lowStockThreshold),
-        status: 'published',
+        status: newProductForm.status || 'published',
         isNew: true,
       });
       showNotification(`Published "${newProductForm.name.trim()}" (${newProductForm.sku}) to cloud`);
@@ -1195,20 +1263,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <span>Log Out</span>
             </button>
           )}
-
-          <div className="px-3 py-2 rounded-lg bg-[#161413] border border-[#2D2926] text-xs text-stone-500 flex items-center justify-between">
-            <div>
-              
-              <span className="text-[10px] text-[#C5A880]">Live & Secure</span>
-            </div>
-            <button
-              onClick={() => refreshAllData(true, true)}
-              title="Refresh Data"
-              className="p-1.5 rounded text-stone-500 hover:text-[#FAF8F5] transition-colors cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
-          </div>
         </div>
       </div>
 
@@ -1286,7 +1340,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
 
         {/* Sidebar Footer */}
-        <div className="p-2.5 border-t border-[#2D2926] space-y-2">
+        <div className="p-2.5 border-t border-[#2D2926]">
           <button
             onClick={onBackToStore}
             className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-1' : 'space-x-2 px-3'} py-1.5 rounded-md text-[#C2BCB6] hover:text-[#FAF8F5] hover:bg-[#2B2724] text-xs transition-colors cursor-pointer`}
@@ -1294,23 +1348,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
             {!isSidebarCollapsed && <span>Back to Store</span>}
           </button>
-
-          {!isSidebarCollapsed && (
-            <div className="px-3 py-2 rounded-md bg-[#161413] border border-[#2D2926] text-[11px] text-stone-500 flex items-center justify-between">
-              <div>
-                
-                <span className="text-[10px] text-[#C5A880]">Live & Secure</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => refreshAllData(true)}
-                title="Refresh Live Data"
-                className="p-1 text-stone-500 hover:text-[#FAF8F5] transition-colors cursor-pointer"
-              >
-                <RefreshCw className={`w-3 h-3 ${isSyncingCloud ? 'animate-spin text-[#C5A880]' : ''}`} />
-              </button>
-            </div>
-          )}
         </div>
       </aside>
 
@@ -1335,17 +1372,47 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <Menu className="w-5 h-5" />
             </button>
 
-            <div className="min-w-0">
+            <div className="flex items-center space-x-2.5 min-w-0">
               <h2 className={`text-base sm:text-lg font-sans font-semibold capitalize tracking-tight truncate ${
                 isDark ? 'text-white' : 'text-[#141210]'
               }`}>
                 {activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media Manager' : activeTab === 'products' ? 'Products & Stock' : activeTab.replace('_', ' ')}
               </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  if (realtimeStatus === 'error') {
+                    reconnectRealtime();
+                    refreshAllData(true, true);
+                  } else {
+                    setIsDiagnosticsOpen(true);
+                  }
+                }}
+                title={
+                  realtimeStatus === 'connected'
+                    ? 'Live & DB Online — Click for Diagnostics'
+                    : realtimeStatus === 'error'
+                      ? 'Realtime disconnected — Click to reconnect'
+                      : 'Connecting to live sync...'
+                }
+                aria-label="Live sync status"
+                className="p-1 rounded-full hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+              >
+                <span
+                  className={`block w-2 h-2 rounded-full ${
+                    realtimeStatus === 'connected'
+                      ? 'bg-emerald-500'
+                      : realtimeStatus === 'error'
+                        ? 'bg-amber-500 animate-pulse'
+                        : 'bg-stone-400 animate-pulse'
+                  }`}
+                />
+              </button>
             </div>
           </div>
 
           <div className="flex items-center space-x-2 shrink-0">
-            {/* Live Refresh Button */}
+            {/* Live Refresh Button (fixed width label so navbar never jumps) */}
             <button
               type="button"
               onClick={() => refreshAllData(true, true)}
@@ -1358,7 +1425,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               aria-label="Refresh live store data"
             >
               <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncingCloud ? 'animate-spin text-[#C5A880]' : isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'}`} />
-              <span className="hidden sm:inline font-sans">{isSyncingCloud ? 'Syncing...' : 'Refresh'}</span>
+              <span className="hidden sm:inline font-sans">Refresh</span>
             </button>
 
             {/* Light / Dark Mode Toggle */}
@@ -1407,6 +1474,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {activeTab === 'products' && (
               <button
                 onClick={() => {
+                  setEditingProductId(null);
                   setNewProductForm(getInitialProductForm());
                   setIsNewProductModalOpen(true);
                 }}
@@ -1436,89 +1504,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span className="sm:hidden text-xs">New</span>
               </button>
             )}
-
-            <button
-              onClick={() => AnalyticsService.downloadLedgerCSV(orders)}
-              className={`hidden md:inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors shadow-2xs ${
-                isDark
-                  ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
-                  : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
-              }`}
-              title="Export Orders CSV"
-            >
-              <Download className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-              <span className="hidden lg:inline">Export CSV</span>
-            </button>
-
-            {/* Sleek System Health & Diagnostic Quick Triggers */}
-            <div className={`hidden xl:flex items-center space-x-1.5 p-1 rounded-xl border whitespace-nowrap ${
-              isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-[#FAF6F2] border-[#EFE5D8]'
-            }`}>
-              <button
-                onClick={() => setIsDiagnosticsOpen(true)}
-                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all shadow-2xs ${
-                  isDark ? 'text-stone-300 hover:text-white hover:bg-white/[0.08]' : 'text-[#77716F] hover:text-[#1E1B18] hover:bg-white'
-                }`}
-                title="PostgreSQL database diagnostics & RLS status"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>DB Online</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  reconnectRealtime();
-                  refreshAllData(true, true);
-                }}
-                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all shadow-2xs ${
-                  realtimeStatus === 'error'
-                    ? 'text-amber-600 bg-amber-500/10 hover:bg-amber-500/20'
-                    : isDark
-                      ? 'text-stone-300 hover:text-white hover:bg-white/[0.08]'
-                      : 'text-[#77716F] hover:text-[#1E1B18] hover:bg-white'
-                }`}
-                title="Click to reconnect live Realtime sync & refresh"
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    realtimeStatus === 'connected'
-                      ? 'bg-emerald-500'
-                      : realtimeStatus === 'error'
-                        ? 'bg-amber-500'
-                        : 'bg-stone-400 animate-pulse'
-                  }`}
-                />
-                <span>
-                  {realtimeStatus === 'connected'
-                    ? 'Live'
-                    : realtimeStatus === 'error'
-                      ? 'Reconnect'
-                      : 'Syncing'}
-                </span>
-              </button>
-
-              <button
-                onClick={handleSendTestEmail}
-                disabled={isSendingTestMail}
-                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all shadow-2xs disabled:opacity-40 ${
-                  isDark ? 'text-stone-300 hover:text-white hover:bg-white/[0.08]' : 'text-[#77716F] hover:text-[#1E1B18] hover:bg-white'
-                }`}
-                title="Send test status email via Resend"
-              >
-                <Mail className="w-3 h-3 text-[#C5A880]" />
-                <span>{isSendingTestMail ? 'Sending...' : 'Mail Test'}</span>
-              </button>
-            </div>
-
-            {/* Admin User Pill */}
-            <div className={`hidden 2xl:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs whitespace-nowrap ${
-              isDark ? 'bg-white/[0.04] border-white/[0.08] text-stone-200' : 'bg-[#FAF6F2] border-[#E8E2D9] text-[#1E1B18]'
-            }`}>
-              <ShieldCheck className="w-3.5 h-3.5 text-[#C5A880]" />
-              <span className="font-medium truncate max-w-[130px]" title={currentUser?.email || 'admin@rassbyriddhima.com'}>
-                {currentUser?.email ? currentUser.email.split('@')[0] : 'admin'}
-              </span>
-            </div>
 
             {/* Log Out Button (Desktop/Tablet; on Mobile available in Drawer) */}
             {onLogout && (
@@ -1580,6 +1565,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setEditingProductId(null);
                       setNewProductForm(getInitialProductForm());
                       setIsNewProductModalOpen(true);
                     }}
@@ -1591,33 +1577,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   >
                     <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                     <span>Add Product</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setManualOrderForm(prev => ({ ...prev, productId: products[0]?.id || '' }));
-                      setIsManualOrderModalOpen(true);
-                    }}
-                    className={`px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5 ${
-                      isDark
-                        ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
-                        : 'border-[#E8E2D9] bg-[#FAF8F5] hover:bg-[#F2ECE5] text-[#141210]'
-                    }`}
-                  >
-                    <ShoppingCart className="w-3.5 h-3.5 text-[#C5A880]" />
-                    <span>New Order</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onBackToStore()}
-                    className={`px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-2xs active:scale-95 flex items-center space-x-1.5 ${
-                      isDark
-                        ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
-                        : 'border-[#E8E2D9] bg-[#FAF8F5] hover:bg-[#F2ECE5] text-[#141210]'
-                    }`}
-                  >
-                    <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-                    <span>View Storefront</span>
                   </button>
                 </div>
               </div>
@@ -1923,155 +1882,63 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                {/* RIGHT COLUMN (1 Col): Executive Atelier Operations & Performance */}
+                {/* RIGHT COLUMN (1 Col): Critical Stock Radar + #1 Top Seller */}
                 <div className="space-y-5">
-                  
-                  {/* 1. OPERATIONS PULSE: Fulfillment & Dispatch Radar */}
                   {(() => {
-                    const pendingDispatch = orders.filter(
-                      o => o.status === 'Processing' || (o.paymentStatus === 'captured' && o.fulfilmentStatus !== 'delivered' && o.fulfilmentStatus !== 'cancelled')
-                    );
-                    const pendingPayment = orders.filter(o => o.paymentStatus === 'pending');
-                    const hasAction = pendingDispatch.length > 0 || pendingPayment.length > 0;
                     const sortedByStock = [...products].sort((a, b) => (a.stockCount ?? 0) - (b.stockCount ?? 0));
                     const lowestPiece = sortedByStock[0];
                     const stockRemaining = lowestPiece ? (lowestPiece.stockCount ?? 0) : 0;
+                    if (!lowestPiece) return null;
 
                     return (
-                      <div className={`rounded-2xl border shadow-subtle p-5 space-y-4 transition-colors ${
+                      <div className={`rounded-2xl border shadow-subtle p-5 space-y-3 transition-colors ${
                         isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
                       }`}>
-                        {/* Header */}
-                        <div className={`flex items-center justify-between pb-3 border-b ${
+                        <div className={`flex items-center justify-between pb-2.5 border-b ${
                           isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
                         }`}>
-                          <div className="flex items-center space-x-2">
-                            <span className={`w-2 h-2 rounded-full ${hasAction ? 'bg-[#C5A880] animate-pulse' : 'bg-emerald-400'}`} />
-                            <h3 className={`text-xs font-mono font-bold uppercase tracking-wider ${
-                              isDark ? 'text-white' : 'text-[#1E1B18]'
-                            }`}>
-                              Operations Pulse
-                            </h3>
-                          </div>
+                          <span className={`text-xs font-mono uppercase font-bold tracking-wider ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
+                            Critical Stock Radar
+                          </span>
                           <button
                             type="button"
                             onClick={() => {
-                              setActiveTab('orders');
-                              setOrderStatusFilter('Processing');
+                              setActiveTab('products');
+                              setProductSortBy('stock_asc');
                             }}
                             className={`text-[11px] font-semibold hover:underline cursor-pointer ${
                               isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
                             }`}
                           >
-                            Orders Console →
+                            Manage Stock →
                           </button>
                         </div>
-
-                        {/* Fulfillment Section */}
-                        <div className="space-y-2.5">
-                          {hasAction ? (
-                            <>
-                              {pendingDispatch.length > 0 && (
-                                <div className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
-                                  isDark 
-                                    ? 'bg-white/[0.03] border-white/[0.08] text-stone-200' 
-                                    : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#1E1B18]'
-                                }`}>
-                                  <div className="flex items-center space-x-2.5 min-w-0">
-                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
-                                      isDark ? 'bg-white/[0.05] border-white/[0.1] text-[#C5A880]' : 'bg-white border-[#E8E2D9] text-[#8E6D87]'
-                                    }`}>
-                                      <Truck className="w-4 h-4 shrink-0" />
-                                    </div>
-                                    <div className="min-w-0">
-                                      <span className={`font-semibold text-xs block ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
-                                        {pendingDispatch.length} Orders Need Packing
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveTab('orders');
-                                      setOrderStatusFilter('Processing');
-                                    }}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all shrink-0 ${
-                                      isDark
-                                        ? 'bg-[#C5A880] text-[#0C0B0A] hover:bg-[#D4BC96]'
-                                        : 'bg-[#181615] text-white hover:bg-[#8E6D87]'
-                                    }`}
-                                  >
-                                    Pack Now
-                                  </button>
-                                </div>
-                              )}
-                              {pendingPayment.length > 0 && (
-                                <div className={`px-3 py-2 rounded-lg border flex items-center justify-between text-xs ${
-                                  isDark ? 'bg-white/[0.03] border-white/[0.06] text-stone-400' : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#78716C]'
-                                }`}>
-                                  <span>{pendingPayment.length} orders awaiting payment</span>
-                                  <span className="font-mono text-[11px] font-medium opacity-80">Patron Pending</span>
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <div className={`p-3 rounded-xl border flex items-center space-x-2 text-xs ${
-                              isDark ? 'bg-emerald-950/30 border-emerald-800/40 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                            }`}>
-                              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                              <span>All customer orders fulfilled & dispatched.</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Critical Stock Alert Row */}
-                        {lowestPiece && (
-                          <div className={`pt-3 border-t ${isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'}`}>
-                            <div className="flex items-center justify-between mb-2">
-                              <span className={`text-[10.5px] font-mono uppercase font-bold tracking-wider ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                                Critical Stock Radar
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActiveTab('products');
-                                  setProductSortBy('stock_asc');
-                                }}
-                                className={`text-[11px] font-semibold hover:underline cursor-pointer ${
-                                  isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
-                                }`}
-                              >
-                                Manage Stock →
-                              </button>
-                            </div>
-                            <div className={`p-2.5 rounded-xl border flex items-center space-x-3 ${
-                              isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
-                            }`}>
-                              <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-white/[0.08]">
-                                <img
-                                  src={getOptimizedImageUrl(lowestPiece.image)}
-                                  alt={lowestPiece.name}
-                                  className="w-full h-full object-cover"
-                                />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <span className={`font-semibold text-xs block truncate ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
-                                  {lowestPiece.name}
-                                </span>
-                                <span className={`text-[10.5px] block truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                                  {lowestPiece.categoryDisplay} • ₹{lowestPiece.price.toLocaleString('en-IN')}
-                                </span>
-                              </div>
-                              <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold font-mono shrink-0 ${
-                                stockRemaining <= 1
-                                  ? isDark ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40' : 'bg-rose-50 text-rose-800 border border-rose-200'
-                                  : isDark ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'bg-amber-50 text-amber-800 border border-amber-200'
-                              }`}>
-                                {stockRemaining === 0 ? 'Out of Stock' : `${stockRemaining} Left`}
-                              </span>
-                            </div>
+                        <div className={`p-2.5 rounded-xl border flex items-center space-x-3 ${
+                          isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
+                        }`}>
+                          <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-white/[0.08]">
+                            <img
+                              src={getOptimizedImageUrl(lowestPiece.image)}
+                              alt={lowestPiece.name}
+                              className="w-full h-full object-cover"
+                            />
                           </div>
-                        )}
+                          <div className="flex-1 min-w-0">
+                            <span className={`font-semibold text-xs block truncate ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                              {lowestPiece.name}
+                            </span>
+                            <span className={`text-[10.5px] block truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                              {lowestPiece.categoryDisplay} • ₹{lowestPiece.price.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold font-mono shrink-0 ${
+                            stockRemaining <= 1
+                              ? isDark ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40' : 'bg-rose-50 text-rose-800 border border-rose-200'
+                              : isDark ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'bg-amber-50 text-amber-800 border border-amber-200'
+                          }`}>
+                            {stockRemaining === 0 ? 'Out of Stock' : `${stockRemaining} Left`}
+                          </span>
+                        </div>
                       </div>
                     );
                   })()}
@@ -2376,6 +2243,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div className="flex items-center space-x-1.5">
                             <button
                               type="button"
+                              onClick={() => handleOpenEditProduct(p)}
+                              title="Edit product"
+                              className={`p-2 rounded-lg border cursor-pointer ${
+                                isDark ? 'border-white/[0.08] text-stone-300 hover:text-[#C5A880]' : 'border-[#E8E2D9] text-[#5C5652] hover:text-[#1E1B18]'
+                              }`}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => handleToggleBestseller(p)}
                               title={p.isBestseller ? 'Pinned to Home Bestsellers' : 'Pin to Home Bestsellers'}
                               className={`p-2 rounded-lg border cursor-pointer transition-colors ${
@@ -2531,6 +2408,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </td>
                             <td className="py-3.5 px-4 text-right">
                               <div className="flex items-center justify-end space-x-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditProduct(p)}
+                                  title="Edit title, price, category, or photo"
+                                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                                    isDark ? 'border-white/[0.08] hover:bg-[#1A1918] text-stone-300 hover:text-[#C5A880]' : 'border-[#E8E2D9] hover:bg-[#FAF8F5] text-[#5C5652] hover:text-[#1E1B18]'
+                                  }`}
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => handleToggleBestseller(p)}
@@ -4232,10 +4119,12 @@ Tracking Number: ${o.awbNumber}` : '') +
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-serif font-bold text-sm sm:text-base truncate">
-                    Add New Creation
+                    {editingProductId ? 'Edit Creation' : 'Add New Creation'}
                   </h3>
                   <p className={`text-[11px] truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                    Quick-publish in seconds • Auto-fills artisan specs
+                    {editingProductId
+                      ? 'Update title, pricing, photo, or status • Stock managed via Products & Stock'
+                      : 'Quick-publish in seconds • Auto-fills artisan specs'}
                   </p>
                 </div>
               </div>
@@ -4545,42 +4434,71 @@ Tracking Number: ${o.awbNumber}` : '') +
                   </div>
                 </div>
 
-                {/* 5. Initial Stock with 1-Tap Steppers */}
-                <div>
-                  <label className="font-semibold block mb-1.5 text-xs">
-                    5. Initial Stock Quantity *
-                  </label>
-                  <div className={`inline-flex items-center rounded-xl border overflow-hidden ${
-                    isDark ? 'border-white/[0.1] bg-[#1A1918]' : 'border-[#E8E2D9] bg-[#FAF8F5]'
-                  }`}>
-                    <button
-                      type="button"
-                      onClick={() => setNewProductForm(prev => ({ ...prev, initialStock: Math.max(1, (prev.initialStock || 1) - 1) }))}
-                      className={`w-10 h-10 flex items-center justify-center font-bold text-sm cursor-pointer transition-colors ${
-                        isDark ? 'hover:bg-white/[0.08] text-stone-200' : 'hover:bg-[#E8E2D9] text-[#1E1B18]'
+                {/* 5. Initial Stock (create mode) + Publication Status */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+                  {!editingProductId ? (
+                    <div>
+                      <label className="font-semibold block mb-1.5 text-xs">
+                        5. Initial Stock Quantity *
+                      </label>
+                      <div className={`inline-flex items-center rounded-xl border overflow-hidden ${
+                        isDark ? 'border-white/[0.1] bg-[#1A1918]' : 'border-[#E8E2D9] bg-[#FAF8F5]'
+                      }`}>
+                        <button
+                          type="button"
+                          onClick={() => setNewProductForm(prev => ({ ...prev, initialStock: Math.max(1, (prev.initialStock || 1) - 1) }))}
+                          className={`w-10 h-10 flex items-center justify-center font-bold text-sm cursor-pointer transition-colors ${
+                            isDark ? 'hover:bg-white/[0.08] text-stone-200' : 'hover:bg-[#E8E2D9] text-[#1E1B18]'
+                          }`}
+                          aria-label="Decrease stock"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <input
+                          type="number"
+                          min={1}
+                          inputMode="numeric"
+                          value={newProductForm.initialStock}
+                          onChange={(e) => setNewProductForm(prev => ({ ...prev, initialStock: Math.max(1, Number(e.target.value)) }))}
+                          className="w-16 text-center font-mono font-bold text-sm bg-transparent focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setNewProductForm(prev => ({ ...prev, initialStock: (prev.initialStock || 0) + 1 }))}
+                          className={`w-10 h-10 flex items-center justify-center font-bold text-sm cursor-pointer transition-colors ${
+                            isDark ? 'hover:bg-white/[0.08] text-stone-200' : 'hover:bg-[#E8E2D9] text-[#1E1B18]'
+                          }`}
+                          aria-label="Increase stock"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="font-semibold block mb-1.5 text-xs">5. Current Stock on Hand</label>
+                      <div className={`px-3 py-2.5 rounded-xl border text-xs ${
+                        isDark ? 'border-white/[0.08] bg-[#181716] text-stone-300' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#5C5652]'
+                      }`}>
+                        <span className="font-mono font-bold">{newProductForm.initialStock}</span> units (adjust via table <span className="font-mono">+/-</span>)
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="font-semibold block mb-1.5 text-xs">
+                      Storefront Visibility
+                    </label>
+                    <select
+                      value={newProductForm.status || 'published'}
+                      onChange={(e) => setNewProductForm(prev => ({ ...prev, status: e.target.value as ProductStatus }))}
+                      className={`w-full px-3 py-2.5 rounded-xl border text-xs font-medium focus:outline-none focus:border-[#C5A880] ${
+                        isDark ? 'border-white/[0.1] bg-[#1A1918] text-white' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
                       }`}
-                      aria-label="Decrease stock"
                     >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <input
-                      type="number"
-                      min={1}
-                      inputMode="numeric"
-                      value={newProductForm.initialStock}
-                      onChange={(e) => setNewProductForm(prev => ({ ...prev, initialStock: Math.max(1, Number(e.target.value)) }))}
-                      className="w-16 text-center font-mono font-bold text-sm bg-transparent focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setNewProductForm(prev => ({ ...prev, initialStock: (prev.initialStock || 0) + 1 }))}
-                      className={`w-10 h-10 flex items-center justify-center font-bold text-sm cursor-pointer transition-colors ${
-                        isDark ? 'hover:bg-white/[0.08] text-stone-200' : 'hover:bg-[#E8E2D9] text-[#1E1B18]'
-                      }`}
-                      aria-label="Increase stock"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
+                      <option value="published">Published (Live in Shop)</option>
+                      <option value="draft">Draft (Hidden from Public)</option>
+                    </select>
                   </div>
                 </div>
 
@@ -4850,19 +4768,21 @@ Tracking Number: ${o.awbNumber}` : '') +
               </button>
 
               <div className="flex items-center space-x-2">
-                <button
-                  type="button"
-                  disabled={isPublishingProduct || isOptimizingImage}
-                  onClick={() => handleSaveNewProduct(undefined, true)}
-                  className={`hidden sm:inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
-                    isDark
-                      ? 'border-[#C5A880]/40 bg-[#C5A880]/10 text-[#C5A880] hover:bg-[#C5A880]/20'
-                      : 'border-[#181615]/20 bg-[#FAF8F5] text-[#1E1B18] hover:bg-[#F2EFEA]'
-                  }`}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Save &amp; Add Another</span>
-                </button>
+                {!editingProductId && (
+                  <button
+                    type="button"
+                    disabled={isPublishingProduct || isOptimizingImage}
+                    onClick={() => handleSaveNewProduct(undefined, true)}
+                    className={`hidden sm:inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
+                      isDark
+                        ? 'border-[#C5A880]/40 bg-[#C5A880]/10 text-[#C5A880] hover:bg-[#C5A880]/20'
+                        : 'border-[#181615]/20 bg-[#FAF8F5] text-[#1E1B18] hover:bg-[#F2EFEA]'
+                    }`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Save &amp; Add Another</span>
+                  </button>
+                )}
 
                 <button
                   type="submit"
@@ -4879,7 +4799,11 @@ Tracking Number: ${o.awbNumber}` : '') +
                   ) : (
                     <Sparkles className={`w-3.5 h-3.5 ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
                   )}
-                  <span>{isPublishingProduct ? 'Publishing...' : 'Publish Creation'}</span>
+                  <span>
+                    {isPublishingProduct
+                      ? (editingProductId ? 'Saving...' : 'Publishing...')
+                      : (editingProductId ? 'Save Changes' : 'Publish Creation')}
+                  </span>
                 </button>
               </div>
             </div>
@@ -5500,6 +5424,7 @@ Tracking Number: ${o.awbNumber}` : '') +
           <button
             type="button"
             onClick={() => {
+              setEditingProductId(null);
               setNewProductForm(getInitialProductForm());
               setIsNewProductModalOpen(true);
             }}

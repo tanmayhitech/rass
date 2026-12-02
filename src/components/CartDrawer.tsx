@@ -134,7 +134,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const tierDiscount = !activeCoupon && subtotal > 30000 ? Math.round(subtotal * 0.1) : 0;
   const discount = activeCoupon ? discountAmount : tierDiscount;
-  const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 250;
+  const shippingFee = activeCoupon === 'TESTPAY' || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 250;
   const total = Math.max(0, subtotal - discount + shippingFee);
   const totalQuantity = items.reduce((s, i) => s + i.quantity, 0);
 

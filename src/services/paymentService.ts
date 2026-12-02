@@ -290,8 +290,8 @@ class PaymentService {
     // Record replay protection
     this.capturedPayments.set(params.razorpayPaymentId, params.orderId);
 
-    // 9. Synchronize payment transaction to PostgreSQL
-    if (isSupabaseConfigured) {
+    // 9. Synchronize payment transaction to PostgreSQL (only in non-browser/direct-Supabase mode; /api/razorpay already logs it server-side)
+    if (isSupabaseConfigured && (typeof window === 'undefined' || !window.location?.host)) {
       (async () => {
         try {
           await supabase.from('payment_transactions').insert([
@@ -335,7 +335,7 @@ class PaymentService {
       `${params.errorCode || 'PAYMENT_FAILED'}: ${params.errorDescription || 'Transaction failed or was dismissed.'}`
     );
 
-    if (isSupabaseConfigured) {
+    if (isSupabaseConfigured && (typeof window === 'undefined' || !window.location?.host)) {
       try {
         await supabase.from('payment_transactions').insert([
           {

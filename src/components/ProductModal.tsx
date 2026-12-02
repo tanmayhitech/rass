@@ -260,6 +260,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   if (!isOpen || !product) return null;
 
+  const isSoldOut = !product.inStock || (product.stockCount !== undefined && product.stockCount <= 0);
+  const maxAvailableQty = isSoldOut ? 0 : Math.max(1, product.stockCount ?? 25);
+
   const toggleAccordion = (key: string) => {
     setActiveAccordion(activeAccordion === key ? null : key);
   };
@@ -293,7 +296,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         <div className="md:hidden px-4 py-2 border-b border-[#E7E0DA]/80 flex items-center justify-between bg-[#FAF8F5]/95 shrink-0">
           <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-[#7A716A] uppercase truncate pr-2">
             <span className="text-[#8E6D87]">✦</span>
-            <span className="truncate">{product.categoryDisplay} • Ready to Ship</span>
+            <span className="truncate">{product.categoryDisplay} • {isSoldOut ? 'Sold Out' : 'Ready to Ship'}</span>
           </div>
           <button
             onClick={onClose}
@@ -431,8 +434,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   {product.categoryDisplay}
                 </span>
                 <span className="text-[#D6CDC5] text-xs select-none" aria-hidden="true">•</span>
-                <span className="text-[10.5px] font-medium tracking-[0.14em] text-[#6E6764] uppercase">
-                  Ready to Ship
+                <span className={`text-[10.5px] font-medium tracking-[0.14em] uppercase ${isSoldOut ? 'text-rose-700 font-semibold' : 'text-[#6E6764]'}`}>
+                  {isSoldOut ? 'Sold Out' : 'Ready to Ship'}
                 </span>
                 {product.isBestseller && (
                   <span className="inline-flex items-center bg-[#24211E] text-white text-[9px] uppercase tracking-[0.16em] font-medium px-2.5 py-0.5 rounded-full">
@@ -532,15 +535,17 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 <div className="inline-flex items-center border border-[#E7E0DA] rounded-full bg-white px-1.5 py-0.5">
                   <button
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="w-8 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] font-medium text-base active:scale-90 cursor-pointer"
+                    disabled={isSoldOut || quantity <= 1}
+                    className="w-8 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] disabled:opacity-40 font-medium text-base active:scale-90 cursor-pointer"
                     aria-label="Decrease quantity"
                   >
                     −
                   </button>
-                  <span className="w-7 text-center text-xs font-semibold text-[#292624] tabular-nums">{quantity}</span>
+                  <span className="w-7 text-center text-xs font-semibold text-[#292624] tabular-nums">{isSoldOut ? 0 : quantity}</span>
                   <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="w-8 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] font-medium text-base active:scale-90 cursor-pointer"
+                    onClick={() => setQuantity(Math.min(maxAvailableQty, quantity + 1))}
+                    disabled={isSoldOut || quantity >= maxAvailableQty}
+                    className="w-8 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] disabled:opacity-40 font-medium text-base active:scale-90 cursor-pointer"
                     aria-label="Increase quantity"
                   >
                     +
@@ -555,15 +560,17 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   <div className="inline-flex items-center h-11 border border-[#E7E0DA] rounded-full bg-white px-2 shrink-0">
                     <button
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                      className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] font-medium text-base active:scale-90 cursor-pointer transition-colors"
+                      disabled={isSoldOut || quantity <= 1}
+                      className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] disabled:opacity-40 font-medium text-base active:scale-90 cursor-pointer transition-colors"
                       aria-label="Decrease quantity"
                     >
                       −
                     </button>
-                    <span className="w-6 text-center text-xs font-semibold text-[#292624] tabular-nums">{quantity}</span>
+                    <span className="w-6 text-center text-xs font-semibold text-[#292624] tabular-nums">{isSoldOut ? 0 : quantity}</span>
                     <button
-                      onClick={() => setQuantity(quantity + 1)}
-                      className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] font-medium text-base active:scale-90 cursor-pointer transition-colors"
+                      onClick={() => setQuantity(Math.min(maxAvailableQty, quantity + 1))}
+                      disabled={isSoldOut || quantity >= maxAvailableQty}
+                      className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] disabled:opacity-40 font-medium text-base active:scale-90 cursor-pointer transition-colors"
                       aria-label="Increase quantity"
                     >
                       +
@@ -572,14 +579,20 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
                   {/* Soft Signature Mauve Add to Bag */}
                   <button
+                    disabled={isSoldOut}
                     onClick={() => {
-                      onAddToCart(product, quantity);
+                      if (isSoldOut) return;
+                      onAddToCart(product, Math.min(quantity, maxAvailableQty));
                       onClose();
                     }}
-                    className="flex-1 h-11 rounded-full bg-[#F3EBF1] hover:bg-[#EAE0E7] text-[#5B3D55] border border-[#8E6D87]/35 hover:border-[#8E6D87]/60 text-[11px] font-semibold tracking-[0.16em] uppercase transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                    className={`flex-1 h-11 rounded-full text-[11px] font-semibold tracking-[0.16em] uppercase transition-all flex items-center justify-center gap-2 ${
+                      isSoldOut
+                        ? 'bg-[#ECE6E0] text-[#7A716A] border border-[#E7E0DA] cursor-not-allowed'
+                        : 'bg-[#F3EBF1] hover:bg-[#EAE0E7] text-[#5B3D55] border border-[#8E6D87]/35 hover:border-[#8E6D87]/60 cursor-pointer active:scale-[0.98]'
+                    }`}
                   >
-                    <ShoppingBag className="w-4 h-4 text-[#8E6D87]" />
-                    <span>Add to Bag</span>
+                    <ShoppingBag className={`w-4 h-4 ${isSoldOut ? 'text-[#7A716A]' : 'text-[#8E6D87]'}`} />
+                    <span>{isSoldOut ? 'Sold Out' : 'Add to Bag'}</span>
                   </button>
 
                   {/* Wishlist */}
@@ -598,14 +611,20 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
                 {/* Primary Hero Buy Now Button with Lustre Sheen */}
                 <button
+                  disabled={isSoldOut}
                   onClick={() => {
-                    onBuyNow(product, quantity);
+                    if (isSoldOut) return;
+                    onBuyNow(product, Math.min(quantity, maxAvailableQty));
                     onClose();
                   }}
-                  className="group/buy hover-sheen w-full h-12 rounded-full bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] hover:from-[#171513] hover:via-[#24211E] hover:to-[#171513] text-[#FAF8F5] text-[11.5px] font-semibold tracking-[0.2em] uppercase transition-all duration-300 shadow-[0_6px_20px_rgba(36,33,30,0.22)] hover:shadow-[0_10px_28px_rgba(36,33,30,0.32)] cursor-pointer active:scale-[0.99] flex items-center justify-center gap-2"
+                  className={`group/buy w-full h-12 rounded-full text-[11.5px] font-semibold tracking-[0.2em] uppercase transition-all duration-300 flex items-center justify-center gap-2 ${
+                    isSoldOut
+                      ? 'bg-[#ECE6E0] text-[#7A716A] cursor-not-allowed'
+                      : 'hover-sheen bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] hover:from-[#171513] hover:via-[#24211E] hover:to-[#171513] text-[#FAF8F5] shadow-[0_6px_20px_rgba(36,33,30,0.22)] hover:shadow-[0_10px_28px_rgba(36,33,30,0.32)] cursor-pointer active:scale-[0.99]'
+                  }`}
                 >
-                  <span>Buy Now</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#E7C697] group-hover/buy:translate-x-1 transition-transform duration-300" />
+                  <span>{isSoldOut ? 'Currently Unavailable' : 'Buy Now'}</span>
+                  {!isSoldOut && <ArrowRight className="w-3.5 h-3.5 text-[#E7C697] group-hover/buy:translate-x-1 transition-transform duration-300" />}
                 </button>
               </div>
 
@@ -684,25 +703,37 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         {/* 3. PINNED MOBILE BOTTOM ACTION BAR (< md) */}
         <div className="md:hidden shrink-0 p-3 bg-white/98 backdrop-blur-md border-t border-[#E7E0DA] flex items-center gap-2 z-30 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
           <button
+            disabled={isSoldOut}
             onClick={() => {
-              onAddToCart(product, quantity);
+              if (isSoldOut) return;
+              onAddToCart(product, Math.min(quantity, maxAvailableQty));
               onClose();
             }}
-            className="flex-1 h-12 rounded-full bg-[#F3EBF1] hover:bg-[#EAE0E7] text-[#5B3D55] border border-[#8E6D87]/35 text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 active:scale-95"
+            className={`flex-1 h-12 rounded-full text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 ${
+              isSoldOut
+                ? 'bg-[#ECE6E0] text-[#7A716A] border border-[#E7E0DA] cursor-not-allowed'
+                : 'bg-[#F3EBF1] hover:bg-[#EAE0E7] text-[#5B3D55] border border-[#8E6D87]/35 active:scale-95'
+            }`}
           >
-            <ShoppingBag className="w-3.5 h-3.5 text-[#8E6D87]" />
-            <span>Add to Bag</span>
+            <ShoppingBag className={`w-3.5 h-3.5 ${isSoldOut ? 'text-[#7A716A]' : 'text-[#8E6D87]'}`} />
+            <span>{isSoldOut ? 'Sold Out' : 'Add to Bag'}</span>
           </button>
 
           <button
+            disabled={isSoldOut}
             onClick={() => {
-              onBuyNow(product, quantity);
+              if (isSoldOut) return;
+              onBuyNow(product, Math.min(quantity, maxAvailableQty));
               onClose();
             }}
-            className="flex-[1.2] h-12 rounded-full bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] text-[#FAF8F5] text-[11px] font-semibold tracking-[0.12em] uppercase transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5"
+            className={`flex-[1.2] h-12 rounded-full text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 ${
+              isSoldOut
+                ? 'bg-[#ECE6E0] text-[#7A716A] cursor-not-allowed'
+                : 'bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] text-[#FAF8F5] shadow-sm active:scale-95'
+            }`}
           >
-            <span>Buy Now</span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#E7C697]" />
+            <span>{isSoldOut ? 'Unavailable' : 'Buy Now'}</span>
+            {!isSoldOut && <ArrowRight className="w-3.5 h-3.5 text-[#E7C697]" />}
           </button>
 
           <button
