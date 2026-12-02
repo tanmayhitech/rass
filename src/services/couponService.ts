@@ -553,17 +553,13 @@ class CouponService {
     return this.validateCoupon(params);
   }
 
-  public recordRedemption(params: {
+  public async recordRedemption(params: {
     couponId: string;
     orderId: string;
     customerEmail: string;
     discountApplied: number;
-  }): void {
+  }): Promise<{ success: boolean; message?: string }> {
     const coupon = this.coupons.find((c) => c.id === params.couponId);
-    if (coupon) {
-      coupon.redemptionCount += 1;
-    }
-
     const redemptionEntry: CouponRedemption = {
       id: `redemp-${Date.now()}`,
       couponId: params.couponId,
@@ -572,42 +568,53 @@ class CouponService {
       discountApplied: params.discountApplied,
       redeemedAt: new Date().toISOString(),
     };
-    this.redemptions.push(redemptionEntry);
 
-    this.saveState();
-    this.notifyListeners();
     if (coupon && typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'redeem_coupon',
-          couponId: coupon.id,
-          orderId: params.orderId,
-          customerEmail: params.customerEmail,
-          discountApplied: params.discountApplied,
-        }),
-      })
-        .then(async (resp) => {
-          if (resp.status === 404) return;
+      try {
+        const resp = await fetch('/api/catalog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'redeem_coupon',
+            couponId: coupon.id,
+            orderId: params.orderId,
+            customerEmail: params.customerEmail,
+            discountApplied: params.discountApplied,
+          }),
+        });
+        if (resp.status !== 404) {
           const json = await resp.json().catch(() => null);
           if (!resp.ok || !json?.success) {
-            throw new Error(json?.message || `HTTP ${resp.status}`);
+            const msg = json?.message || `HTTP ${resp.status}`;
+            console.error('[CouponService] Cloud redemption rejected:', msg);
+            return { success: false, message: msg };
           }
           if (typeof json.redemptionCount === 'number') {
             coupon.redemptionCount = json.redemptionCount;
-            this.saveState();
-            this.notifyListeners();
+          } else {
+            coupon.redemptionCount += 1;
           }
-        })
-        .catch((err) => {
-          coupon.redemptionCount = Math.max(0, coupon.redemptionCount - 1);
-          this.redemptions = this.redemptions.filter((r) => r.id !== redemptionEntry.id);
+          this.redemptions.push(redemptionEntry);
           this.saveState();
           this.notifyListeners();
-          console.error('[CouponService] Cloud redemption rejected & reverted:', err);
-        });
+          import('./realtimeSync')
+            .then(({ broadcastCouponChange }) => broadcastCouponChange())
+            .catch(() => {});
+          return { success: true };
+        }
+      } catch (err: any) {
+        console.error('[CouponService] Cloud redemption request failed:', err);
+        return { success: false, message: err?.message || 'Cloud redemption failed' };
+      }
     }
+
+    if (coupon) {
+      coupon.redemptionCount += 1;
+    }
+    this.redemptions.push(redemptionEntry);
+    this.saveState();
+    this.notifyListeners();
+    return { success: true };
   }
 
   public getRedemptions(couponId?: string): CouponRedemption[] {

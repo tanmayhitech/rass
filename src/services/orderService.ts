@@ -676,11 +676,37 @@ class OrderService {
   }
 
   /**
-   * Marks an order as failed when payment fails or is rejected
+   * Marks an order as failed when payment fails or is rejected and idempotently restores stock
    */
   public async failOrderPayment(orderId: string, reason?: string): Promise<Order> {
     const order = this.getOrderById(orderId);
     if (!order) throw new Error(`Order ${orderId} not found.`);
+
+    if (order.paymentStatus === 'captured') {
+      return order;
+    }
+
+    const alreadyRestocked = storeService.getInventoryMovements().some(
+      (m) => m.referenceId === orderId && m.movementType === 'order_restock'
+    );
+
+    if (!alreadyRestocked) {
+      const snapshots = order.itemSnapshots || [];
+      for (const snap of snapshots) {
+        const variants = storeService.getVariants(snap.productId);
+        const targetVariant = variants[0];
+        if (targetVariant && snap.quantity > 0) {
+          storeService.adjustStock({
+            variantId: targetVariant.id,
+            quantityChange: snap.quantity,
+            movementType: 'order_restock',
+            referenceId: order.id,
+            notes: `Auto-restocked after failed/abandoned payment (${reason || 'Payment incomplete'})`,
+            createdBy: 'system',
+          });
+        }
+      }
+    }
 
     order.paymentStatus = 'failed';
     order.fulfilmentStatus = 'unfulfilled';
@@ -690,30 +716,19 @@ class OrderService {
     this.saveOrders();
 
     if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'sync_order',
-          orderId,
-          updates: { fulfilmentStatus: order.fulfilmentStatus, paymentStatus: order.paymentStatus }
-        }),
-      }).catch((err) => console.warn('Order status sync deferred:', err));
-    }
-
-    if (isSupabaseConfigured) {
       try {
-        await supabase
-          .from('orders')
-          .update({
-            payment_status: 'failed',
-            fulfilment_status: 'unfulfilled',
-            admin_notes: order.adminNotes,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', orderId);
+        await fetch('/api/razorpay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'fail_payment',
+            orderId,
+            errorDescription: reason || 'Transaction failed or dismissed',
+          }),
+        });
+        await storeService.syncWithSupabase().catch(() => {});
       } catch (err) {
-        console.warn('Failed to update Supabase order payment failure:', err);
+        console.warn('Cloud payment failure & restock sync deferred:', err);
       }
     }
 
@@ -824,20 +839,28 @@ class OrderService {
       throw new Error('Order is already cancelled.');
     }
 
-    // Atomic restock of items
-    const snapshots = order.itemSnapshots || [];
-    for (const snap of snapshots) {
-      const variants = storeService.getVariants(snap.productId);
-      const targetVariant = variants[0];
-      if (targetVariant) {
-        storeService.adjustStock({
-          variantId: targetVariant.id,
-          quantityChange: snap.quantity,
-          movementType: 'order_restock',
-          referenceId: order.id,
-          notes: `Restocked upon cancellation of ${order.id}: ${reason}`,
-          createdBy: 'admin',
-        });
+    // Atomic restock of items (only if not already restocked by failed payment)
+    const alreadyRestocked =
+      order.paymentStatus === 'failed' ||
+      storeService.getInventoryMovements().some(
+        (m) => m.referenceId === order.id && m.movementType === 'order_restock'
+      );
+
+    if (!alreadyRestocked) {
+      const snapshots = order.itemSnapshots || [];
+      for (const snap of snapshots) {
+        const variants = storeService.getVariants(snap.productId);
+        const targetVariant = variants[0];
+        if (targetVariant) {
+          storeService.adjustStock({
+            variantId: targetVariant.id,
+            quantityChange: snap.quantity,
+            movementType: 'order_restock',
+            referenceId: order.id,
+            notes: `Restocked upon cancellation of ${order.id}: ${reason}`,
+            createdBy: 'admin',
+          });
+        }
       }
     }
 

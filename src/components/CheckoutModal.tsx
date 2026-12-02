@@ -296,17 +296,33 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
-    // 2. Launch Razorpay Checkout with authoritative amount in paise
+    // 2. Create authoritative Razorpay Order on server before opening Checkout
+    let serverRzpOrder: { razorpayOrderId: string; amount: number; currency: string };
+    try {
+      serverRzpOrder = await paymentService.createRazorpayOrder({
+        orderId: pendingOrder.id,
+        amount: pendingOrder.total,
+      });
+    } catch (err: any) {
+      await paymentService.recordPaymentFailure({
+        orderId: pendingOrder.id,
+        errorCode: 'RAZORPAY_ORDER_CREATE_FAILED',
+        errorDescription: err.message,
+      });
+      alert(`Could not initialize secure payment session: ${err.message}`);
+      setIsSubmitting(false);
+      return;
+    }
+
+    // 3. Launch Razorpay Checkout with server-issued order_id
     const options = {
       key: razorpayKey,
-      amount: Math.round(pendingOrder.total * 100), // Authoritative amount in paise
-      currency: 'INR',
+      amount: serverRzpOrder.amount, // Authoritative paise from server
+      currency: serverRzpOrder.currency,
       name: 'Rass by Riddhima',
       description: 'Luxury Handcrafted Demi-Fine Jewellery',
       image: '/favicon.svg',
-      order_id: (pendingOrder.razorpayOrderId && !pendingOrder.razorpayOrderId.startsWith('order_sim_'))
-        ? pendingOrder.razorpayOrderId
-        : undefined,
+      order_id: serverRzpOrder.razorpayOrderId,
       prefill: {
         name: formData.name,
         email: formData.email,
@@ -321,27 +337,30 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       },
       handler: async function (response: any) {
         try {
-          const rzpOrderId = response.razorpay_order_id || pendingOrder.razorpayOrderId || `order_${response.razorpay_payment_id}`;
-          const rzpSignature = response.razorpay_signature || `sig_direct_${response.razorpay_payment_id}`;
+          if (!response?.razorpay_order_id || !response?.razorpay_payment_id || !response?.razorpay_signature) {
+            throw new Error('Incomplete Razorpay callback payload (missing order_id, payment_id, or signature).');
+          }
 
-          // 3. Cryptographic HMAC-SHA256 signature verification
+          // 4. Server-authoritative HMAC-SHA256 + Razorpay API verification
           const verifyResult = await paymentService.verifyPayment({
             orderId: pendingOrder.id,
-            razorpayOrderId: rzpOrderId,
+            razorpayOrderId: response.razorpay_order_id,
             razorpayPaymentId: response.razorpay_payment_id,
-            razorpaySignature: rzpSignature,
-            paidAmount: pendingOrder.total,
+            razorpaySignature: response.razorpay_signature,
           });
 
           if (verifyResult.success && verifyResult.order) {
-            // Apply coupon redemption record upon confirmed payment
+            // Apply coupon redemption record upon confirmed payment & await server confirmation
             if (appliedCouponCode && couponService.getCouponByCode(appliedCouponCode)) {
-              couponService.recordRedemption({
+              const redemptionRes = await couponService.recordRedemption({
                 couponId: couponService.getCouponByCode(appliedCouponCode)!.id,
                 orderId: verifyResult.order.id,
                 customerEmail: formData.email,
                 discountApplied: discount,
               });
+              if (!redemptionRes.success) {
+                console.warn('[CheckoutModal] Server coupon redemption warning:', redemptionRes.message);
+              }
             }
 
             setCompletedOrder(verifyResult.order);
