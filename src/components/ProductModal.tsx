@@ -10,7 +10,9 @@ import {
   Gem, 
   ArrowRight,
   ZoomIn,
-  ZoomOut
+  ZoomOut,
+  MessageCircle,
+  Mail
 } from 'lucide-react';
 import { Product, ProductVariant } from '../types';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
@@ -37,6 +39,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const [quantity, setQuantity] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(undefined);
   const [activeAccordion, setActiveAccordion] = useState<string | null>(null);
+  const [showAtelierContact, setShowAtelierContact] = useState(false);
 
   // Interactive Zoom States (Laptop & Mobile)
   const [isDesktopZoomed, setIsDesktopZoomed] = useState(false);
@@ -313,10 +316,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen || !product) return null;
-
-  const activeVariants = (product.variants || []).filter((v) => v.isActive !== false);
-  const hasVariantCatalog = (product.variants || []).length > 0;
+  // Pre-compute active variant and stock BEFORE early return so all hooks remain unconditional
+  const activeVariants = (product?.variants || []).filter((v) => v.isActive !== false);
+  const hasVariantCatalog = (product?.variants || []).length > 0;
   const selectedVariantStale = Boolean(
     selectedVariantId && activeVariants.length > 0 && !activeVariants.some((v) => v.id === selectedVariantId)
   );
@@ -326,12 +328,19 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const displayPrice =
     selectedVariant && typeof selectedVariant.priceOverride === 'number' && selectedVariant.priceOverride >= 0
       ? selectedVariant.priceOverride
-      : product.price;
+      : (product?.price ?? 0);
   const variantStock = selectedVariant
     ? Math.max(0, selectedVariant.stockQuantity)
-    : (hasVariantCatalog ? 0 : product.stockCount);
-  const isSoldOut = !product.inStock || selectedVariantStale || (variantStock !== undefined && variantStock <= 0);
+    : (hasVariantCatalog ? 0 : product?.stockCount);
+  const isSoldOut = !product?.inStock || selectedVariantStale || (variantStock !== undefined && variantStock <= 0);
   const maxAvailableQty = isSoldOut ? 0 : Math.max(1, variantStock ?? 25);
+
+  useEffect(() => {
+    setSelectedImageIndex(0);
+    setSelectedVariantId(undefined);
+    setQuantity(1);
+    setShowAtelierContact(false);
+  }, [product?.id, isOpen]);
 
   useEffect(() => {
     if (selectedImageIndex >= galleryEntries.length && galleryEntries.length > 0) {
@@ -344,6 +353,17 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       setQuantity(maxAvailableQty);
     }
   }, [maxAvailableQty, quantity]);
+
+  if (!isOpen || !product) return null;
+
+  const contactSku = selectedVariant?.sku || product.sku || product.id;
+  const contactVariant =
+    selectedVariant?.variantName && selectedVariant.variantName !== 'Standard'
+      ? ` (${selectedVariant.variantName})`
+      : '';
+  const contactMessage = `Namaste Team Rass!\n\nI would like to enquire about this sold-out piece:\n• Product: ${product.name}${contactVariant}\n• SKU: ${contactSku}\n• Price: ₹${displayPrice.toLocaleString('en-IN')}\n\nPlease let me know if it can be restocked or crafted to order.`;
+  const whatsappContactUrl = `https://wa.me/919819733572?text=${encodeURIComponent(contactMessage)}`;
+  const emailContactUrl = `mailto:Rassbyridhima@gmail.com?subject=${encodeURIComponent(`Restock Enquiry: ${product.name} (${contactSku})`)}&body=${encodeURIComponent(contactMessage)}`;
 
   const toggleAccordion = (key: string) => {
     setActiveAccordion(activeAccordion === key ? null : key);
@@ -680,79 +700,123 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 </div>
               </div>
 
-              {/* 6. DESKTOP ACTION STACK (Soft Mauve Add to Bag + Luxury Hero Buy Now) */}
+              {/* 6. DESKTOP ACTION STACK (Soft Mauve Add to Bag + Luxury Hero Buy Now / Sold-Out Contact Atelier) */}
               <div className="hidden md:flex flex-col gap-3 mb-6">
-                <div className="flex items-center gap-2.5">
-                  {/* Inline Quantity Pill */}
-                  <div className="inline-flex items-center h-11 border border-[#E7E0DA] rounded-full bg-white px-2 shrink-0">
+                {isSoldOut ? (
+                  <>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowAtelierContact((prev) => !prev)}
+                        className="flex-1 h-12 rounded-full bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] hover:from-[#171513] hover:via-[#24211E] hover:to-[#171513] text-[#FAF8F5] text-[11.5px] font-semibold tracking-[0.18em] uppercase transition-all duration-300 flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(36,33,30,0.22)] cursor-pointer active:scale-[0.99]"
+                      >
+                        <MessageCircle className="w-4 h-4 text-[#E7C697]" />
+                        <span>{showAtelierContact ? 'Choose Contact Method' : 'Contact Atelier'}</span>
+                      </button>
+
+                      {/* Wishlist */}
+                      <button
+                        onClick={() => onToggleWishlist(product)}
+                        className={`w-12 h-12 rounded-full border flex items-center justify-center transition-all shrink-0 hover:scale-105 active:scale-95 cursor-pointer ${
+                          isWishlisted 
+                            ? 'bg-[#E2D5E5]/60 text-[#8E6D87] border-[#8E6D87]' 
+                            : 'bg-white text-[#292624] border-[#E7E0DA] hover:border-[#8E6D87]/50'
+                        }`}
+                        aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+                      >
+                        <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#8E6D87] text-[#8E6D87]' : 'text-[#5C5856]'}`} />
+                      </button>
+                    </div>
+
+                    {showAtelierContact && (
+                      <div className="p-3.5 rounded-2xl bg-white border border-[#E7E0DA] shadow-xs space-y-2.5 animate-fadeIn">
+                        <p className="text-[11px] text-[#5C5652] font-medium">
+                          This piece is currently sold out. Reach out directly for restock updates or made-to-order requests:
+                        </p>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <a
+                            href={whatsappContactUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold tracking-wider uppercase flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                          <a
+                            href={emailContactUrl}
+                            className="h-10 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EBF1] text-[#292624] border border-[#E7E0DA] hover:border-[#8E6D87]/50 text-[11px] font-semibold tracking-wider uppercase flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <Mail className="w-3.5 h-3.5 text-[#8E6D87]" />
+                            <span>Email Us</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2.5">
+                      {/* Inline Quantity Pill */}
+                      <div className="inline-flex items-center h-11 border border-[#E7E0DA] rounded-full bg-white px-2 shrink-0">
+                        <button
+                          onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                          disabled={quantity <= 1}
+                          className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] disabled:opacity-40 font-medium text-base active:scale-90 cursor-pointer transition-colors"
+                          aria-label="Decrease quantity"
+                        >
+                          −
+                        </button>
+                        <span className="w-6 text-center text-xs font-semibold text-[#292624] tabular-nums">{quantity}</span>
+                        <button
+                          onClick={() => setQuantity(Math.min(maxAvailableQty, quantity + 1))}
+                          disabled={quantity >= maxAvailableQty}
+                          className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] disabled:opacity-40 font-medium text-base active:scale-90 cursor-pointer transition-colors"
+                          aria-label="Increase quantity"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      {/* Soft Signature Mauve Add to Bag */}
+                      <button
+                        onClick={() => {
+                          onAddToCart(product, Math.min(quantity, maxAvailableQty), selectedVariant);
+                          onClose();
+                        }}
+                        className="flex-1 h-11 rounded-full text-[11px] font-semibold tracking-[0.16em] uppercase transition-all flex items-center justify-center gap-2 bg-[#F3EBF1] hover:bg-[#EAE0E7] text-[#5B3D55] border border-[#8E6D87]/35 hover:border-[#8E6D87]/60 cursor-pointer active:scale-[0.98]"
+                      >
+                        <ShoppingBag className="w-4 h-4 text-[#8E6D87]" />
+                        <span>Add to Bag</span>
+                      </button>
+
+                      {/* Wishlist */}
+                      <button
+                        onClick={() => onToggleWishlist(product)}
+                        className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all shrink-0 hover:scale-105 active:scale-95 cursor-pointer ${
+                          isWishlisted 
+                            ? 'bg-[#E2D5E5]/60 text-[#8E6D87] border-[#8E6D87]' 
+                            : 'bg-white text-[#292624] border-[#E7E0DA] hover:border-[#8E6D87]/50'
+                        }`}
+                        aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+                      >
+                        <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#8E6D87] text-[#8E6D87]' : 'text-[#5C5856]'}`} />
+                      </button>
+                    </div>
+
+                    {/* Primary Hero Buy Now Button with Lustre Sheen */}
                     <button
-                      onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                      disabled={isSoldOut || quantity <= 1}
-                      className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] disabled:opacity-40 font-medium text-base active:scale-90 cursor-pointer transition-colors"
-                      aria-label="Decrease quantity"
+                      onClick={() => {
+                        onBuyNow(product, Math.min(quantity, maxAvailableQty), selectedVariant);
+                        onClose();
+                      }}
+                      className="group/buy w-full h-12 rounded-full text-[11.5px] font-semibold tracking-[0.2em] uppercase transition-all duration-300 flex items-center justify-center gap-2 hover-sheen bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] hover:from-[#171513] hover:via-[#24211E] hover:to-[#171513] text-[#FAF8F5] shadow-[0_6px_20px_rgba(36,33,30,0.22)] hover:shadow-[0_10px_28px_rgba(36,33,30,0.32)] cursor-pointer active:scale-[0.99]"
                     >
-                      −
+                      <span>Buy Now</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#E7C697] group-hover/buy:translate-x-1 transition-transform duration-300" />
                     </button>
-                    <span className="w-6 text-center text-xs font-semibold text-[#292624] tabular-nums">{isSoldOut ? 0 : quantity}</span>
-                    <button
-                      onClick={() => setQuantity(Math.min(maxAvailableQty, quantity + 1))}
-                      disabled={isSoldOut || quantity >= maxAvailableQty}
-                      className="w-7 h-7 flex items-center justify-center text-[#77716F] hover:text-[#292624] disabled:opacity-40 font-medium text-base active:scale-90 cursor-pointer transition-colors"
-                      aria-label="Increase quantity"
-                    >
-                      +
-                    </button>
-                  </div>
-
-                  {/* Soft Signature Mauve Add to Bag */}
-                  <button
-                    disabled={isSoldOut}
-                    onClick={() => {
-                      if (isSoldOut) return;
-                      onAddToCart(product, Math.min(quantity, maxAvailableQty), selectedVariant);
-                      onClose();
-                    }}
-                    className={`flex-1 h-11 rounded-full text-[11px] font-semibold tracking-[0.16em] uppercase transition-all flex items-center justify-center gap-2 ${
-                      isSoldOut
-                        ? 'bg-[#ECE6E0] text-[#7A716A] border border-[#E7E0DA] cursor-not-allowed'
-                        : 'bg-[#F3EBF1] hover:bg-[#EAE0E7] text-[#5B3D55] border border-[#8E6D87]/35 hover:border-[#8E6D87]/60 cursor-pointer active:scale-[0.98]'
-                    }`}
-                  >
-                    <ShoppingBag className={`w-4 h-4 ${isSoldOut ? 'text-[#7A716A]' : 'text-[#8E6D87]'}`} />
-                    <span>{isSoldOut ? 'Sold Out' : 'Add to Bag'}</span>
-                  </button>
-
-                  {/* Wishlist */}
-                  <button
-                    onClick={() => onToggleWishlist(product)}
-                    className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all shrink-0 hover:scale-105 active:scale-95 cursor-pointer ${
-                      isWishlisted 
-                        ? 'bg-[#E2D5E5]/60 text-[#8E6D87] border-[#8E6D87]' 
-                        : 'bg-white text-[#292624] border-[#E7E0DA] hover:border-[#8E6D87]/50'
-                    }`}
-                    aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-                  >
-                    <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#8E6D87] text-[#8E6D87]' : 'text-[#5C5856]'}`} />
-                  </button>
-                </div>
-
-                {/* Primary Hero Buy Now Button with Lustre Sheen */}
-                <button
-                  disabled={isSoldOut}
-                  onClick={() => {
-                    if (isSoldOut) return;
-                    onBuyNow(product, Math.min(quantity, maxAvailableQty), selectedVariant);
-                    onClose();
-                  }}
-                  className={`group/buy w-full h-12 rounded-full text-[11.5px] font-semibold tracking-[0.2em] uppercase transition-all duration-300 flex items-center justify-center gap-2 ${
-                    isSoldOut
-                      ? 'bg-[#ECE6E0] text-[#7A716A] cursor-not-allowed'
-                      : 'hover-sheen bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] hover:from-[#171513] hover:via-[#24211E] hover:to-[#171513] text-[#FAF8F5] shadow-[0_6px_20px_rgba(36,33,30,0.22)] hover:shadow-[0_10px_28px_rgba(36,33,30,0.32)] cursor-pointer active:scale-[0.99]'
-                  }`}
-                >
-                  <span>{isSoldOut ? 'Currently Unavailable' : 'Buy Now'}</span>
-                  {!isSoldOut && <ArrowRight className="w-3.5 h-3.5 text-[#E7C697] group-hover/buy:translate-x-1 transition-transform duration-300" />}
-                </button>
+                  </>
+                )}
               </div>
 
               {/* 7. Balanced 3-Column Trust Strip (Responsive Stack on Mobile, Zero Truncation) */}
@@ -828,52 +892,76 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         </div>
 
         {/* 3. PINNED MOBILE BOTTOM ACTION BAR (< md) */}
-        <div className="md:hidden shrink-0 p-3 bg-white/98 backdrop-blur-md border-t border-[#E7E0DA] flex items-center gap-2 z-30 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
-          <button
-            disabled={isSoldOut}
-            onClick={() => {
-              if (isSoldOut) return;
-              onAddToCart(product, Math.min(quantity, maxAvailableQty), selectedVariant);
-              onClose();
-            }}
-            className={`flex-1 h-12 rounded-full text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 ${
-              isSoldOut
-                ? 'bg-[#ECE6E0] text-[#7A716A] border border-[#E7E0DA] cursor-not-allowed'
-                : 'bg-[#F3EBF1] hover:bg-[#EAE0E7] text-[#5B3D55] border border-[#8E6D87]/35 active:scale-95'
-            }`}
-          >
-            <ShoppingBag className={`w-3.5 h-3.5 ${isSoldOut ? 'text-[#7A716A]' : 'text-[#8E6D87]'}`} />
-            <span>{isSoldOut ? 'Sold Out' : 'Add to Bag'}</span>
-          </button>
+        <div className="md:hidden shrink-0 p-3 bg-white/98 backdrop-blur-md border-t border-[#E7E0DA] flex flex-col gap-2 z-30 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+          {isSoldOut && showAtelierContact && (
+            <div className="grid grid-cols-2 gap-2 animate-fadeIn">
+              <a
+                href={whatsappContactUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-10 rounded-full bg-emerald-600 text-white text-[11px] font-semibold tracking-wider uppercase flex items-center justify-center gap-1.5 shadow-xs"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>WhatsApp</span>
+              </a>
+              <a
+                href={emailContactUrl}
+                className="h-10 rounded-full bg-[#FAF8F5] text-[#292624] border border-[#E7E0DA] text-[11px] font-semibold tracking-wider uppercase flex items-center justify-center gap-1.5"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#8E6D87]" />
+                <span>Email Us</span>
+              </a>
+            </div>
+          )}
 
-          <button
-            disabled={isSoldOut}
-            onClick={() => {
-              if (isSoldOut) return;
-              onBuyNow(product, Math.min(quantity, maxAvailableQty), selectedVariant);
-              onClose();
-            }}
-            className={`flex-[1.2] h-12 rounded-full text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 ${
-              isSoldOut
-                ? 'bg-[#ECE6E0] text-[#7A716A] cursor-not-allowed'
-                : 'bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] text-[#FAF8F5] shadow-sm active:scale-95'
-            }`}
-          >
-            <span>{isSoldOut ? 'Unavailable' : 'Buy Now'}</span>
-            {!isSoldOut && <ArrowRight className="w-3.5 h-3.5 text-[#E7C697]" />}
-          </button>
+          <div className="flex items-center gap-2">
+            {isSoldOut ? (
+              <button
+                type="button"
+                onClick={() => setShowAtelierContact((prev) => !prev)}
+                className="flex-1 h-12 rounded-full bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] text-[#FAF8F5] text-[11px] font-semibold tracking-[0.14em] uppercase transition-all flex items-center justify-center gap-2 shadow-sm active:scale-95"
+              >
+                <MessageCircle className="w-4 h-4 text-[#E7C697]" />
+                <span>{showAtelierContact ? 'Hide Contact Options' : 'Contact Atelier'}</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  onClick={() => {
+                    onAddToCart(product, Math.min(quantity, maxAvailableQty), selectedVariant);
+                    onClose();
+                  }}
+                  className="flex-1 h-12 rounded-full text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 bg-[#F3EBF1] hover:bg-[#EAE0E7] text-[#5B3D55] border border-[#8E6D87]/35 active:scale-95"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5 text-[#8E6D87]" />
+                  <span>Add to Bag</span>
+                </button>
 
-          <button
-            onClick={() => onToggleWishlist(product)}
-            className={`w-12 h-12 rounded-full border border-[#E7E0DA] flex items-center justify-center transition-all shrink-0 active:scale-90 ${
-              isWishlisted 
-                ? 'bg-[#E2D5E5] text-[#8E6D87] border-[#8E6D87]' 
-                : 'bg-white text-[#292624]'
-            }`}
-            aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-          >
-            <Heart className={`w-4.5 h-4.5 ${isWishlisted ? 'fill-[#8E6D87]' : ''}`} />
-          </button>
+                <button
+                  onClick={() => {
+                    onBuyNow(product, Math.min(quantity, maxAvailableQty), selectedVariant);
+                    onClose();
+                  }}
+                  className="flex-[1.2] h-12 rounded-full text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] text-[#FAF8F5] shadow-sm active:scale-95"
+                >
+                  <span>Buy Now</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#E7C697]" />
+                </button>
+              </>
+            )}
+
+            <button
+              onClick={() => onToggleWishlist(product)}
+              className={`w-12 h-12 rounded-full border border-[#E7E0DA] flex items-center justify-center transition-all shrink-0 active:scale-90 ${
+                isWishlisted 
+                  ? 'bg-[#E2D5E5] text-[#8E6D87] border-[#8E6D87]' 
+                  : 'bg-white text-[#292624]'
+              }`}
+              aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+            >
+              <Heart className={`w-4.5 h-4.5 ${isWishlisted ? 'fill-[#8E6D87]' : ''}`} />
+            </button>
+          </div>
         </div>
 
       </div>

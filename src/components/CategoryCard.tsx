@@ -30,6 +30,18 @@ interface CategoryCardProps {
   isCustom?: boolean;
 }
 
+const MOBILE_COMPACT_HEIGHT_MAP: Record<string, string> = {
+  'aspect-[1/1]': 'aspect-[1/0.86] sm:aspect-[1/1]',
+  'aspect-[1/1.14]': 'aspect-[1/0.96] sm:aspect-[1/1.14]',
+  'aspect-[1/1.10]': 'aspect-[1/0.92] sm:aspect-[1/1.10]',
+  'aspect-[1/1.30]': 'aspect-[1/1.08] sm:aspect-[1/1.30]',
+  'aspect-[1/1.24]': 'aspect-[1/1.02] sm:aspect-[1/1.24]',
+  'aspect-[1/0.82]': 'aspect-[1/0.72] sm:aspect-[1/0.82]',
+  'aspect-[1/1.40]': 'aspect-[1/1.12] sm:aspect-[1/1.40]',
+  'aspect-[1/1.08]': 'aspect-[1/0.90] sm:aspect-[1/1.08]',
+  'aspect-[1/0.76]': 'aspect-[1/0.70] sm:aspect-[1/0.76]',
+};
+
 export const CategoryCard: React.FC<CategoryCardProps> = ({
   id,
   itemId,
@@ -46,6 +58,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
   const isJhumka = !isCustom && (itemId === 'cat-jhumka' || id === 'jhumka' || title.toUpperCase() === 'JHUMKA');
   const isKadas = !isCustom && (itemId === 'cat-kadas' || id === 'kadas' || title.toUpperCase() === 'KADAS');
   const isBuy4 = !isCustom && (itemId === 'cat-promo-4for999' || title.toUpperCase().includes('BUY 4'));
+  const responsiveHeightClass = MOBILE_COMPACT_HEIGHT_MAP[heightClass] || heightClass;
 
   // Prioritize active live image (including custom replaced photos) with cleanImage fallback
   const displayImage = image || cleanImage;
@@ -65,7 +78,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
         role="button"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        className={`group relative w-full overflow-hidden rounded-[10px] sm:rounded-[14px] cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-500 ease-out ${heightClass} focus:outline-none focus:ring-2 focus:ring-[#A783A2] focus:ring-offset-2 flex items-center justify-center select-none bg-[#A783A2] p-1 xs:p-1.5 sm:p-4 lg:p-5 ring-1 ring-inset ring-white/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] hover:shadow-[0_18px_38px_-8px_rgba(167,131,162,0.48)] hover-sheen`}
+        className={`group relative w-full overflow-hidden rounded-[8px] sm:rounded-[14px] cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-500 ease-out ${responsiveHeightClass} focus:outline-none focus:ring-2 focus:ring-[#A783A2] focus:ring-offset-2 flex items-center justify-center select-none bg-[#A783A2] p-1 xs:p-1.5 sm:p-4 lg:p-5 ring-1 ring-inset ring-white/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] hover:shadow-[0_18px_38px_-8px_rgba(167,131,162,0.48)] hover-sheen`}
         aria-label="View Jhumka collection"
       >
         {/* Luxury Stationery Tactile Background with Soft Center Radiance */}
@@ -115,7 +128,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
         role="button"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        className={`group relative w-full overflow-hidden rounded-[10px] sm:rounded-[14px] cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-500 ease-out ${heightClass} focus:outline-none focus:ring-2 focus:ring-[#C8D4C1] focus:ring-offset-2 flex items-center justify-center select-none bg-[#C8D4C1] p-1 xs:p-1.5 sm:p-4 lg:p-5 ring-1 ring-inset ring-black/10 shadow-[inset_0_1px_2px_rgba(255,255,255,0.4)] hover:shadow-[0_12px_28px_-8px_rgba(180,195,173,0.35)] hover-sheen`}
+        className={`group relative w-full overflow-hidden rounded-[8px] sm:rounded-[14px] cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-500 ease-out ${responsiveHeightClass} focus:outline-none focus:ring-2 focus:ring-[#C8D4C1] focus:ring-offset-2 flex items-center justify-center select-none bg-[#C8D4C1] p-1 xs:p-1.5 sm:p-4 lg:p-5 ring-1 ring-inset ring-black/10 shadow-[inset_0_1px_2px_rgba(255,255,255,0.4)] hover:shadow-[0_12px_28px_-8px_rgba(180,195,173,0.35)] hover-sheen`}
         aria-label="View Kadas collection"
       >
         {/* Luxury Stationery Tactile Background with Soft Center Radiance */}
@@ -165,7 +178,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
         role="button"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        className={`group relative w-full overflow-hidden rounded-[10px] sm:rounded-[14px] cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-500 ease-out ${heightClass} focus:outline-none focus:ring-2 focus:ring-[#A783A2] focus:ring-offset-2 flex items-center justify-center select-none bg-[#A783A2] p-1 xs:p-1.5 sm:p-3 ring-1 ring-inset ring-white/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] hover:shadow-[0_12px_28px_-8px_rgba(167,131,162,0.35)] hover-sheen`}
+        className={`group relative w-full overflow-hidden rounded-[8px] sm:rounded-[14px] cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-500 ease-out ${responsiveHeightClass} focus:outline-none focus:ring-2 focus:ring-[#A783A2] focus:ring-offset-2 flex items-center justify-center select-none bg-[#A783A2] p-1 xs:p-1.5 sm:p-3 ring-1 ring-inset ring-white/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] hover:shadow-[0_12px_28px_-8px_rgba(167,131,162,0.35)] hover-sheen`}
         aria-label="View Buy 4 for 999 collection"
       >
         {/* Luxury Stationery Tactile Background with Soft Center Radiance */}
@@ -214,7 +227,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
       role="button"
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      className={`group relative w-full overflow-hidden rounded-[10px] sm:rounded-[14px] cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-500 ease-out ${heightClass} focus:outline-none focus:ring-2 focus:ring-[#A783A2] focus:ring-offset-2 ring-1 ring-black/[0.05] hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.14)] hover-sheen`}
+      className={`group relative w-full overflow-hidden rounded-[8px] sm:rounded-[14px] cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-500 ease-out ${responsiveHeightClass} focus:outline-none focus:ring-2 focus:ring-[#A783A2] focus:ring-offset-2 ring-1 ring-black/[0.05] hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.14)] hover-sheen`}
       aria-label={`View ${title} collection`}
     >
       {/* Background Photography with subtle hover zoom */}
@@ -235,15 +248,15 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
       />
 
       {/* Content Bar at Bottom: Aligned at bottom with wrap protection */}
-      <div className="absolute inset-x-0 bottom-0 p-2 xs:p-2.5 sm:p-4 lg:p-5 flex items-end justify-between pointer-events-none">
+      <div className="absolute inset-x-0 bottom-0 p-1.5 xs:p-2 sm:p-4 lg:p-5 flex items-end justify-between pointer-events-none">
         {/* Category Label: Crisp Roman serif with soft, light text shadow */}
-        <span className="font-cinzel font-bold sm:font-semibold text-[9px] xs:text-[10.5px] sm:text-[13px] lg:text-[15px] leading-[1.14] sm:leading-tight tracking-[0.05em] xs:tracking-[0.08em] sm:tracking-[0.16em] text-white uppercase select-none line-clamp-2 pr-1 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+        <span className="font-cinzel font-bold sm:font-semibold text-[8px] xs:text-[9px] sm:text-[13px] lg:text-[15px] leading-[1.12] sm:leading-tight tracking-[0.04em] xs:tracking-[0.06em] sm:tracking-[0.16em] text-white uppercase select-none line-clamp-2 pr-1 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
           {title}
         </span>
 
         {/* Circular Action Arrow */}
         <div 
-          className="w-4 h-4 xs:w-4.5 xs:h-4.5 sm:w-6.5 sm:h-6.5 lg:w-7.5 lg:h-7.5 rounded-full bg-white/95 text-[#292624] flex items-center justify-center shadow-sm group-hover:bg-[#A783A2] group-hover:text-white group-hover:scale-110 active:scale-95 transition-all duration-300 shrink-0 ml-1 mb-0.5"
+          className="w-3.5 h-3.5 xs:w-4 xs:h-4 sm:w-6.5 sm:h-6.5 lg:w-7.5 lg:h-7.5 rounded-full bg-white/95 text-[#292624] flex items-center justify-center shadow-sm group-hover:bg-[#A783A2] group-hover:text-white group-hover:scale-110 active:scale-95 transition-all duration-300 shrink-0 ml-1 mb-0.5"
           aria-hidden="true"
         >
           <ArrowRight className="w-2 h-2 xs:w-2.5 xs:h-2.5 sm:w-3 sm:h-3 stroke-[2.5]" />

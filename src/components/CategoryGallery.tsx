@@ -59,10 +59,10 @@ export const CategoryGallery: React.FC<CategoryGalleryProps> = ({ onSelectCatego
       </div>
 
       {/* Perfectly Balanced 3-Column Staggered Masonry Gallery */}
-      <div className="grid grid-cols-3 gap-1.5 xs:gap-2 sm:gap-4 lg:gap-5 items-start">
+      <div className="max-w-[330px] xs:max-w-[356px] sm:max-w-none mx-auto grid grid-cols-3 gap-1.5 sm:gap-4 lg:gap-5 items-start">
         
         {/* COLUMN 1 (Left): Flanking Wing - Symmetrical Height to Column 3 */}
-        <div className="flex flex-col space-y-1.5 xs:space-y-2 sm:space-y-4 lg:space-y-5 mt-2 xs:mt-2.5 sm:mt-5 lg:mt-6 w-full">
+        <div className="flex flex-col space-y-1.5 sm:space-y-4 lg:space-y-5 mt-1.5 xs:mt-2 sm:mt-5 lg:mt-6 w-full">
           {col1.map((item) => (
             <CategoryCard
               key={item.id}
@@ -80,7 +80,7 @@ export const CategoryGallery: React.FC<CategoryGalleryProps> = ({ onSelectCatego
         </div>
 
         {/* COLUMN 2 (Center): Pinnacle Arch (Pops upward - ucha dikhne ke liye elevated above side wings) */}
-        <div className="flex flex-col space-y-1.5 xs:space-y-2 sm:space-y-4 lg:space-y-5 -mt-2.5 xs:-mt-3.5 sm:-mt-7 lg:-mt-9 w-full">
+        <div className="flex flex-col space-y-1.5 sm:space-y-4 lg:space-y-5 -mt-2 xs:-mt-2.5 sm:-mt-7 lg:-mt-9 w-full">
           {col2.map((item) => (
             <CategoryCard
               key={item.id}
@@ -98,7 +98,7 @@ export const CategoryGallery: React.FC<CategoryGalleryProps> = ({ onSelectCatego
         </div>
 
         {/* COLUMN 3 (Right): Flanking Wing - Equal Height & Top to Column 1 */}
-        <div className="flex flex-col space-y-1.5 xs:space-y-2 sm:space-y-4 lg:space-y-5 mt-2 xs:mt-2.5 sm:mt-5 lg:mt-6 w-full">
+        <div className="flex flex-col space-y-1.5 sm:space-y-4 lg:space-y-5 mt-1.5 xs:mt-2 sm:mt-5 lg:mt-6 w-full">
           {col3.map((item) => (
             <CategoryCard
               key={item.id}

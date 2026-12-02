@@ -1337,74 +1337,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [variants, products]);
 
   const overviewAnalytics = useMemo(() => {
-    const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const days: { key: string; label: string; fullDate: string; revenue: number; count: number; isToday: boolean }[] = [];
-    const dayIndexMap = new Map<string, number>();
-
-    for (let offset = 6; offset >= 0; offset--) {
-      const d = new Date(today);
-      d.setDate(today.getDate() - offset);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const key = `${y}-${m}-${day}`;
-      dayIndexMap.set(key, days.length);
-      days.push({
-        key,
-        label: offset === 0 ? 'Today' : dayLabels[d.getDay()],
-        fullDate: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
-        revenue: 0,
-        count: 0,
-        isToday: offset === 0,
-      });
-    }
-
-    let processingCount = 0;
-    let deliveredCount = 0;
-    let capturedCount = 0;
-
-    for (const o of orders) {
-      if (o.status === 'Processing') processingCount += 1;
-      if (o.status === 'Delivered') deliveredCount += 1;
-      if (o.paymentStatus === 'captured') capturedCount += 1;
-
-      if (o.status !== 'Cancelled' && o.paymentStatus === 'captured') {
-        const dt = new Date(o.createdAt || o.date);
-        if (!Number.isNaN(dt.getTime())) {
-          const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-          const idx = dayIndexMap.get(key);
-          if (idx !== undefined) {
-            days[idx].revenue += Number(o.total) || 0;
-            days[idx].count += 1;
-          }
-        }
-      }
-    }
-
-    const sevenDayTotal = days.reduce((s, d) => s + d.revenue, 0);
-    const maxDayRevenue = Math.max(1, ...days.map((d) => d.revenue));
+    const processingCount = orders.filter((o) => o.status === 'Processing').length;
     const lowestStockProducts = [...products]
       .filter((p) => p.status !== 'archived')
       .sort((a, b) => (a.stockCount ?? 0) - (b.stockCount ?? 0))
       .slice(0, 3);
-    const topCategories = (categoryPerf || []).filter((c) => c.netRevenue > 0).slice(0, 4);
-    const activeCouponsCount = coupons.filter((c) => c.isActive).length;
 
     return {
-      days,
-      sevenDayTotal,
-      maxDayRevenue,
       processingCount,
-      deliveredCount,
-      capturedCount,
       lowestStockProducts,
-      topCategories,
-      activeCouponsCount,
     };
-  }, [orders, products, categoryPerf, coupons]);
+  }, [orders, products]);
 
   // Enhanced Print Handlers for Invoices & Courier Slips
   const handleTriggerPrint = (targetType: 'invoice' | 'slip' = 'invoice') => {
@@ -1760,7 +1703,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <h2 className={`text-base sm:text-lg font-sans font-semibold capitalize tracking-tight truncate ${
                 isDark ? 'text-white' : 'text-[#141210]'
               }`}>
-                {activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media Manager' : activeTab === 'products' ? 'Products & Stock' : activeTab.replace('_', ' ')}
+                {activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media Manager' : activeTab === 'products' ? `Products & Stock (${products.length})` : activeTab === 'orders' ? `Orders (${orders.length})` : activeTab.replace('_', ' ')}
               </h2>
               <button
                 type="button"
@@ -1837,7 +1780,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               )}
             </button>
 
-            {(activeTab === 'orders' || activeTab === 'overview') && (
+            {activeTab === 'overview' && (
               <button
                 onClick={() => {
                   setManualOrderForm(prev => ({ ...prev, productId: products[0]?.id || '' }));
@@ -1916,324 +1859,207 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <main className="flex-1 overflow-y-auto p-3.5 sm:p-5 md:p-6 pb-24 md:pb-6 space-y-5 sm:space-y-6">
 
           {/* ----------------------------------------------------------------- */}
+          {/* TAB: OVERVIEW — CLEAN STORE OPERATIONS PORTAL */}
           {/* ----------------------------------------------------------------- */}
-          {/* ----------------------------------------------------------------- */}
-          {/* TAB: OVERVIEW — RASS STORE EXECUTIVE OPERATIONS PORTAL */}
-          {/* ----------------------------------------------------------------- */}
-          {activeTab === 'overview' && metrics && (() => {
-            const hour = new Date().getHours();
-            const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
-            const capturedBase = metrics.paidRevenueTotal + metrics.pendingPayments;
-            const captureRatioPct = capturedBase > 0 ? Math.round((metrics.paidRevenueTotal / capturedBase) * 100) : 100;
-            const healthyStockPct = products.length > 0
-              ? Math.max(0, Math.round(((products.length - stockValuation.lowStockSKUs) / products.length) * 100))
-              : 100;
+          {activeTab === 'overview' && metrics && (
+            <div className="space-y-6 font-sans">
 
-            return (
-            <div className="space-y-5 sm:space-y-6">
-
-              {/* 1. Atelier Editorial Hero Command Card */}
-              <div className={`relative overflow-hidden rounded-2xl border p-5 sm:p-6 transition-colors ${
-                isDark
-                  ? 'bg-gradient-to-br from-[#191613] via-[#141312] to-[#1A1519] border-[#C5A880]/20 shadow-[0_12px_36px_-18px_rgba(197,168,128,0.28)]'
-                  : 'bg-gradient-to-br from-[#FFFDF9] via-white to-[#F7F0F6] border-[#E5DACB] shadow-subtle'
+              {/* 1. Store Overview Card */}
+              <div className={`rounded-2xl border shadow-2xs p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-colors ${
+                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
               }`}>
-                <div
-                  className="pointer-events-none absolute -top-20 -right-16 w-72 h-72 rounded-full blur-3xl opacity-25"
-                  style={{ background: isDark ? 'radial-gradient(circle, rgba(197,168,128,0.35), transparent 70%)' : 'radial-gradient(circle, rgba(167,131,162,0.25), transparent 70%)' }}
-                  aria-hidden="true"
-                />
-                <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center flex-wrap gap-2">
-                      <span className={`inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] ${
-                        isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
-                      }`}>
-                        <Sparkles className="w-3 h-3" />
-                        <span>Atelier Executive Overview</span>
-                      </span>
-                      <span className={`text-[10px] font-mono ${isDark ? 'text-stone-500' : 'text-[#8C827A]'}`}>
-                        • {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
-                      </span>
-                    </div>
-
-                    <h2 className={`font-editorial text-2xl sm:text-[32px] leading-tight font-normal tracking-tight ${
-                      isDark ? 'text-[#FAF8F5]' : 'text-[#1E1B18]'
+                <div className="flex items-center space-x-3">
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center border shrink-0 ${
+                    isDark ? 'bg-[#1A1918] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                  }`}>
+                    <LayoutDashboard className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className={`text-base sm:text-lg font-sans font-bold tracking-tight whitespace-nowrap ${
+                      isDark ? 'text-white' : 'text-[#141210]'
                     }`}>
-                      {greeting}{currentUser?.name ? `, ${currentUser.name.split(' ')[0]}` : ', Atelier'}
+                      Store Overview
                     </h2>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('products')}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
-                          isDark
-                            ? 'bg-white/[0.04] border-white/[0.08] text-stone-200 hover:border-[#C5A880]/40'
-                            : 'bg-white/90 border-[#E8E2D9] text-[#44403C] hover:border-[#8E6D87]/50'
-                        }`}
-                      >
-                        <Package className="w-3 h-3 text-[#C5A880]" />
-                        <span className="font-semibold">{products.length}</span>
-                        <span className={isDark ? 'text-stone-400' : 'text-[#78716C]'}>Published Designs</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('orders')}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
-                          isDark
-                            ? 'bg-white/[0.04] border-white/[0.08] text-stone-200 hover:border-[#C5A880]/40'
-                            : 'bg-white/90 border-[#E8E2D9] text-[#44403C] hover:border-[#8E6D87]/50'
-                        }`}
-                      >
-                        <CheckCircle className="w-3 h-3 text-emerald-400" />
-                        <span className="font-semibold">{overviewAnalytics.capturedCount}</span>
-                        <span className={isDark ? 'text-stone-400' : 'text-[#78716C]'}>Paid Orders</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('coupons')}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
-                          isDark
-                            ? 'bg-white/[0.04] border-white/[0.08] text-stone-200 hover:border-[#C5A880]/40'
-                            : 'bg-white/90 border-[#E8E2D9] text-[#44403C] hover:border-[#8E6D87]/50'
-                        }`}
-                      >
-                        <Tag className="w-3 h-3 text-[#C4A5C2]" />
-                        <span className="font-semibold">{overviewAnalytics.activeCouponsCount}</span>
-                        <span className={isDark ? 'text-stone-400' : 'text-[#78716C]'}>Active Coupons</span>
-                      </button>
-                    </div>
+                    <span className={`text-xs font-medium ${isDark ? 'text-stone-400' : 'text-[#5C5652]'}`}>
+                      {products.length} designs • {orders.length} orders
+                    </span>
                   </div>
+                </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('ledger')}
-                      className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all flex items-center space-x-1.5 ${
-                        isDark
-                          ? 'border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.08] text-stone-200'
-                          : 'border-[#E5DACB] bg-white hover:bg-[#FAF6F1] text-[#1E1B18]'
-                      }`}
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5 text-[#C5A880]" />
-                      <span>Order Ledger</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingProductId(null);
-                        setNewProductForm(getInitialProductForm());
-                        setIsNewProductModalOpen(true);
-                      }}
-                      className={`px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-sm active:scale-95 flex items-center space-x-1.5 ${
-                        isDark
-                          ? 'bg-gradient-to-r from-[#C5A880] to-[#B49464] text-[#0C0B0A] hover:brightness-110 font-bold shadow-[0_6px_18px_-6px_rgba(197,168,128,0.45)]'
-                          : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
-                      }`}
-                    >
-                      <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
-                      <span>Add Product</span>
-                    </button>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingProductId(null);
+                      setNewProductForm(getInitialProductForm());
+                      setIsNewProductModalOpen(true);
+                    }}
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-xs active:scale-95 flex items-center space-x-1.5 ${
+                      isDark
+                        ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110 font-bold'
+                        : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
+                    }`}
+                  >
+                    <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
+                    <span>Add Product</span>
+                  </button>
                 </div>
               </div>
 
-              {/* 2. Four Elevated KPI Bento Cards */}
+              {/* 2. Four Clean KPI Metric Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
-                {/* KPI 1: Today's Net Sales */}
-                <div className={`group relative overflow-hidden p-5 rounded-2xl border transition-all duration-300 flex flex-col justify-between space-y-4 ${
+                {/* 1. Today's Net Sales */}
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
                   isDark
-                    ? 'bg-gradient-to-b from-[#171513] to-[#121110] border-white/[0.08] hover:border-[#C5A880]/40'
-                    : 'bg-white border-[#E8E2D9] hover:border-[#C5A880] shadow-xs'
+                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30'
+                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className="flex items-center justify-between">
-                    <span className={`text-[10.5px] uppercase font-bold tracking-[0.14em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Today's Sales
-                    </span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-transform duration-300 group-hover:scale-105 ${
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    <span className="text-[11px] uppercase font-semibold tracking-[0.08em]">Today's Sales</span>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
                       isDark
-                        ? 'bg-[#C5A880]/10 border-[#C5A880]/25 text-[#C5A880]'
-                        : 'bg-[#FAF5EB] border-[#E8D8BE] text-[#9A6F26]'
+                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
                       <DollarSign className="w-4 h-4" />
                     </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <div className={`text-2xl sm:text-[28px] font-semibold tabular-nums tracking-tight ${
+                  <div>
+                    <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block ${
                       isDark ? 'text-white' : 'text-[#1E1B18]'
                     }`}>
                       ₹{metrics.netSalesToday.toLocaleString('en-IN')}
-                    </div>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className={isDark ? 'text-stone-400' : 'text-[#78716C]'}>
-                        Gross: ₹{metrics.grossSalesToday.toLocaleString('en-IN')}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                        metrics.netSalesToday > 0
-                          ? isDark ? 'bg-emerald-950/60 text-emerald-300' : 'bg-emerald-50 text-emerald-700'
-                          : isDark ? 'bg-white/[0.05] text-stone-400' : 'bg-[#F5F2EC] text-[#78716C]'
-                      }`}>
-                        {metrics.netSalesToday > 0 ? 'Active today' : 'Awaiting'}
-                      </span>
-                    </div>
+                    </span>
+                    <span className={`text-xs mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                      Gross sales: ₹{metrics.grossSalesToday.toLocaleString('en-IN')}
+                    </span>
                   </div>
                 </div>
 
-                {/* KPI 2: Total Captured Revenue + Capture Ratio Bar */}
-                <div className={`group relative overflow-hidden p-5 rounded-2xl border transition-all duration-300 flex flex-col justify-between space-y-4 ${
+                {/* 2. Total Captured Revenue */}
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
                   isDark
-                    ? 'bg-gradient-to-b from-[#171513] to-[#121110] border-white/[0.08] hover:border-emerald-500/35'
-                    : 'bg-white border-[#E8E2D9] hover:border-emerald-400 shadow-xs'
+                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30'
+                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className="flex items-center justify-between">
-                    <span className={`text-[10.5px] uppercase font-bold tracking-[0.14em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Captured Revenue
-                    </span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-transform duration-300 group-hover:scale-105 ${
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    <span className="text-[11px] uppercase font-semibold tracking-[0.08em]">Total Sales</span>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
                       isDark
-                        ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400'
-                        : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
                       <ShieldCheck className="w-4 h-4" />
                     </div>
                   </div>
-                  <div className="space-y-2">
-                    <div className={`text-2xl sm:text-[28px] font-semibold tabular-nums tracking-tight ${
+                  <div>
+                    <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block ${
                       isDark ? 'text-white' : 'text-[#1E1B18]'
                     }`}>
                       ₹{metrics.paidRevenueTotal.toLocaleString('en-IN')}
-                    </div>
-                    <div className="space-y-1">
-                      <div className={`h-1.5 w-full rounded-full overflow-hidden ${isDark ? 'bg-white/[0.07]' : 'bg-[#EFECE6]'}`}>
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#C5A880] to-emerald-400 transition-all duration-500"
-                          style={{ width: `${Math.min(100, captureRatioPct)}%` }}
-                        />
-                      </div>
-                      <div className={`flex items-center justify-between text-[10.5px] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                        <span>{captureRatioPct}% settled</span>
-                        <span>Pending: ₹{metrics.pendingPayments.toLocaleString('en-IN')}</span>
-                      </div>
-                    </div>
+                    </span>
+                    <span className={`text-xs mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                      Across all {orders.length} orders
+                    </span>
                   </div>
                 </div>
 
-                {/* KPI 3: Total Orders & AOV */}
-                <div className={`group relative overflow-hidden p-5 rounded-2xl border transition-all duration-300 flex flex-col justify-between space-y-4 ${
+                {/* 3. Total Orders */}
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
                   isDark
-                    ? 'bg-gradient-to-b from-[#171513] to-[#121110] border-white/[0.08] hover:border-[#8E6D87]/50'
-                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87] shadow-xs'
+                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30'
+                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className="flex items-center justify-between">
-                    <span className={`text-[10.5px] uppercase font-bold tracking-[0.14em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Orders Volume
-                    </span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-transform duration-300 group-hover:scale-105 ${
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    <span className="text-[11px] uppercase font-semibold tracking-[0.08em]">Total Orders</span>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
                       isDark
-                        ? 'bg-[#8E6D87]/15 border-[#8E6D87]/35 text-[#D8B4D4]'
-                        : 'bg-[#F6EEF5] border-[#E2D1E0] text-[#7A5174]'
+                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
                       <ShoppingCart className="w-4 h-4" />
                     </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <div className="flex items-baseline space-x-2">
-                      <span className={`text-2xl sm:text-[28px] font-semibold tabular-nums tracking-tight ${
-                        isDark ? 'text-white' : 'text-[#1E1B18]'
-                      }`}>
-                        {metrics.totalOrdersCount}
-                      </span>
-                      <span className={`text-xs ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                        • Avg ₹{metrics.averageOrderValue.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                    <div className={`flex items-center justify-between text-[11px] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      <span>{overviewAnalytics.processingCount} packing</span>
-                      <span className="text-[#C5A880] font-medium">{overviewAnalytics.deliveredCount} delivered</span>
-                    </div>
+                  <div>
+                    <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block ${
+                      isDark ? 'text-white' : 'text-[#1E1B18]'
+                    }`}>
+                      {metrics.totalOrdersCount} <span className={`text-sm font-normal ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>orders</span>
+                    </span>
+                    <span className={`text-xs mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                      Avg. order: ₹{metrics.averageOrderValue.toLocaleString('en-IN')}
+                    </span>
                   </div>
                 </div>
 
-                {/* KPI 4: Ready Stock & Valuation */}
-                <div className={`group relative overflow-hidden p-5 rounded-2xl border transition-all duration-300 flex flex-col justify-between space-y-4 ${
+                {/* 4. Ready Stock on Hand */}
+                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
                   isDark
-                    ? 'bg-gradient-to-b from-[#171513] to-[#121110] border-white/[0.08] hover:border-[#C5A880]/40'
-                    : 'bg-white border-[#E8E2D9] hover:border-[#C5A880] shadow-xs'
+                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30'
+                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
                 }`}>
-                  <div className="flex items-center justify-between">
-                    <span className={`text-[10.5px] uppercase font-bold tracking-[0.14em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Inventory Health
-                    </span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-transform duration-300 group-hover:scale-105 ${
-                      stockValuation.lowStockSKUs > 0
-                        ? isDark ? 'bg-rose-500/10 border-rose-500/25 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-700'
-                        : isDark ? 'bg-white/[0.05] border-white/[0.1] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    <span className="text-[11px] uppercase font-semibold tracking-[0.08em]">Stock on Hand</span>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
+                      isDark
+                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
+                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
                       <Package className="w-4 h-4" />
                     </div>
                   </div>
-                  <div className="space-y-2">
+                  <div>
                     <div className="flex items-baseline space-x-1.5">
-                      <span className={`text-2xl sm:text-[28px] font-semibold tabular-nums tracking-tight ${
+                      <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight ${
                         isDark ? 'text-white' : 'text-[#1E1B18]'
                       }`}>
                         {stockValuation.totalUnits}
                       </span>
-                      <span className={`text-xs ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                        pcs • ₹{stockValuation.retailValuation.toLocaleString('en-IN')}
-                      </span>
+                      <span className={`text-xs ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>pieces</span>
                     </div>
-                    <div className="space-y-1">
-                      <div className={`h-1.5 w-full rounded-full overflow-hidden ${isDark ? 'bg-white/[0.07]' : 'bg-[#EFECE6]'}`}>
-                        <div
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            stockValuation.lowStockSKUs > 0 ? 'bg-gradient-to-r from-amber-400 to-rose-400' : 'bg-emerald-400'
-                          }`}
-                          style={{ width: `${healthyStockPct}%` }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between text-[10.5px]">
-                        <span className={isDark ? 'text-stone-400' : 'text-[#78716C]'}>{healthyStockPct}% well-stocked</span>
-                        {stockValuation.lowStockSKUs > 0 ? (
-                          <span className="text-rose-400 font-semibold">{stockValuation.lowStockSKUs} low alerts</span>
-                        ) : (
-                          <span className="text-emerald-400 font-semibold">All healthy</span>
-                        )}
-                      </div>
+                    <div className={`text-xs mt-1 flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                      <span>Val: ₹{stockValuation.retailValuation.toLocaleString('en-IN')}</span>
+                      {stockValuation.lowStockSKUs > 0 ? (
+                        <span className="text-rose-400 font-semibold">
+                          {stockValuation.lowStockSKUs} low
+                        </span>
+                      ) : (
+                        <span className="text-emerald-500 font-semibold">Healthy</span>
+                      )}
                     </div>
                   </div>
                 </div>
 
               </div>
 
-              {/* 3. Atelier Fulfillment & Inventory Attention Strip */}
+              {/* 3. Atelier Fulfillment & Inventory Attention Card */}
               {(overviewAnalytics.processingCount > 0 || stockValuation.lowStockSKUs > 0) && (
-                <div className={`p-4 sm:px-5 sm:py-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs transition-colors ${
+                <div className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs text-xs transition-colors ${
                   isDark
-                    ? 'bg-gradient-to-r from-[#1A1612] via-[#151311] to-[#1A1315] border-[#C5A880]/25 text-stone-200'
-                    : 'bg-gradient-to-r from-[#FFF9F1] via-white to-[#FDF3F4] border-[#E6D6BE] text-[#1E1B18] shadow-2xs'
+                    ? 'bg-[#141312] border-white/[0.08] text-stone-200'
+                    : 'bg-white border-[#E8E2D9] text-[#1E1B18]'
                 }`}>
                   <div className="flex items-start sm:items-center space-x-3.5">
                     <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
-                      isDark ? 'bg-[#C5A880]/10 border-[#C5A880]/25 text-[#C5A880]' : 'bg-[#FAF3E8] border-[#E7D5B8] text-[#9A6F26]'
+                      isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
-                      <AlertTriangle className="w-4 h-4" />
+                      <Package className="w-4 h-4" />
                     </div>
-                    <div className="space-y-1.5">
-                      <span className={`font-semibold text-xs tracking-wide block ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
-                        Action Required Today
-                      </span>
+                    <div className="space-y-1">
+                      <div className="flex items-center space-x-2">
+                        <span className={`font-semibold text-xs uppercase tracking-[0.08em] ${
+                          isDark ? 'text-white' : 'text-[#1E1B18]'
+                        }`}>
+                          Fulfillment &amp; Stock Attention
+                        </span>
+                      </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {overviewAnalytics.processingCount > 0 && (
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                             isDark
-                              ? 'bg-[#C5A880]/10 border-[#C5A880]/25 text-[#E7C697]'
-                              : 'bg-[#FAF4E8] border-[#E6D5B8] text-[#7D5718]'
+                              ? 'bg-white/[0.04] border-white/[0.08] text-stone-200'
+                              : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#1E1B18]'
                           }`}>
                             <span className="w-1.5 h-1.5 rounded-full bg-[#C5A880]" />
                             <strong>{overviewAnalytics.processingCount}</strong> orders awaiting dispatch
@@ -2242,7 +2068,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         {stockValuation.lowStockSKUs > 0 && (
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                             isDark
-                              ? 'bg-rose-950/40 border-rose-800/40 text-rose-300'
+                              ? 'bg-rose-950/30 border-rose-800/40 text-rose-300'
                               : 'bg-rose-50 border-rose-200 text-rose-800'
                           }`}>
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
@@ -2253,7 +2079,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex items-center space-x-2 shrink-0">
                     {overviewAnalytics.processingCount > 0 && (
                       <button
                         type="button"
@@ -2277,10 +2103,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           setActiveTab('products');
                           setProductSortBy('stock_asc');
                         }}
-                        className={`px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                        className={`px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
                           isDark
-                            ? 'border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.09] text-stone-200'
-                            : 'border-[#E5DACB] bg-white hover:bg-[#FAF6F1] text-[#141210]'
+                            ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
+                            : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#141210]'
                         }`}
                       >
                         Review Low Stock →
@@ -2290,353 +2116,177 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               )}
 
-              {/* 4. Analytics Rhythm: 7-Day Revenue Pulse + Top Collections Mix */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                {/* 7-Day Revenue Chart */}
-                <div className={`lg:col-span-2 rounded-2xl border p-5 sm:p-6 flex flex-col justify-between space-y-5 transition-colors ${
-                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9] shadow-2xs'
-                }`}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className={`text-[10px] font-semibold uppercase tracking-[0.18em] block ${isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'}`}>
-                        Revenue Pulse • Last 7 Days
-                      </span>
-                      <h3 className={`font-editorial text-xl sm:text-2xl font-normal mt-0.5 ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
-                        ₹{overviewAnalytics.sevenDayTotal.toLocaleString('en-IN')}{' '}
-                        <span className={`font-sans text-xs ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>captured</span>
-                      </h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('ledger')}
-                      className={`text-xs font-semibold hover:underline cursor-pointer ${isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'}`}
-                    >
-                      Revenue Ledger →
-                    </button>
-                  </div>
+              {/* 4. Two-Column Calm Split: Recent Orders (Left) + Stock Radar & #1 Top Seller (Right) */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-                  {/* Clean Architectural 7-Day Bar Chart */}
-                  <div className="grid grid-cols-7 gap-2.5 sm:gap-3.5 items-end h-36 pt-4">
-                    {overviewAnalytics.days.map((day) => {
-                      const heightPct = day.revenue > 0
-                        ? Math.max(12, Math.round((day.revenue / overviewAnalytics.maxDayRevenue) * 100))
-                        : 6;
-                      return (
-                        <div key={day.key} className="group/bar flex flex-col items-center h-full justify-end space-y-2 relative">
-                          <div className={`pointer-events-none opacity-0 group-hover/bar:opacity-100 transition-opacity absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-1 rounded-md text-[10px] font-mono whitespace-nowrap z-10 shadow-md ${
-                            isDark ? 'bg-[#262320] text-[#FAF8F5] border border-white/[0.12]' : 'bg-[#1E1B18] text-white'
-                          }`}>
-                            ₹{day.revenue.toLocaleString('en-IN')} ({day.count})
-                          </div>
-                          <div className={`w-full max-w-[40px] flex-1 flex items-end rounded-lg overflow-hidden ${
-                            isDark ? 'bg-white/[0.03]' : 'bg-[#F6F2EB]'
-                          }`}>
-                            <div
-                              className={`w-full rounded-lg transition-all duration-500 ${
-                                day.revenue === 0
-                                  ? isDark ? 'bg-white/[0.07]' : 'bg-[#E5DEC9]'
-                                  : day.isToday
-                                    ? 'bg-gradient-to-t from-[#B49464] via-[#C5A880] to-[#E6CFA8] shadow-[0_0_14px_rgba(197,168,128,0.35)]'
-                                    : 'bg-gradient-to-t from-[#6F536C] via-[#8E6D87] to-[#C5A880] opacity-85 group-hover/bar:opacity-100'
-                              }`}
-                              style={{ height: `${heightPct}%` }}
-                            />
-                          </div>
-                          <div className="text-center leading-tight">
-                            <span className={`block text-[10.5px] font-semibold ${
-                              day.isToday
-                                ? isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
-                                : isDark ? 'text-stone-400' : 'text-[#78716C]'
-                            }`}>
-                              {day.label}
-                            </span>
-                            <span className={`hidden sm:block text-[9.5px] font-mono ${isDark ? 'text-stone-500' : 'text-[#9A928B]'}`}>
-                              {day.fullDate}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Collection Revenue Share */}
-                <div className={`rounded-2xl border p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
-                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9] shadow-2xs'
-                }`}>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className={`text-[10px] font-semibold uppercase tracking-[0.18em] block ${isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'}`}>
-                        Collection Mix
-                      </span>
-                      <h3 className={`font-editorial text-xl font-normal mt-0.5 ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
-                        Top Categories
-                      </h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('performance')}
-                      className={`text-xs font-semibold hover:underline cursor-pointer ${isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'}`}
-                    >
-                      Details →
-                    </button>
-                  </div>
-
-                  {overviewAnalytics.topCategories.length === 0 ? (
-                    <div className={`py-8 text-center text-xs ${isDark ? 'text-stone-500' : 'text-[#8C827A]'}`}>
-                      Category share appears once orders are captured.
-                    </div>
-                  ) : (
-                    <div className="space-y-3.5">
-                      {overviewAnalytics.topCategories.map((cat) => (
-                        <div key={cat.category} className="space-y-1.5">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className={`font-medium ${isDark ? 'text-stone-200' : 'text-[#1E1B18]'}`}>
-                              {cat.label}
-                            </span>
-                            <div className="flex items-center space-x-2 font-mono text-[11px]">
-                              <span className={isDark ? 'text-stone-400' : 'text-[#78716C]'}>
-                                ₹{cat.netRevenue.toLocaleString('en-IN')}
-                              </span>
-                              <span className={`font-bold ${isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'}`}>
-                                {cat.percentage}%
-                              </span>
-                            </div>
-                          </div>
-                          <div className={`h-1.5 w-full rounded-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-[#F1EDE7]'}`}>
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-[#8E6D87] to-[#C5A880]"
-                              style={{ width: `${Math.max(8, cat.percentage)}%` }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* 5. Bottom Executive Split: Illustrated Recent Orders (Left) + Stock Radar & Top Sellers Podium (Right) */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
-
-                {/* LEFT COLUMN (2 Cols): Recent Customer Orders with Jewellery Thumbnails */}
-                <div className={`lg:col-span-2 rounded-2xl border p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
-                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9] shadow-2xs'
+                {/* LEFT COLUMN (2 Cols): Recent Customer Orders */}
+                <div className={`lg:col-span-2 rounded-2xl border shadow-2xs p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
+                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
                 }`}>
                   <div>
                     <div className={`flex items-center justify-between pb-3.5 border-b ${isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'}`}>
-                      <div>
-                        <h3 className={`font-semibold text-xs uppercase tracking-[0.16em] ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
-                          Recent Customer Orders
-                        </h3>
-                        <p className={`text-[11px] mt-0.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                          Click any order to inspect invoice, payment, or tracking
-                        </p>
-                      </div>
+                      <h3 className={`font-semibold text-xs uppercase tracking-[0.08em] ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                        Recent Customer Orders
+                      </h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab('orders')}
                         className="text-xs font-semibold text-[#C5A880] hover:underline cursor-pointer shrink-0"
                       >
-                        View All ({orders.length}) →
+                        View All Orders →
                       </button>
                     </div>
 
-                    <div className={`divide-y text-xs mt-1 ${isDark ? 'divide-white/[0.06]' : 'divide-[#F2ECE5]'}`}>
-                      {orders.slice(0, 5).map((o) => {
-                        const snapshots = o.itemSnapshots && o.itemSnapshots.length > 0 ? o.itemSnapshots : [];
-                        const safeItems = Array.isArray(o.items) ? o.items : [];
-                        const pieceCount = snapshots.length > 0
-                          ? snapshots.reduce((acc, s) => acc + (s.quantity || 1), 0)
-                          : safeItems.reduce((acc, i) => acc + (i?.quantity || 1), 0);
-                        const pieceTitles = snapshots.length > 0
-                          ? snapshots.map(s => s.productTitle).filter(Boolean).join(', ')
-                          : safeItems.map(i => i?.product?.name).filter(Boolean).join(', ');
-                        const firstProdId = snapshots[0]?.productId || safeItems[0]?.product?.id;
-                        const matchedProd = firstProdId ? products.find((pr) => pr.id === firstProdId) : undefined;
-                        const thumbUrl =
-                          snapshots[0]?.imageUrl ||
-                          safeItems[0]?.product?.cleanImage ||
-                          safeItems[0]?.product?.image ||
-                          matchedProd?.cleanImage ||
-                          matchedProd?.image ||
-                          '/images/cat_necklaces.png';
+                    {orders.length === 0 ? (
+                      <div className={`py-12 text-center text-xs ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                        No orders recorded yet. New customer orders will appear here live.
+                      </div>
+                    ) : (
+                      <div className={`divide-y text-xs mt-1 ${isDark ? 'divide-white/[0.06]' : 'divide-[#F2ECE5]'}`}>
+                        {orders.slice(0, 4).map((o) => {
+                          const snapshots = o.itemSnapshots && o.itemSnapshots.length > 0 ? o.itemSnapshots : [];
+                          const safeItems = Array.isArray(o.items) ? o.items : [];
+                          const pieceCount = snapshots.length > 0
+                            ? snapshots.reduce((acc, s) => acc + (s.quantity || 1), 0)
+                            : safeItems.reduce((acc, i) => acc + (i?.quantity || 1), 0);
+                          const pieceTitles = snapshots.length > 0
+                            ? snapshots.map(s => s.productTitle).filter(Boolean).join(', ')
+                            : safeItems.map(i => i?.product?.name).filter(Boolean).join(', ');
 
-                        return (
-                          <div
-                            key={o.id}
-                            onClick={() => {
-                              setActiveTab('orders');
-                              setOrderSearch(o.id);
-                            }}
-                            className={`py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-2.5 -mx-2.5 rounded-xl transition-all cursor-pointer group ${
-                              isDark ? 'hover:bg-[#1B1917]' : 'hover:bg-[#FAF7F2]'
-                            }`}
-                          >
-                            <div className="flex items-center space-x-3.5 min-w-0">
-                              <div className={`w-11 h-11 rounded-xl overflow-hidden shrink-0 border ${
-                                isDark ? 'border-white/[0.1] bg-[#1D1B19]' : 'border-[#E8E2D9] bg-[#FAF8F5]'
-                              }`}>
-                                <img
-                                  src={getOptimizedImageUrl(thumbUrl)}
-                                  alt={pieceTitles || o.id}
-                                  loading="lazy"
-                                  onError={(e) => handleImageError(e, thumbUrl)}
-                                  className="w-full h-full object-cover"
-                                />
-                              </div>
-
+                          return (
+                            <div
+                              key={o.id}
+                              onClick={() => {
+                                setActiveTab('orders');
+                                setOrderSearch(o.id);
+                              }}
+                              className={`py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 rounded-xl transition-all cursor-pointer group ${
+                                isDark ? 'hover:bg-[#1A1918]' : 'hover:bg-[#FAF8F5]'
+                              }`}
+                              title="Click to view full order details in Orders tab"
+                            >
                               <div className="space-y-0.5 min-w-0">
                                 <div className="flex items-center space-x-2 flex-wrap">
-                                  <span className={`font-semibold text-sm group-hover:text-[#C5A880] transition-colors ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
-                                    {o.customerName}
-                                  </span>
-                                  <span className={`text-[11px] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>• {o.city}</span>
-                                  {o.appliedCoupon && (
-                                    <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold ${
-                                      isDark ? 'bg-[#C5A880]/15 text-[#E7C697]' : 'bg-[#F3EEF3] text-[#7A4B75]'
-                                    }`}>
-                                      {o.appliedCoupon}
-                                    </span>
-                                  )}
+                                  <span className={`font-semibold text-sm group-hover:text-[#C5A880] transition-colors ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>{o.customerName}</span>
+                                  <span className="text-[#C2BCB6]">•</span>
+                                  <span className={isDark ? 'text-stone-400' : 'text-[#78716C]'}>{o.city}</span>
+                                  <span className="text-[#C2BCB6]">•</span>
+                                  <span className="font-mono text-[11px] text-stone-500">{o.id}</span>
                                 </div>
                                 <p className={`text-[11px] truncate max-w-md ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                                  <span className="font-mono text-[10.5px] mr-1.5 opacity-80">{o.id}</span>
-                                  • {pieceCount} piece{pieceCount !== 1 ? 's' : ''}{pieceTitles ? ` (${pieceTitles})` : ''} • {o.date}
+                                  {pieceCount} piece{pieceCount !== 1 ? 's' : ''} {pieceTitles ? `(${pieceTitles})` : ''} • {o.date}
                                 </p>
                               </div>
-                            </div>
 
-                            <div className="flex items-center justify-between sm:justify-end space-x-2.5 shrink-0 pl-14 sm:pl-0">
-                              <div className="text-right">
-                                <span className={`font-bold text-sm font-mono block ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                              <div className="flex items-center space-x-3 shrink-0">
+                                <span className={`font-bold text-sm tabular-nums ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
                                   ₹{o.total.toLocaleString('en-IN')}
                                 </span>
-                                <span className={`text-[10px] font-medium ${
-                                  o.paymentStatus === 'captured'
-                                    ? 'text-emerald-400'
-                                    : o.paymentStatus === 'failed'
-                                      ? 'text-rose-400'
-                                      : isDark ? 'text-amber-300' : 'text-amber-700'
+                                <span className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold uppercase ${
+                                  o.status === 'Delivered' ? (isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200') :
+                                  o.status === 'Shipped' ? (isDark ? 'bg-[#2A2229] text-[#C4A5C2] border border-[#443542]' : 'bg-[#F5F0F5] text-[#7D5878] border border-[#E5D7E5]') :
+                                  o.status === 'Cancelled' ? (isDark ? 'bg-rose-950/50 text-rose-300 border border-rose-800/40' : 'bg-[#FDF2F0] text-rose-700 border border-[#F8D4CF]') :
+                                  (isDark ? 'bg-[#1C1814] text-[#E0C086] border border-[#EFE3CF]/30' : 'bg-[#FAF5EB] text-[#9A6F26] border border-[#EFE3CF]')
                                 }`}>
-                                  {o.paymentStatus === 'captured' ? 'Paid' : o.paymentStatus === 'failed' ? 'Failed' : 'Pending'}
+                                  {o.status}
                                 </span>
                               </div>
-                              <span className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold uppercase tracking-wide ${
-                                o.status === 'Delivered' ? (isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200') :
-                                o.status === 'Shipped' ? (isDark ? 'bg-[#2A2229] text-[#C4A5C2] border border-[#443542]' : 'bg-[#F5F0F5] text-[#7D5878] border border-[#E5D7E5]') :
-                                o.status === 'Cancelled' ? (isDark ? 'bg-rose-950/50 text-rose-300 border border-rose-800/40' : 'bg-[#FDF2F0] text-rose-700 border border-[#F8D4CF]') :
-                                (isDark ? 'bg-[#1C1814] text-[#E0C086] border border-[#EFE3CF]/30' : 'bg-[#FAF5EB] text-[#9A6F26] border border-[#EFE3CF]')
-                              }`}>
-                                {o.status}
-                              </span>
                             </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   <div className={`pt-3 border-t ${isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'}`}>
                     <button
                       type="button"
                       onClick={() => setActiveTab('orders')}
-                      className={`w-full py-2.5 rounded-xl border text-xs font-semibold text-center cursor-pointer transition-all ${
+                      className={`w-full py-2.5 rounded-xl border text-xs font-semibold text-center cursor-pointer transition-all shadow-2xs hover:shadow-xs ${
                         isDark
-                          ? 'border-white/[0.08] bg-[#1A1918] hover:bg-[#22201E] text-stone-100'
+                          ? 'border-white/[0.08] bg-[#1A1918] hover:bg-[#141312] text-stone-100'
                           : 'border-[#E8E2D9] bg-[#FAF8F5] hover:bg-[#F2ECE5] text-[#1E1B18]'
                       }`}
                     >
-                      Open Full Customer Orders Console ({orders.length} total) →
+                      Open Full Customer Orders Console ({orders.length} total orders) →
                     </button>
                   </div>
                 </div>
 
-                {/* RIGHT COLUMN (1 Col): Top 3 Low-Stock Radar + Top 3 Bestsellers */}
+                {/* RIGHT COLUMN (1 Col): Critical Stock Radar + #1 Top Seller */}
                 <div className="space-y-5">
-                  {overviewAnalytics.lowestStockProducts.length > 0 && (
-                    <div className={`rounded-2xl border p-5 space-y-3 transition-colors ${
-                      isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9] shadow-2xs'
-                    }`}>
-                      <div className={`flex items-center justify-between pb-2.5 border-b ${
-                        isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
+                  {overviewAnalytics.lowestStockProducts.length > 0 && (() => {
+                    const lowestPiece = overviewAnalytics.lowestStockProducts[0];
+                    const stockRemaining = lowestPiece.stockCount ?? 0;
+
+                    return (
+                      <div className={`rounded-2xl border shadow-subtle p-5 space-y-3 transition-colors ${
+                        isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
                       }`}>
-                        <span className={`text-xs font-semibold uppercase tracking-[0.14em] ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
-                          Critical Stock Radar
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveTab('products');
-                            setProductSortBy('stock_asc');
-                          }}
-                          className={`text-[11px] font-semibold hover:underline cursor-pointer ${
-                            isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
-                          }`}
-                        >
-                          Manage →
-                        </button>
+                        <div className={`flex items-center justify-between pb-2.5 border-b ${
+                          isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
+                        }`}>
+                          <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
+                            Critical Stock Radar
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('products');
+                              setProductSortBy('stock_asc');
+                            }}
+                            className={`text-[11px] font-semibold hover:underline cursor-pointer ${
+                              isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
+                            }`}
+                          >
+                            Manage Stock →
+                          </button>
+                        </div>
+                        <div className={`p-2.5 rounded-xl border flex items-center space-x-3 ${
+                          isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
+                        }`}>
+                          <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-white/[0.08]">
+                            <img
+                              src={getOptimizedImageUrl(lowestPiece.cleanImage || lowestPiece.image)}
+                              alt={lowestPiece.name}
+                              onError={(e) => handleImageError(e, lowestPiece.cleanImage || lowestPiece.image)}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <span className={`font-semibold text-xs block truncate ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                              {lowestPiece.name}
+                            </span>
+                            <span className={`text-[11px] block truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                              {lowestPiece.categoryDisplay} • ₹{lowestPiece.price.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold tabular-nums shrink-0 ${
+                            stockRemaining <= 1
+                              ? isDark ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40' : 'bg-rose-50 text-rose-800 border border-rose-200'
+                              : isDark ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'bg-amber-50 text-amber-800 border border-amber-200'
+                          }`}>
+                            {stockRemaining === 0 ? 'Out of Stock' : `${stockRemaining} Left`}
+                          </span>
+                        </div>
                       </div>
+                    );
+                  })()}
 
-                      <div className="space-y-2">
-                        {overviewAnalytics.lowestStockProducts.map((piece) => {
-                          const rem = piece.stockCount ?? 0;
-                          return (
-                            <div
-                              key={piece.id}
-                              onClick={() => {
-                                setActiveTab('products');
-                                setProductSearch(piece.name);
-                              }}
-                              className={`p-2.5 rounded-xl border flex items-center space-x-3 cursor-pointer transition-colors ${
-                                isDark
-                                  ? 'bg-white/[0.03] border-white/[0.06] hover:border-[#C5A880]/30'
-                                  : 'bg-[#FAF8F5] border-[#E8E2D9] hover:border-[#8E6D87]/40'
-                              }`}
-                            >
-                              <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-white/[0.08]">
-                                <img
-                                  src={getOptimizedImageUrl(piece.cleanImage || piece.image)}
-                                  alt={piece.name}
-                                  onError={(e) => handleImageError(e, piece.cleanImage || piece.image)}
-                                  className="w-full h-full object-cover"
-                                />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <span className={`font-semibold text-xs block truncate ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
-                                  {piece.name}
-                                </span>
-                                <span className={`text-[10.5px] block truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                                  {piece.categoryDisplay} • ₹{piece.price.toLocaleString('en-IN')}
-                                </span>
-                              </div>
-                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono shrink-0 ${
-                                rem <= 1
-                                  ? isDark ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40' : 'bg-rose-50 text-rose-800 border border-rose-200'
-                                  : isDark ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'bg-amber-50 text-amber-800 border border-amber-200'
-                              }`}>
-                                {rem === 0 ? 'Out' : `${rem} left`}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {performance && performance.length > 0 && (
-                    <div className={`rounded-2xl border p-5 space-y-3 transition-colors ${
-                      isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9] shadow-2xs'
+                  {/* 2. VELOCITY LEADER: #1 Most Sold Creation */}
+                  {performance && performance[0] && performance[0].unitsSold > 0 && (
+                    <div className={`rounded-2xl border shadow-subtle p-5 space-y-3 transition-colors ${
+                      isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
                     }`}>
                       <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${
                         isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
                       }`}>
                         <div className="flex items-center space-x-2 min-w-0">
                           <TrendingUp className="w-4 h-4 text-[#C5A880] shrink-0" />
-                          <h3 className={`text-xs font-semibold uppercase tracking-[0.14em] truncate ${
+                          <h3 className={`text-xs font-semibold uppercase tracking-[0.08em] truncate ${
                             isDark ? 'text-white' : 'text-[#1E1B18]'
                           }`}>
-                            Top Bestsellers
+                            #1 Top Seller
                           </h3>
                         </div>
                         <button
@@ -2650,44 +2300,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </button>
                       </div>
 
-                      <div className="space-y-2">
-                        {performance.slice(0, 3).map((item, idx) => (
-                          <div
-                            key={item.productId}
-                            className={`p-2.5 rounded-xl border flex items-center space-x-3 ${
-                              idx === 0
-                                ? isDark ? 'bg-[#C5A880]/[0.06] border-[#C5A880]/25' : 'bg-[#FAF5EB] border-[#E7D8BE]'
-                                : isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
-                            }`}
-                          >
-                            <span className={`font-mono text-[11px] font-bold w-5 text-center shrink-0 ${
-                              idx === 0 ? 'text-[#C5A880]' : isDark ? 'text-stone-500' : 'text-[#8C827A]'
-                            }`}>
-                              0{idx + 1}
+                      <div className={`p-3 rounded-xl border flex items-center space-x-3.5 ${
+                        isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
+                      }`}>
+                        <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-white/[0.08]">
+                          <img
+                            src={getOptimizedImageUrl(performance[0].imageUrl)}
+                            alt={performance[0].productTitle}
+                            onError={(e) => handleImageError(e, performance[0].imageUrl)}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-0.5">
+                          <span className={`font-semibold text-xs block truncate ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
+                            {performance[0].productTitle}
+                          </span>
+                          <span className={`text-[11px] capitalize block truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                            {performance[0].category.replace('-', ' ')}
+                          </span>
+                          <div className="flex items-center justify-between pt-1">
+                            <span className={`font-bold tabular-nums text-xs ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
+                              ₹{performance[0].netRevenue.toLocaleString('en-IN')}
                             </span>
-                            <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-white/[0.08]">
-                              <img
-                                src={getOptimizedImageUrl(item.imageUrl)}
-                                alt={item.productTitle}
-                                onError={(e) => handleImageError(e, item.imageUrl)}
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <span className={`font-semibold text-xs block truncate ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
-                                {item.productTitle}
-                              </span>
-                              <span className={`text-[10.5px] font-mono block truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                                ₹{item.netRevenue.toLocaleString('en-IN')}
-                              </span>
-                            </div>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono shrink-0 ${
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums ${
                               isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                             }`}>
-                              {item.unitsSold} sold
+                              {performance[0].unitsSold} Sold
                             </span>
                           </div>
-                        ))}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -2695,47 +2336,64 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               </div>
             </div>
-            );
-          })()}
+          )}
 
           {/* ----------------------------------------------------------------- */}
           {(activeTab === 'products' || (activeTab as string) === 'inventory') && (
             <div className="space-y-6">
               
               {/* Top Stock Valuation & Health Summary Bar */}
-              <div className={`grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 sm:p-5 rounded-2xl border shadow-2xs text-xs transition-colors ${
-                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-              }`}>
-                <div>
-                  <span className={`block font-semibold uppercase text-[10.5px] tracking-wider ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                    Total Pieces in Stock
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs font-sans">
+                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-colors ${
+                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+                }`}>
+                  <span className={`block font-semibold uppercase text-[10.5px] tracking-[0.08em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    Total Products
                   </span>
-                  <span className={`text-xl sm:text-2xl font-bold mt-0.5 block font-mono ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
-                    {stockValuation.totalUnits} pcs
+                  <span className={`text-2xl font-bold tabular-nums tracking-tight mt-1 block ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                    {products.length}
                   </span>
-                  <span className={`text-[11px] mt-0.5 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                    Across all {products.length} live catalog designs
+                  <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    {products.filter((p) => p.status === 'published' || !p.status).length} published • {filteredProducts.length} shown
                   </span>
                 </div>
 
-                <div>
-                  <span className={`block font-semibold uppercase text-[10.5px] tracking-wider ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-colors ${
+                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+                }`}>
+                  <span className={`block font-semibold uppercase text-[10.5px] tracking-[0.08em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    Total Pieces in Stock
+                  </span>
+                  <span className={`text-2xl font-bold tabular-nums tracking-tight mt-1 block ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                    {stockValuation.totalUnits} pcs
+                  </span>
+                  <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                    Across all {products.length} catalog designs
+                  </span>
+                </div>
+
+                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-colors ${
+                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+                }`}>
+                  <span className={`block font-semibold uppercase text-[10.5px] tracking-[0.08em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     Total Stock Value
                   </span>
-                  <span className={`text-xl sm:text-2xl font-bold mt-0.5 block font-mono ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                  <span className={`text-2xl font-bold tabular-nums tracking-tight mt-1 block ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
                     ₹{stockValuation.retailValuation.toLocaleString('en-IN')}
                   </span>
-                  <span className={`text-[11px] mt-0.5 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                  <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     Current retail value of available jewellery
                   </span>
                 </div>
 
-                <div>
-                  <span className={`block font-semibold uppercase text-[10.5px] tracking-wider ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-colors ${
+                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
+                }`}>
+                  <span className={`block font-semibold uppercase text-[10.5px] tracking-[0.08em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     Low Stock Alerts
                   </span>
-                  <div className="flex items-center space-x-2 mt-0.5">
-                    <span className={`text-xl sm:text-2xl font-bold font-mono ${
+                  <div className="flex items-center flex-wrap gap-2 mt-1">
+                    <span className={`text-2xl font-bold tabular-nums tracking-tight ${
                       stockValuation.lowStockSKUs > 0 ? (isDark ? 'text-rose-300' : 'text-rose-600') : 'text-emerald-600'
                     }`}>
                       {stockValuation.lowStockSKUs} {stockValuation.lowStockSKUs === 1 ? 'piece' : 'pieces'}
@@ -2752,11 +2410,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
                         }`}
                       >
-                        {productSortBy === 'stock_asc' ? 'Sorting: Least Stock First' : 'Show Low Stock First'}
+                        {productSortBy === 'stock_asc' ? 'Sorting: Least First' : 'Low Stock First'}
                       </button>
                     )}
                   </div>
-                  <span className={`text-[11px] mt-0.5 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                  <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                     {stockValuation.lowStockSKUs > 0
                       ? 'Designs with 3 or fewer units remaining'
                       : 'All jewellery pieces are well-stocked'}
@@ -2801,7 +2459,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onChange={(e) => setProductCategoryFilter(e.target.value)}
                       className="border border-white/[0.08] rounded-xl px-3 py-1.5 bg-[#141312] text-stone-100 focus:outline-none focus:border-[#B49A6C] font-medium cursor-pointer"
                     >
-                      <option value="all">All Categories</option>
+                      <option value="all">All Categories ({products.length})</option>
                       <option value="rings">Rings</option>
                       <option value="earrings">Earrings</option>
                       <option value="jhumka">Dome Jhumka</option>
@@ -3385,15 +3043,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* Desktop Orders Table */}
                 <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left text-xs min-w-[1040px]">
-                    <thead className={`text-[11px] font-mono uppercase tracking-wider border-b transition-colors ${
+                  <table className="w-full text-left text-xs font-sans min-w-[1040px]">
+                    <thead className={`text-[11px] font-sans font-semibold uppercase tracking-[0.08em] border-b transition-colors ${
                       isDark ? 'bg-[#181716] text-stone-400 border-white/[0.08]' : 'bg-[#F5F2EC] text-[#78716C] border-[#E8E2D9]'
                     }`}>
                       <tr>
                         <th className="py-3 px-4 whitespace-nowrap min-w-[170px]">Order ID & Date</th>
                         <th className="py-3 px-4 min-w-[150px]">Customer</th>
                         <th className="py-3 px-4 min-w-[200px]">Items</th>
-                        <th className="py-3 px-4 whitespace-nowrap font-mono min-w-[110px]">Paid Total</th>
+                        <th className="py-3 px-4 whitespace-nowrap min-w-[110px]">Paid Total</th>
                         <th className="py-3 px-4 whitespace-nowrap min-w-[120px]">Payment</th>
                         <th className="py-3 px-4 whitespace-nowrap min-w-[130px]">Fulfilment Status</th>
                         <th className="py-3 px-4 whitespace-nowrap min-w-[150px]">Courier & AWB</th>
@@ -3422,7 +3080,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                'Jewellery Order'}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-xs">
+                          <td className="py-3.5 px-4 whitespace-nowrap font-sans font-bold tabular-nums text-xs">
                             <span className={isDark ? 'text-stone-100' : 'text-[#1E1B18]'}>₹{o.total.toLocaleString('en-IN')}</span>
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">

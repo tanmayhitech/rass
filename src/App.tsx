@@ -22,6 +22,7 @@ import { AdminErrorBoundary } from './components/AdminErrorBoundary';
 import { CartView } from './components/CartView';
 import { EntrySplash } from './components/EntrySplash';
 import { WelcomeOfferModal } from './components/WelcomeOfferModal';
+import { TrackOrderModal } from './components/TrackOrderModal';
 import { PRODUCTS } from './data/products';
 import { Product, ProductVariant, CartItem, Order, ActivePage, ProductCategory, InfoSection, AdminUser } from './types';
 import { storeService } from './services/storeService';
@@ -231,6 +232,8 @@ export const App: React.FC = () => {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isWelcomeOfferOpen, setIsWelcomeOfferOpen] = useState(false);
+  const [isTrackOrderOpen, setIsTrackOrderOpen] = useState(false);
+  const [trackOrderSeed, setTrackOrderSeed] = useState<{ orderId?: string; verification?: string }>({});
   const [infoSection, setInfoSection] = useState<InfoSection>('story');
   const [helpTab, setHelpTab] = useState<HelpTab>('shipping');
 
@@ -448,7 +451,7 @@ export const App: React.FC = () => {
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const wishlistedProducts = products.filter((p) => wishlistIds.includes(p.id));
 
-  const isAnyModalOpen = Boolean(selectedProduct || isCartOpen || isWishlistOpen || isSearchOpen || isCheckoutOpen || isAboutOpen || isWelcomeOfferOpen);
+  const isAnyModalOpen = Boolean(selectedProduct || isCartOpen || isWishlistOpen || isSearchOpen || isCheckoutOpen || isAboutOpen || isWelcomeOfferOpen || isTrackOrderOpen);
 
   // Dedicated full-screen Admin Operations Portal (Protected with Authentication & Lazily Loaded)
   if (activePage === 'admin') {
@@ -530,6 +533,10 @@ export const App: React.FC = () => {
         onOpenAccount={() => {
           setActivePage('admin');
           window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenTrackOrder={() => {
+          setTrackOrderSeed({});
+          setIsTrackOrderOpen(true);
         }}
         onSelectCategory={handleSelectCategory}
       />
@@ -617,6 +624,10 @@ export const App: React.FC = () => {
         {activePage === 'help' && (
           <HelpView
             initialTab={helpTab}
+            onTrackOrder={() => {
+              setTrackOrderSeed({});
+              setIsTrackOrderOpen(true);
+            }}
             onBackToHome={() => {
               setActivePage('home');
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -662,6 +673,10 @@ export const App: React.FC = () => {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onReplayIntro={handleReplayIntro}
+        onTrackOrder={() => {
+          setTrackOrderSeed({});
+          setIsTrackOrderOpen(true);
+        }}
       />
 
       {/* 9. Luxury Entry Welcome Animation (Only shown when replayed from footer so initial LCP is instant) */}
@@ -719,8 +734,19 @@ export const App: React.FC = () => {
         onClose={() => setIsCheckoutOpen(false)}
         items={cart}
         onOrderComplete={handleOrderComplete}
+        onTrackOrder={(orderId, verification) => {
+          setTrackOrderSeed({ orderId, verification });
+          setIsTrackOrderOpen(true);
+        }}
         initialCoupon={appliedCouponCode || undefined}
         onAppliedCouponChange={setAppliedCouponCode}
+      />
+
+      <TrackOrderModal
+        isOpen={isTrackOrderOpen}
+        onClose={() => setIsTrackOrderOpen(false)}
+        initialOrderId={trackOrderSeed.orderId}
+        initialVerification={trackOrderSeed.verification}
       />
 
       <AboutModal
