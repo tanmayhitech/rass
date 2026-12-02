@@ -16,6 +16,12 @@ import {
 import { CartItem } from '../types';
 import { pincodeService, PincodeDetails } from '../services/pincodeService';
 import { couponService } from '../services/couponService';
+import {
+  computeCartSummary,
+  getCartItemKey,
+  getCartItemUnitPrice,
+  getMaxStockForCartItem,
+} from '../utils/cartPricing';
 
 interface CartViewProps {
   items: CartItem[];
@@ -116,13 +122,11 @@ export const CartView: React.FC<CartViewProps> = ({
     }
   };
 
-  const FREE_SHIPPING_THRESHOLD = 3999;
-  const subtotal = items.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
-  const tierDiscount = !activeCoupon && subtotal > 30000 ? Math.round(subtotal * 0.1) : 0;
-  const discount = activeCoupon ? discountAmount : tierDiscount;
-  const shippingFee = activeCoupon === 'TESTPAY' || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 250;
-  const total = Math.max(0, subtotal - discount + shippingFee);
-  const totalQuantity = items.reduce((s, i) => s + i.quantity, 0);
+  const { subtotal, discount, shippingFee, total, totalQuantity } = computeCartSummary({
+    items,
+    activeCoupon,
+    couponDiscount: discountAmount,
+  });
 
   const getCustomerEmailForCoupon = () => {
     try {
@@ -181,8 +185,13 @@ export const CartView: React.FC<CartViewProps> = ({
   useEffect(() => {
     if (activeCoupon && subtotal > 0) {
       applyCoupon(activeCoupon);
-    } else if (subtotal === 0 && activeCoupon) {
+    } else if (subtotal <= 0 && activeCoupon) {
+      validationSeqRef.current += 1;
+      setActiveCoupon(null);
       setDiscountAmount(0);
+      setPromoCode('');
+      setPromoError('');
+      onAppliedCouponChange?.(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal]);
@@ -254,8 +263,12 @@ export const CartView: React.FC<CartViewProps> = ({
             
             {/* Items List (7 cols) */}
             <div className="lg:col-span-7 divide-y divide-[#E7E0DA] border-y border-[#E7E0DA]">
-              {items.map((item) => (
-                <div key={item.product.id} className="py-6 flex gap-4 sm:gap-6 items-start group">
+              {items.map((item) => {
+                const itemKey = getCartItemKey(item.product.id, item.variantId);
+                const unitPrice = getCartItemUnitPrice(item);
+                const maxStock = getMaxStockForCartItem(item);
+                return (
+                <div key={itemKey} className="py-6 flex gap-4 sm:gap-6 items-start group">
                   <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-[10px] bg-[#F4F1EC] border border-[#E7E0DA] overflow-hidden shrink-0 shadow-2xs">
                     <img
                       src={item.product.cleanImage || item.product.image}
@@ -271,7 +284,7 @@ export const CartView: React.FC<CartViewProps> = ({
                           {item.product.name}
                         </h3>
                         <button
-                          onClick={() => onRemoveItem(item.product.id)}
+                          onClick={() => onRemoveItem(itemKey)}
                           className="text-[#A8A19C] hover:text-[#C53030] transition-colors p-1 cursor-pointer active:scale-90"
                           aria-label={`Remove ${item.product.name}`}
                           title="Remove item"
@@ -296,9 +309,9 @@ export const CartView: React.FC<CartViewProps> = ({
                         <button
                           onClick={() => {
                             if (item.quantity > 1) {
-                              onUpdateQuantity(item.product.id, item.quantity - 1);
+                              onUpdateQuantity(itemKey, item.quantity - 1);
                             } else {
-                              onRemoveItem(item.product.id);
+                              onRemoveItem(itemKey);
                             }
                           }}
                           className="w-6 h-6 rounded-full flex items-center justify-center text-[#77716F] hover:text-[#292624] hover:bg-[#FAF8F5] transition-colors active:scale-90 cursor-pointer"
@@ -310,8 +323,9 @@ export const CartView: React.FC<CartViewProps> = ({
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-[#77716F] hover:text-[#292624] hover:bg-[#FAF8F5] transition-colors active:scale-90 cursor-pointer"
+                          onClick={() => onUpdateQuantity(itemKey, item.quantity + 1)}
+                          disabled={item.quantity >= maxStock}
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-[#77716F] hover:text-[#292624] hover:bg-[#FAF8F5] disabled:opacity-35 transition-colors active:scale-90 cursor-pointer disabled:cursor-not-allowed"
                           aria-label="Increase quantity"
                         >
                           <Plus className="w-3 h-3 stroke-[2.2]" />
@@ -321,11 +335,11 @@ export const CartView: React.FC<CartViewProps> = ({
                       {/* Total in font-sans (NO SERIF in numbers) */}
                       <div className="text-right">
                         <span className="font-sans text-[15px] sm:text-[16px] font-semibold text-[#292624] block">
-                          ₹{(item.product.price * item.quantity).toLocaleString('en-IN')}
+                          ₹{(unitPrice * item.quantity).toLocaleString('en-IN')}
                         </span>
                         {item.quantity > 1 && (
                           <span className="text-[10.5px] text-[#8C827A] font-sans block mt-0.5">
-                            ₹{item.product.price.toLocaleString('en-IN')} each
+                            ₹{unitPrice.toLocaleString('en-IN')} each
                           </span>
                         )}
                       </div>
@@ -333,7 +347,8 @@ export const CartView: React.FC<CartViewProps> = ({
 
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Summary + Coupon + Pincode Section (5 cols) */}
@@ -352,9 +367,11 @@ export const CartView: React.FC<CartViewProps> = ({
                   <div className="flex items-center justify-between p-3 bg-[#FAF8F5] rounded-[8px] border border-[#E7E0DA] text-xs">
                     <div>
                       <span className="font-sans font-semibold text-[#292624] tracking-wide block">
-                        {activeCoupon} (-₹{discount.toLocaleString('en-IN')})
+                        {activeCoupon} {isApplyingCoupon ? '(Recalculating...)' : `(-₹${discount.toLocaleString('en-IN')})`}
                       </span>
-                      <span className="text-[10px] text-emerald-700 font-medium">Promotional discount applied</span>
+                      <span className="text-[10px] text-emerald-700 font-medium">
+                        {isApplyingCoupon ? 'Checking updated eligibility...' : 'Promotional discount applied'}
+                      </span>
                     </div>
                     <button
                       onClick={handleRemoveCoupon}
@@ -494,11 +511,11 @@ export const CartView: React.FC<CartViewProps> = ({
                   </span>
                 </div>
 
-                {discount > 0 && (
+                {(discount > 0 || (activeCoupon && isApplyingCoupon)) && (
                   <div className="flex justify-between items-baseline text-emerald-700 font-medium">
                     <span>{activeCoupon ? `Discount (${activeCoupon})` : 'VIP Privilege (10% above ₹30,000)'}</span>
                     <span className="font-sans font-semibold">
-                      -₹{discount.toLocaleString('en-IN')}
+                      {isApplyingCoupon ? 'Recalculating...' : `-₹${discount.toLocaleString('en-IN')}`}
                     </span>
                   </div>
                 )}
@@ -522,17 +539,18 @@ export const CartView: React.FC<CartViewProps> = ({
                 <div className="flex justify-between items-baseline text-[15px] text-[#292624] font-medium pt-2.5 border-t border-[#E7E0DA]">
                   <span className="font-semibold text-[13.5px] uppercase tracking-wider">Total Payable</span>
                   <span className="font-sans text-[18px] font-bold text-[#292624]">
-                    ₹{total.toLocaleString('en-IN')}
+                    {isApplyingCoupon ? 'Calculating...' : `₹${total.toLocaleString('en-IN')}`}
                   </span>
                 </div>
               </div>
 
               {/* Checkout Button */}
               <button
+                disabled={isApplyingCoupon}
                 onClick={onCheckout}
-                className="w-full h-12 sm:h-13 rounded-full bg-[#24211E] hover:bg-black text-white text-[12.5px] font-sans font-semibold tracking-[0.14em] uppercase transition-all shadow-[0_4px_16px_rgba(36,33,30,0.2)] hover:shadow-[0_6px_22px_rgba(36,33,30,0.3)] active:scale-[0.98] flex items-center justify-center space-x-2 cursor-pointer"
+                className="w-full h-12 sm:h-13 rounded-full bg-[#24211E] hover:bg-black disabled:opacity-60 text-white text-[12.5px] font-sans font-semibold tracking-[0.14em] uppercase transition-all shadow-[0_4px_16px_rgba(36,33,30,0.2)] hover:shadow-[0_6px_22px_rgba(36,33,30,0.3)] active:scale-[0.98] flex items-center justify-center space-x-2 cursor-pointer disabled:cursor-wait"
               >
-                <span>Proceed to Checkout</span>
+                <span>{isApplyingCoupon ? 'Updating Total...' : 'Proceed to Checkout'}</span>
                 <ArrowRight className="w-4 h-4 stroke-[2]" />
               </button>
 

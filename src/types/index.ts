@@ -86,6 +86,7 @@ export type FulfilmentStatus =
 export interface OrderItemSnapshot {
   id: string;
   productId: string;
+  variantId?: string;
   productTitle: string;
   variantName: string;
   sku: string;
