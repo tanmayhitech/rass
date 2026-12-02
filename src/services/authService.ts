@@ -115,7 +115,24 @@ class AuthService {
     if (!isSupabaseConfigured) return null;
     try {
       const { data } = await supabase.auth.getSession();
-      return data?.session?.access_token || null;
+      const session = data?.session;
+      const isExpiringSoon = !session?.access_token || (session.expires_at ? session.expires_at * 1000 < Date.now() + 60_000 : false);
+      if (!isExpiringSoon && session?.access_token) {
+        return session.access_token;
+      }
+
+      const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+      if (!refreshErr && refreshed?.session?.access_token) {
+        return refreshed.session.access_token;
+      }
+
+      // Session is expired/invalid: clear stale local admin state so login prompt appears
+      if (this.currentUser) {
+        this.currentUser = null;
+        this.clearSession();
+        this.notifyListeners();
+      }
+      return null;
     } catch {
       return null;
     }
