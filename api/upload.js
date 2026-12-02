@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  if (req.method !== 'POST') {
+  if (req.method !== 'POST' && req.method !== 'DELETE') {
     return res.status(405).json({ success: false, message: 'Method Not Allowed' });
   }
 
@@ -28,7 +28,36 @@ export default async function handler(req, res) {
   if (!adminUser) return;
 
   try {
-    const { image, filename: requestedName, folder = 'uploads' } = req.body || {};
+    const body = req.body || {};
+
+    if (req.method === 'DELETE' || body.action === 'delete') {
+      const rawItems = Array.isArray(body.urls) ? body.urls : (Array.isArray(body.paths) ? body.paths : []);
+      const storagePaths = Array.from(
+        new Set(
+          rawItems
+            .map((entry) => {
+              const s = String(entry || '').trim();
+              const marker = '/storage/v1/object/public/product-images/';
+              const idx = s.indexOf(marker);
+              const rel = idx !== -1 ? s.slice(idx + marker.length).split('?')[0] : s;
+              return rel.replace(/^\/+/, '');
+            })
+            .filter((rel) => rel && /^(products|catalog|uploads)\/[a-zA-Z0-9._-]+$/.test(rel))
+        )
+      ).slice(0, 20);
+
+      if (storagePaths.length === 0) {
+        return res.status(200).json({ success: true, removedCount: 0 });
+      }
+
+      const { error: rmErr } = await supabase.storage.from('product-images').remove(storagePaths);
+      if (rmErr) {
+        return res.status(500).json({ success: false, message: rmErr.message });
+      }
+      return res.status(200).json({ success: true, removedCount: storagePaths.length });
+    }
+
+    const { image, filename: requestedName, folder = 'uploads' } = body;
 
     if (!image || typeof image !== 'string') {
       return res.status(400).json({ success: false, message: 'No image data provided' });

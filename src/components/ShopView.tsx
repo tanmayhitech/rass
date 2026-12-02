@@ -27,9 +27,23 @@ interface ShopViewProps {
   onBackToHome: () => void;
 }
 
-type PriceTier = 'all' | 'under-1k' | '1k-1500' | 'above-1500';
+type PriceTier = 'all' | 'low' | 'mid' | 'high';
 type GemstoneFilter = 'all' | 'emerald' | 'pearl' | 'amethyst' | 'jade' | 'tourmaline';
 type SortOption = 'featured' | 'price-low' | 'price-high' | 'name-asc';
+
+function computeDynamicPriceBounds(products: Product[]): [number, number] {
+  const prices = products
+    .map((p) => Number(p.price))
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .sort((a, b) => a - b);
+  if (prices.length < 3) return [1000, 1500];
+  const roundStep = (v: number) => Math.max(250, Math.round(v / 250) * 250);
+  const rawLow = prices[Math.floor(prices.length * 0.34)];
+  const rawHigh = prices[Math.floor(prices.length * 0.67)];
+  const b1 = roundStep(rawLow);
+  const b2 = Math.max(b1 + 250, roundStep(rawHigh));
+  return [b1, b2];
+}
 
 export const ShopView: React.FC<ShopViewProps> = ({
   products,
@@ -92,13 +106,21 @@ export const ShopView: React.FC<ShopViewProps> = ({
     return preset as { id: ProductCategory | 'all'; label: string }[];
   }, [products]);
 
-  // Price Tiers metadata (calibrated to actual catalog prices)
-  const priceTiers: { id: PriceTier; label: string }[] = [
-    { id: 'all', label: 'All Prices' },
-    { id: 'under-1k', label: 'Under ₹1,000' },
-    { id: '1k-1500', label: '₹1,000 – ₹1,500' },
-    { id: 'above-1500', label: 'Above ₹1,500' },
-  ];
+  const [priceLowBound, priceHighBound] = useMemo(
+    () => computeDynamicPriceBounds(products),
+    [products]
+  );
+
+  // Price Tiers metadata (derived from current catalog price distribution)
+  const priceTiers: { id: PriceTier; label: string }[] = useMemo(
+    () => [
+      { id: 'all', label: 'All Prices' },
+      { id: 'low', label: `Under ₹${priceLowBound.toLocaleString('en-IN')}` },
+      { id: 'mid', label: `₹${priceLowBound.toLocaleString('en-IN')} – ₹${priceHighBound.toLocaleString('en-IN')}` },
+      { id: 'high', label: `Above ₹${priceHighBound.toLocaleString('en-IN')}` },
+    ],
+    [priceLowBound, priceHighBound]
+  );
 
   // Gemstones metadata
   const gemstoneOptions: { id: GemstoneFilter; label: string }[] = [
@@ -110,7 +132,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
     { id: 'tourmaline', label: 'Green Tourmaline' },
   ];
 
-  // Calculate live counts per category
+  // Calculate live counts per category and hide empty preset categories (unless active)
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { all: products.length };
     categories.forEach((cat) => {
@@ -119,7 +141,24 @@ export const ShopView: React.FC<ShopViewProps> = ({
       }
     });
     return counts;
-  }, [products]);
+  }, [products, categories]);
+
+  const visibleCategories = useMemo(
+    () => categories.filter((cat) => cat.id === 'all' || cat.id === selectedCategory || (categoryCounts[cat.id] || 0) > 0),
+    [categories, selectedCategory, categoryCounts]
+  );
+
+  const priceTierCounts = useMemo(() => ({
+    all: products.length,
+    low: products.filter((p) => p.price < priceLowBound).length,
+    mid: products.filter((p) => p.price >= priceLowBound && p.price <= priceHighBound).length,
+    high: products.filter((p) => p.price > priceHighBound).length,
+  }), [products, priceLowBound, priceHighBound]);
+
+  const visiblePriceTiers = useMemo(
+    () => priceTiers.filter((t) => t.id === 'all' || t.id === priceTier || (priceTierCounts[t.id] || 0) > 0),
+    [priceTiers, priceTier, priceTierCounts]
+  );
 
   // Active filters count
   const activeFiltersCount = useMemo(() => {
@@ -147,9 +186,9 @@ export const ShopView: React.FC<ShopViewProps> = ({
       if (selectedCategory !== 'all') {
         if (product.category !== selectedCategory) return false;
       }
-      if (priceTier === 'under-1k' && product.price >= 1000) return false;
-      if (priceTier === '1k-1500' && (product.price < 1000 || product.price > 1500)) return false;
-      if (priceTier === 'above-1500' && product.price <= 1500) return false;
+      if (priceTier === 'low' && product.price >= priceLowBound) return false;
+      if (priceTier === 'mid' && (product.price < priceLowBound || product.price > priceHighBound)) return false;
+      if (priceTier === 'high' && product.price <= priceHighBound) return false;
 
       if (selectedGemstone !== 'all') {
         const gem = product.gemstones.toLowerCase();
@@ -194,7 +233,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
         </div>
 
         <div className="space-y-1">
-          {categories.map((cat) => {
+          {visibleCategories.map((cat) => {
             const isActive = selectedCategory === cat.id;
             const count = categoryCounts[cat.id] || 0;
             return (
@@ -245,8 +284,9 @@ export const ShopView: React.FC<ShopViewProps> = ({
         </div>
 
         <div className="space-y-1">
-          {priceTiers.map((tier) => {
+          {visiblePriceTiers.map((tier) => {
             const isActive = priceTier === tier.id;
+            const tierCount = priceTierCounts[tier.id] || 0;
             return (
               <label
                 key={tier.id}
@@ -265,6 +305,9 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   </span>
                   <span>{tier.label}</span>
                 </div>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full ${isActive ? 'bg-white text-[#7A4B75] font-bold shadow-xs' : 'bg-[#F2ECE6] text-[#8C827A]'}`}>
+                  {tierCount}
+                </span>
               </label>
             );
           })}

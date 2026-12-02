@@ -52,14 +52,48 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   const isMobileZoomed = mobileScale > 1.05;
 
-  // Derived list of unique product images
-  const allImages = React.useMemo(() => {
+  // Derived ordered gallery entries with meaningful per-image alt text
+  const galleryEntries = React.useMemo(() => {
     if (!product) return [];
-    const imgs = [product.cleanImage, product.image, ...(product.additionalImages || [])].filter(Boolean);
-    return Array.from(new Set(imgs));
+    const entries: Array<{ url: string; altText: string }> = [];
+    const seen = new Set<string>();
+    const pushUnique = (rawUrl?: string, altText?: string) => {
+      const u = String(rawUrl || '').trim();
+      if (!u || seen.has(u)) return;
+      seen.add(u);
+      entries.push({
+        url: u,
+        altText: (altText || '').trim() || (entries.length === 0 ? product.name : `${product.name} — Angle ${entries.length + 1}`),
+      });
+    };
+
+    if (Array.isArray(product.galleryImages) && product.galleryImages.length > 0) {
+      const sorted = [...product.galleryImages].sort((a, b) => {
+        if (Boolean(a.isPrimary) !== Boolean(b.isPrimary)) return a.isPrimary ? -1 : 1;
+        return (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0);
+      });
+      const primaryClean = sorted[0]?.cleanUrl;
+      if (primaryClean && primaryClean !== sorted[0]?.url) {
+        pushUnique(primaryClean, `${product.name} — Studio View`);
+      }
+      for (const g of sorted) {
+        pushUnique(g.url, g.altText);
+      }
+    } else {
+      pushUnique(product.cleanImage, product.name);
+      pushUnique(
+        product.image,
+        product.cleanImage && product.cleanImage !== product.image ? `${product.name} — Lifestyle View` : product.name
+      );
+      for (const extra of product.additionalImages || []) {
+        pushUnique(extra);
+      }
+    }
+    return entries;
   }, [product]);
 
-  const activeImage = allImages[selectedImageIndex] || product?.cleanImage || product?.image || '';
+  const activeEntry = galleryEntries[selectedImageIndex] || galleryEntries[0];
+  const activeImage = activeEntry?.url || product?.cleanImage || product?.image || '';
 
   // Deduplicate repetitive skin-safety details already displayed in the Skin Safety spec row
   const curatedDetails = React.useMemo(() => {
@@ -240,6 +274,22 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     }
   };
 
+  // Sync per-product SEO title & meta description while modal is open
+  useEffect(() => {
+    if (!isOpen || !product || typeof document === 'undefined') return;
+    const prevTitle = document.title;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    const prevDesc = metaDesc?.getAttribute('content') || '';
+    document.title = product.seoTitle?.trim() || `${product.name} — Rass by Riddhima`;
+    if (metaDesc && (product.seoDescription?.trim() || product.description)) {
+      metaDesc.setAttribute('content', (product.seoDescription?.trim() || product.description).slice(0, 160));
+    }
+    return () => {
+      document.title = prevTitle;
+      if (metaDesc) metaDesc.setAttribute('content', prevDesc);
+    };
+  }, [isOpen, product]);
+
   // Lock body scroll when Quick View modal is active
   useEffect(() => {
     if (isOpen) {
@@ -266,16 +316,34 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   if (!isOpen || !product) return null;
 
   const activeVariants = (product.variants || []).filter((v) => v.isActive !== false);
-  const selectedVariant =
-    (selectedVariantId ? activeVariants.find((v) => v.id === selectedVariantId) : undefined) ||
-    activeVariants[0];
+  const hasVariantCatalog = (product.variants || []).length > 0;
+  const selectedVariantStale = Boolean(
+    selectedVariantId && activeVariants.length > 0 && !activeVariants.some((v) => v.id === selectedVariantId)
+  );
+  const selectedVariant = selectedVariantStale
+    ? undefined
+    : ((selectedVariantId ? activeVariants.find((v) => v.id === selectedVariantId) : undefined) || activeVariants[0]);
   const displayPrice =
     selectedVariant && typeof selectedVariant.priceOverride === 'number' && selectedVariant.priceOverride >= 0
       ? selectedVariant.priceOverride
       : product.price;
-  const variantStock = selectedVariant ? Math.max(0, selectedVariant.stockQuantity) : product.stockCount;
-  const isSoldOut = !product.inStock || (variantStock !== undefined && variantStock <= 0);
+  const variantStock = selectedVariant
+    ? Math.max(0, selectedVariant.stockQuantity)
+    : (hasVariantCatalog ? 0 : product.stockCount);
+  const isSoldOut = !product.inStock || selectedVariantStale || (variantStock !== undefined && variantStock <= 0);
   const maxAvailableQty = isSoldOut ? 0 : Math.max(1, variantStock ?? 25);
+
+  useEffect(() => {
+    if (selectedImageIndex >= galleryEntries.length && galleryEntries.length > 0) {
+      setSelectedImageIndex(0);
+    }
+  }, [galleryEntries.length, selectedImageIndex]);
+
+  useEffect(() => {
+    if (maxAvailableQty > 0 && quantity > maxAvailableQty) {
+      setQuantity(maxAvailableQty);
+    }
+  }, [maxAvailableQty, quantity]);
 
   const toggleAccordion = (key: string) => {
     setActiveAccordion(activeAccordion === key ? null : key);
@@ -347,7 +415,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             >
               <img
                 src={getOptimizedImageUrl(activeImage)}
-                alt={product.name}
+                alt={activeEntry?.altText || product.name}
                 style={{
                   transformOrigin: isDesktopZoomed
                     ? `${zoomPos.x}% ${zoomPos.y}%`
@@ -371,11 +439,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               />
 
               {/* Multi-Image Angle Switcher Thumbnails (Zero text overlay) */}
-              {allImages.length > 1 && (
+              {galleryEntries.length > 1 && (
                 <div className="absolute bottom-4 left-4 z-20 flex items-center gap-2">
-                  {allImages.map((img, idx) => (
+                  {galleryEntries.map((entry, idx) => (
                     <button
-                      key={idx}
+                      key={entry.url}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedImageIndex(idx);
@@ -387,11 +455,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                           ? 'border-[#8E6D87] scale-105 shadow-sm ring-2 ring-[#8E6D87]/20' 
                           : 'border-white/80 opacity-75 hover:opacity-100'
                       }`}
-                      aria-label={`View angle ${idx + 1}`}
+                      aria-label={entry.altText}
                     >
                       <img
-                        src={getOptimizedImageUrl(img)}
-                        alt={`Angle ${idx + 1}`}
+                        src={getOptimizedImageUrl(entry.url)}
+                        alt={entry.altText}
                         className="w-full h-full object-cover"
                       />
                     </button>
@@ -550,7 +618,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                     <span className="text-[10.5px] font-semibold tracking-[0.16em] uppercase text-[#7A716A]">
                       Select {activeVariants[0].optionType && activeVariants[0].optionType !== 'Standard' ? activeVariants[0].optionType : 'Variant'}
                     </span>
-                    {selectedVariant && (
+                    {selectedVariantStale ? (
+                      <span className="text-[11px] font-semibold text-rose-700">
+                        Previous option unavailable — choose an active option
+                      </span>
+                    ) : selectedVariant && (
                       <span className="text-[11px] font-medium text-[#5C5652]">
                         {selectedVariant.stockQuantity > 0 ? `${selectedVariant.stockQuantity} in stock` : 'Sold out'}
                       </span>

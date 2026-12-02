@@ -1,4 +1,4 @@
-import { CartItem, Product, ProductVariant } from '../types';
+import type { CartItem, Product, ProductVariant } from '../types';
 
 export const FREE_SHIPPING_THRESHOLD = 3999;
 export const STANDARD_SHIPPING_FEE = 250;
@@ -6,7 +6,9 @@ export const VIP_TIER_THRESHOLD = 30000;
 export const VIP_TIER_RATE = 0.1;
 
 /**
- * Resolves the authoritative active variant for a product/cart item, if present.
+ * Resolves an active variant for a product or cart line.
+ * When variantId or sku is explicitly provided, returns undefined instead of
+ * silently switching to another variant if that option is unavailable.
  */
 export function resolveProductVariant(
   product: Product,
@@ -16,13 +18,11 @@ export function resolveProductVariant(
   const variants = (product.variants || []).filter((v) => v.isActive !== false);
   if (variants.length === 0) return undefined;
   if (variantId) {
-    const byId = variants.find((v) => v.id === variantId);
-    if (byId) return byId;
+    return variants.find((v) => v.id === variantId);
   }
-  if (sku) {
+  if (sku && sku.trim()) {
     const cleanSku = sku.trim().toUpperCase();
-    const bySku = variants.find((v) => (v.sku || '').trim().toUpperCase() === cleanSku);
-    if (bySku) return bySku;
+    return variants.find((v) => (v.sku || '').trim().toUpperCase() === cleanSku);
   }
   return variants[0];
 }
@@ -58,8 +58,11 @@ export function getCartItemUnitPrice(item: CartItem): number {
  */
 export function getMaxStockForCartItem(item: CartItem): number {
   if (!item.product.inStock) return 0;
+  const activeVariants = (item.product.variants || []).filter((v) => v.isActive !== false);
+  const hasVariantCatalog = (item.product.variants || []).length > 0;
   const variant = resolveProductVariant(item.product, item.variantId);
-  if (variant) {
+  if (item.variantId || hasVariantCatalog) {
+    if (!variant || activeVariants.length === 0) return 0;
     return Math.max(0, variant.stockQuantity);
   }
   if (typeof item.product.stockCount === 'number') {

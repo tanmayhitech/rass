@@ -23,6 +23,7 @@ import { CartItem, Order } from '../types';
 import { orderService } from '../services/orderService';
 import { paymentService } from '../services/paymentService';
 import { couponService } from '../services/couponService';
+import { storeService } from '../services/storeService';
 import { PDFService } from '../services/pdfService';
 import { pincodeService } from '../services/pincodeService';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
@@ -401,6 +402,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         appliedCoupon: effectiveCoupon,
       });
     } catch (err: any) {
+      storeService.syncWithSupabase().catch(() => {});
       alert(`Could not initialize order: ${err.message}`);
       setIsSubmitting(false);
       return;
@@ -1085,10 +1087,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
               {/* Pay Now Button (Simple, High Trust, Minimal Text) */}
               <div className="pt-2 space-y-2 text-center">
+                {items.length === 0 && (
+                  <p className="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                    Items in your bag are no longer available. Please review your bag before checking out.
+                  </p>
+                )}
                 <button
                   type="submit"
-                  disabled={isSubmitting || isApplyingCoupon}
-                  className="w-full h-12 sm:h-13 rounded-full bg-[#24211E] hover:bg-black text-white text-[13px] sm:text-[14px] font-sans font-medium tracking-[0.08em] uppercase transition-all shadow-md active:scale-98 disabled:opacity-75 flex items-center justify-center space-x-2 cursor-pointer"
+                  disabled={isSubmitting || isApplyingCoupon || items.length === 0}
+                  className="w-full h-12 sm:h-13 rounded-full bg-[#24211E] hover:bg-black text-white text-[13px] sm:text-[14px] font-sans font-medium tracking-[0.08em] uppercase transition-all shadow-md active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 cursor-pointer"
                 >
                   {isSubmitting || isApplyingCoupon ? (
                     <div className="flex items-center space-x-2">

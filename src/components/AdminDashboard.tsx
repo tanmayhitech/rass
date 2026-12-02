@@ -63,6 +63,7 @@ import {
 } from 'lucide-react';
 import { 
   Product, 
+  ProductGalleryImage,
   Order, 
   ProductVariant, 
   InventoryMovement, 
@@ -86,7 +87,7 @@ import { emailService } from '../services/emailService';
 import { subscribeRealtimeStatus, reconnectRealtime, RealtimeConnectionStatus } from '../services/realtimeSync';
 import { ImageService, ImageOptimizationResult } from '../services/imageService';
 import { WelcomeOfferModal } from './WelcomeOfferModal';
-import { uploadImageToCloud } from '../services/imageUploadService';
+import { uploadImageToCloud, deleteUploadedImagesFromCloud } from '../services/imageUploadService';
 import confetti from 'canvas-confetti';
 
 type AdminNavTab = 
@@ -383,19 +384,187 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     status: 'published' as ProductStatus,
     image: '/images/cat_western.png',
     cleanImage: '/images/cat_western.png',
+    galleryImages: [
+      {
+        url: '/images/cat_western.png',
+        cleanUrl: '/images/cat_western.png',
+        altText: '',
+        displayOrder: 0,
+        isPrimary: true,
+      },
+    ] as ProductGalleryImage[],
     imageUploadMode: 'upload' as 'upload' | 'gallery' | 'url',
+    urlDraft: '',
+    seoTitle: '',
+    seoDescription: '',
   });
+
+  const isCategoryPlaceholderUrl = (url: string) =>
+    Object.values(categoryDefaultImages).some((d) => d.image === url || d.cleanImage === url);
+
+  const normalizeGalleryList = (
+    items: ProductGalleryImage[],
+    fallbackImage = '/images/cat_western.png',
+    allowEmpty = false
+  ): ProductGalleryImage[] => {
+    const cleaned: ProductGalleryImage[] = [];
+    const seen = new Set<string>();
+    for (const item of items) {
+      const u = String(item?.url || '').trim();
+      if (!u || seen.has(u)) continue;
+      seen.add(u);
+      cleaned.push({
+        url: u,
+        cleanUrl: String(item.cleanUrl || u).trim() || u,
+        altText: String(item.altText || ''),
+        displayOrder: cleaned.length,
+        isPrimary: Boolean(item.isPrimary),
+      });
+    }
+    if (cleaned.length === 0) {
+      if (allowEmpty) return [];
+      cleaned.push({
+        url: fallbackImage,
+        cleanUrl: fallbackImage,
+        altText: '',
+        displayOrder: 0,
+        isPrimary: true,
+      });
+    }
+    let primaryFound = false;
+    const finalItems = cleaned.map((item, idx) => {
+      const isPrim = !primaryFound && item.isPrimary;
+      if (isPrim) primaryFound = true;
+      return { ...item, displayOrder: idx, isPrimary: isPrim };
+    });
+    if (!primaryFound && finalItems.length > 0) {
+      finalItems[0].isPrimary = true;
+    }
+    return finalItems;
+  };
 
   // Form State for NEW / EDIT Product
   const [newProductForm, setNewProductForm] = useState(getInitialProductForm);
   const [isOptimizingImage, setIsOptimizingImage] = useState(false);
   const [imageOptimizationInfo, setImageOptimizationInfo] = useState<ImageOptimizationResult | null>(null);
+  const [sessionUploadedUrls, setSessionUploadedUrls] = useState<string[]>([]);
   const [addProductMobileTab, setAddProductMobileTab] = useState<'form' | 'preview'>('form');
   const [showArtisanSpecs, setShowArtisanSpecs] = useState(false);
   const [isPublishingProduct, setIsPublishingProduct] = useState(false);
 
+  // Admin Variant Management Modal State
+  type VariantDraft = {
+    id?: string;
+    sku: string;
+    variantName: string;
+    optionType: string;
+    optionValue: string;
+    priceOverride: string;
+    stockQuantity: number;
+    lowStockThreshold: number;
+    isActive: boolean;
+  };
+  const [managingVariantsProduct, setManagingVariantsProduct] = useState<Product | null>(null);
+  const [variantDrafts, setVariantDrafts] = useState<VariantDraft[]>([]);
+  const [isSavingVariants, setIsSavingVariants] = useState(false);
+
+  const handleOpenManageVariants = (prod: Product) => {
+    const prodVars = variants.filter((v) => v.productId === prod.id);
+    const list: VariantDraft[] =
+      prodVars.length > 0
+        ? prodVars.map((v) => ({
+            id: v.id,
+            sku: v.sku || '',
+            variantName: v.variantName || 'Standard',
+            optionType: v.optionType || 'Size',
+            optionValue: v.optionValue || v.variantName || 'Standard',
+            priceOverride: v.priceOverride != null ? String(v.priceOverride) : '',
+            stockQuantity: Math.max(0, Number(v.stockQuantity) || 0),
+            lowStockThreshold: Math.max(0, Number(v.lowStockThreshold ?? 3) || 0),
+            isActive: v.isActive !== false,
+          }))
+        : [
+            {
+              sku: prod.sku || `RASS-${prod.id.slice(-6).toUpperCase()}`,
+              variantName: 'Standard',
+              optionType: 'Standard',
+              optionValue: 'Standard',
+              priceOverride: '',
+              stockQuantity: Math.max(0, Number(prod.stockCount ?? 0)),
+              lowStockThreshold: prod.lowStockThreshold ?? 3,
+              isActive: true,
+            },
+          ];
+    setVariantDrafts(list);
+    setManagingVariantsProduct(prod);
+  };
+
+  const handleSaveVariants = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!managingVariantsProduct) return;
+    setIsSavingVariants(true);
+    try {
+      await storeService.saveProductVariantsAsync(
+        managingVariantsProduct.id,
+        variantDrafts.map((d) => ({
+          ...(d.id ? { id: d.id } : {}),
+          sku: d.sku.trim().toUpperCase(),
+          variantName: (d.variantName || d.optionValue || 'Standard').trim(),
+          optionType: (d.optionType || 'Size').trim(),
+          optionValue: (d.optionValue || d.variantName || 'Standard').trim(),
+          priceOverride: d.priceOverride.trim() !== '' ? Number(d.priceOverride) : null,
+          stockQuantity: Math.max(0, Math.floor(Number(d.stockQuantity) || 0)),
+          lowStockThreshold: Math.max(0, Math.floor(Number(d.lowStockThreshold) || 0)),
+          isActive: Boolean(d.isActive),
+        }))
+      );
+      showNotification(`Updated variants for "${managingVariantsProduct.name}"`);
+      setManagingVariantsProduct(null);
+      refreshAllData();
+      if (onRefreshStorefront) onRefreshStorefront();
+    } catch (err: any) {
+      showNotification(err.message || 'Failed to save variants', 'error');
+    } finally {
+      setIsSavingVariants(false);
+    }
+  };
+
+  const handleCloseProductModal = () => {
+    if (sessionUploadedUrls.length > 0) {
+      deleteUploadedImagesFromCloud(sessionUploadedUrls).catch(() => {});
+      setSessionUploadedUrls([]);
+    }
+    setEditingProductId(null);
+    setIsNewProductModalOpen(false);
+  };
+
   const handleOpenEditProduct = (prod: Product) => {
+    const primaryUrl = prod.image || '/images/cat_western.png';
+    const initialGallery: ProductGalleryImage[] =
+      Array.isArray(prod.galleryImages) && prod.galleryImages.length > 0
+        ? normalizeGalleryList(prod.galleryImages, primaryUrl)
+        : normalizeGalleryList(
+            [
+              {
+                url: primaryUrl,
+                cleanUrl: prod.cleanImage || primaryUrl,
+                altText: prod.name || '',
+                displayOrder: 0,
+                isPrimary: true,
+              },
+              ...(prod.additionalImages || []).map((url, idx) => ({
+                url,
+                cleanUrl: url,
+                altText: '',
+                displayOrder: idx + 1,
+                isPrimary: false,
+              })),
+            ],
+            primaryUrl
+          );
+
     setEditingProductId(prod.id);
+    setSessionUploadedUrls([]);
     setNewProductForm({
       name: prod.name || prod.title || '',
       category: prod.category || 'western',
@@ -413,9 +582,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       initialStock: prod.stockCount ?? 0,
       lowStockThreshold: prod.lowStockThreshold ?? 1,
       status: (prod.status || 'published') as ProductStatus,
-      image: prod.image || '/images/cat_western.png',
-      cleanImage: prod.cleanImage || prod.image || '/images/cat_western.png',
+      image: primaryUrl,
+      cleanImage: prod.cleanImage || primaryUrl,
+      galleryImages: initialGallery,
       imageUploadMode: 'upload',
+      urlDraft: '',
+      seoTitle: prod.seoTitle || '',
+      seoDescription: prod.seoDescription || '',
     });
     setImageOptimizationInfo(null);
     setAddProductMobileTab('form');
@@ -426,53 +599,143 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleSelectNewProductCategory = (cat: ProductCategory) => {
     const defaults = categoryDefaultImages[cat];
     const isCustomUploaded =
+      newProductForm.galleryImages.some((g) => !isCategoryPlaceholderUrl(g.url)) ||
       newProductForm.image.startsWith('data:') ||
       (newProductForm.image.startsWith('http') && newProductForm.image.includes('storage/v1/object/public'));
+    const nextImg = defaults?.image || newProductForm.image;
+    const nextClean = defaults?.cleanImage || newProductForm.cleanImage;
     setNewProductForm(prev => ({
       ...prev,
       category: cat,
       categoryDisplay: categoryDisplayNames[cat] || cat,
       sku: editingProductId ? prev.sku : generateCategorySku(cat),
-      image: isCustomUploaded ? prev.image : (defaults?.image || prev.image),
-      cleanImage: isCustomUploaded ? prev.cleanImage : (defaults?.cleanImage || prev.cleanImage),
+      image: isCustomUploaded ? prev.image : nextImg,
+      cleanImage: isCustomUploaded ? prev.cleanImage : nextClean,
+      galleryImages: isCustomUploaded
+        ? prev.galleryImages
+        : [{ url: nextImg, cleanUrl: nextClean, altText: prev.name, displayOrder: 0, isPrimary: true }],
     }));
   };
 
-  const handleProductImageUpload = async (file: File) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      showNotification('Please upload an image file (PNG, JPG, WEBP).', 'error');
-      return;
-    }
-    if (file.size > 15 * 1024 * 1024) {
-      showNotification('Image size is larger than 15MB. Please choose a smaller image.', 'error');
-      return;
-    }
+  const applyGalleryUpdate = (updater: (curr: ProductGalleryImage[]) => ProductGalleryImage[], allowEmpty = false) => {
+    setNewProductForm((prev) => {
+      const defaults = categoryDefaultImages[prev.category]?.image || '/images/cat_western.png';
+      const nextGallery = normalizeGalleryList(updater(prev.galleryImages), defaults, allowEmpty);
+      const primary = nextGallery.find((g) => g.isPrimary) || nextGallery[0];
+      return {
+        ...prev,
+        galleryImages: nextGallery,
+        image: primary?.url || (allowEmpty ? '' : defaults),
+        cleanImage: primary?.cleanUrl || primary?.url || (allowEmpty ? '' : defaults),
+      };
+    });
+  };
+
+  const handleProductImageUpload = async (input: File | FileList | File[]) => {
+    const fileList = input instanceof File ? [input] : Array.from(input || []);
+    if (fileList.length === 0) return;
+
+    const validFiles = fileList.filter((f) => {
+      if (!f.type.startsWith('image/')) {
+        showNotification(`Skipped "${f.name}": not a supported image file.`, 'error');
+        return false;
+      }
+      if (f.size > 15 * 1024 * 1024) {
+        showNotification(`Skipped "${f.name}": exceeds 15MB size limit.`, 'error');
+        return false;
+      }
+      return true;
+    });
+    if (validFiles.length === 0) return;
+
+    const remainingSlots = Math.max(
+      1,
+      6 - newProductForm.galleryImages.filter((g) => !isCategoryPlaceholderUrl(g.url)).length
+    );
+    const filesToProcess = validFiles.slice(0, remainingSlots);
 
     setIsOptimizingImage(true);
     try {
-      const res = await ImageService.optimizeAndUploadProductImage(file, {
-        maxDimension: 1000,
-        quality: 0.82,
-        folder: 'products',
+      const uploadedItems: ProductGalleryImage[] = [];
+      const newCloudUrls: string[] = [];
+      let lastRes: ImageOptimizationResult | null = null;
+
+      for (const file of filesToProcess) {
+        const res = await ImageService.optimizeAndUploadProductImage(file, {
+          maxDimension: 1000,
+          quality: 0.82,
+          folder: 'products',
+        });
+        lastRes = res;
+        if (res.isCloudUrl) newCloudUrls.push(res.url);
+        const suggestedAlt = file.name
+          .replace(/\.[^/.]+$/, '')
+          .replace(/[-_]+/g, ' ')
+          .trim();
+        uploadedItems.push({
+          url: res.url,
+          cleanUrl: res.url,
+          altText: newProductForm.name.trim() ? `${newProductForm.name.trim()}${uploadedItems.length > 0 ? ` — Angle ${uploadedItems.length + 1}` : ''}` : suggestedAlt,
+          displayOrder: uploadedItems.length,
+          isPrimary: false,
+        });
+      }
+
+      if (newCloudUrls.length > 0) {
+        setSessionUploadedUrls((prev) => [...prev, ...newCloudUrls]);
+      }
+
+      applyGalleryUpdate((curr) => {
+        const kept = curr.filter((g) => !isCategoryPlaceholderUrl(g.url));
+        const merged = [...kept, ...uploadedItems].slice(0, 6);
+        if (!merged.some((g) => g.isPrimary) && merged.length > 0) {
+          merged[0] = { ...merged[0], isPrimary: true };
+        }
+        return merged;
       });
 
-      setNewProductForm(prev => ({
-        ...prev,
-        image: res.url,
-        cleanImage: res.url,
-      }));
-      setImageOptimizationInfo(res);
-      showNotification(
-        res.isCloudUrl
-          ? `Image optimized & uploaded to Cloud CDN (${res.savedPercentage}% saved, ${Math.round(res.optimizedSize / 1024)} KB)`
-          : `Image optimized locally (${res.savedPercentage}% space saved)`
-      );
+      if (lastRes) {
+        setImageOptimizationInfo(lastRes);
+        showNotification(
+          lastRes.isCloudUrl
+            ? `${uploadedItems.length} photo${uploadedItems.length > 1 ? 's' : ''} optimized & uploaded to Cloud CDN`
+            : `${uploadedItems.length} photo${uploadedItems.length > 1 ? 's' : ''} optimized locally`
+        );
+      }
     } catch (err: any) {
       showNotification(err.message || 'Image processing failed', 'error');
     } finally {
       setIsOptimizingImage(false);
     }
+  };
+
+  const handleAddGalleryUrl = () => {
+    const raw = newProductForm.urlDraft.trim();
+    if (!raw) return;
+    if (!/^https?:\/\//i.test(raw) && !raw.startsWith('/images/')) {
+      showNotification('Please enter a valid http(s) image URL.', 'error');
+      return;
+    }
+    applyGalleryUpdate((curr) => {
+      const kept = curr.filter((g) => !isCategoryPlaceholderUrl(g.url));
+      if (kept.length >= 6) {
+        showNotification('Maximum 6 gallery angles per piece.', 'error');
+        return curr;
+      }
+      return [
+        ...kept,
+        {
+          url: raw,
+          cleanUrl: raw,
+          altText: newProductForm.name.trim()
+            ? `${newProductForm.name.trim()}${kept.length > 0 ? ` — Angle ${kept.length + 1}` : ''}`
+            : '',
+          displayOrder: kept.length,
+          isPrimary: kept.length === 0,
+        },
+      ];
+    });
+    setNewProductForm((prev) => ({ ...prev, urlDraft: '' }));
   };
 
   const handleSaveNewProduct = async (e?: React.FormEvent, keepOpenAfterSave = false) => {
@@ -487,22 +750,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     setIsPublishingProduct(true);
+    const uploadedInSave: string[] = [];
     try {
       const defaultImg = categoryDefaultImages[newProductForm.category]?.image || '/images/cat_western.png';
       const defaultClean = categoryDefaultImages[newProductForm.category]?.cleanImage || '/images/clean_cat_western.png';
 
-      let finalImg = newProductForm.image || defaultImg;
-      let finalClean = newProductForm.cleanImage || newProductForm.image || defaultClean;
+      const baseGallery = normalizeGalleryList(newProductForm.galleryImages, newProductForm.image || defaultImg, true);
+      const uploadedGallery: ProductGalleryImage[] = [];
 
-      // If user uploaded a local image (data: URL), upload directly to Supabase Cloud Storage (CDN)
-      if (finalImg.startsWith('data:')) {
-        showNotification('Uploading image to Supabase Cloud Storage...', 'success');
-        const uploadRes = await uploadImageToCloud(finalImg, newProductForm.sku || 'product', 'products');
-        if (uploadRes.success && uploadRes.publicUrl) {
-          finalImg = uploadRes.publicUrl;
-          finalClean = uploadRes.publicUrl;
+      for (let i = 0; i < baseGallery.length; i++) {
+        const g = baseGallery[i];
+        let finalUrl = g.url;
+        let finalClean = g.cleanUrl || g.url;
+        if (finalUrl.startsWith('data:')) {
+          showNotification(`Uploading photo ${i + 1} of ${baseGallery.length} to Cloud Storage...`, 'success');
+          const uploadRes = await uploadImageToCloud(finalUrl, `${newProductForm.sku || 'product'}-${i + 1}`, 'products');
+          if (uploadRes.success && uploadRes.publicUrl) {
+            finalUrl = uploadRes.publicUrl;
+            finalClean = uploadRes.publicUrl;
+            uploadedInSave.push(uploadRes.publicUrl);
+          }
         }
+        uploadedGallery.push({
+          ...g,
+          url: finalUrl,
+          cleanUrl: finalClean,
+          altText: g.altText.trim() || (g.isPrimary ? newProductForm.name.trim() : `${newProductForm.name.trim()} — Angle ${i + 1}`),
+          displayOrder: i,
+        });
       }
+
+      const primaryEntry = uploadedGallery.find((g) => g.isPrimary) || uploadedGallery[0];
+      const finalImg = editingProductId
+        ? (primaryEntry?.url || '')
+        : (primaryEntry?.url || newProductForm.image || defaultImg);
+      const finalClean = editingProductId
+        ? (primaryEntry?.cleanUrl || finalImg)
+        : (primaryEntry?.cleanUrl || newProductForm.cleanImage || finalImg || defaultClean);
+      const extraUrls = uploadedGallery.map((g) => g.url).filter((u) => u && u !== finalImg);
+      const usedUrlSet = new Set(uploadedGallery.map((g) => g.url));
+      const allSessionUrls = Array.from(new Set([...sessionUploadedUrls, ...uploadedInSave]));
+      const activeNewUrlsForRollback = allSessionUrls.filter((u) => usedUrlSet.has(u));
+      const unusedSessionUrls = allSessionUrls.filter((u) => !usedUrlSet.has(u));
 
       const sellingPrice = Number(newProductForm.price);
       const originalPriceVal =
@@ -522,7 +811,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           costPrice: Number(newProductForm.costPrice) || Math.round(sellingPrice * 0.45),
           image: finalImg,
           cleanImage: finalClean,
+          additionalImages: extraUrls,
+          galleryImages: uploadedGallery,
+          newlyUploadedUrls: activeNewUrlsForRollback,
           description: newProductForm.description,
+          seoTitle: newProductForm.seoTitle.trim() || undefined,
+          seoDescription: newProductForm.seoDescription.trim() || undefined,
           details: newProductForm.details,
           metal: newProductForm.metal,
           gemstones: newProductForm.gemstones,
@@ -534,6 +828,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             (existingProd?.stockCount ?? 0) > 0,
           _syncImages: true,
         });
+        if (unusedSessionUrls.length > 0) {
+          deleteUploadedImagesFromCloud(unusedSessionUrls).catch(() => {});
+        }
+        setSessionUploadedUrls([]);
         showNotification(`Updated "${newProductForm.name.trim()}" in cloud catalog`);
         setEditingProductId(null);
         setIsNewProductModalOpen(false);
@@ -553,7 +851,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         costPrice: Number(newProductForm.costPrice) || Math.round(sellingPrice * 0.45),
         image: finalImg,
         cleanImage: finalClean,
+        additionalImages: extraUrls,
+        galleryImages: uploadedGallery,
+        newlyUploadedUrls: activeNewUrlsForRollback,
         description: newProductForm.description,
+        seoTitle: newProductForm.seoTitle.trim() || undefined,
+        seoDescription: newProductForm.seoDescription.trim() || undefined,
         details: Array.isArray(newProductForm.details) && newProductForm.details.length > 0
           ? newProductForm.details
           : [
@@ -567,20 +870,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         dimensions: newProductForm.dimensions,
         weight: newProductForm.weight,
         sku: newProductForm.sku,
-        initialStock: Math.max(1, Number(newProductForm.initialStock) || 1),
+        initialStock: Math.max(0, Number(newProductForm.initialStock) || 0),
         lowStockThreshold: Number(newProductForm.lowStockThreshold),
         status: newProductForm.status || 'published',
         isNew: true,
       });
+      if (unusedSessionUrls.length > 0) {
+        deleteUploadedImagesFromCloud(unusedSessionUrls).catch(() => {});
+      }
+      setSessionUploadedUrls([]);
       showNotification(`Published "${newProductForm.name.trim()}" (${newProductForm.sku}) to cloud`);
       const prevCat = newProductForm.category;
+      const nextImg = categoryDefaultImages[prevCat]?.image || '/images/cat_western.png';
+      const nextClean = categoryDefaultImages[prevCat]?.cleanImage || nextImg;
       setNewProductForm({
         ...getInitialProductForm(),
         category: prevCat,
         categoryDisplay: categoryDisplayNames[prevCat] || prevCat,
         sku: generateCategorySku(prevCat),
-        image: categoryDefaultImages[prevCat]?.image || '/images/cat_western.png',
-        cleanImage: categoryDefaultImages[prevCat]?.cleanImage || '/images/cat_western.png',
+        image: nextImg,
+        cleanImage: nextClean,
+        galleryImages: [{ url: nextImg, cleanUrl: nextClean, altText: '', displayOrder: 0, isPrimary: true }],
       });
       setImageOptimizationInfo(null);
       setAddProductMobileTab('form');
@@ -590,6 +900,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       refreshAllData();
       if (onRefreshStorefront) onRefreshStorefront();
     } catch (err: any) {
+      if (uploadedInSave.length > 0) {
+        deleteUploadedImagesFromCloud(uploadedInSave).catch(() => {});
+      }
+      setSessionUploadedUrls([]);
       showNotification(err.message, 'error');
     } finally {
       setIsPublishingProduct(false);
@@ -2584,7 +2898,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => {
-                                const v = variants.find(vr => vr.productId === p.id);
+                                const v = variants.find(vr => vr.productId === p.id && vr.isActive !== false) || variants.find(vr => vr.productId === p.id);
                                 if (v) handleQuickStockStep(v, -1);
                               }}
                               disabled={(p.stockCount ?? 0) <= 0}
@@ -2606,7 +2920,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => {
-                                const v = variants.find(vr => vr.productId === p.id);
+                                const v = variants.find(vr => vr.productId === p.id && vr.isActive !== false) || variants.find(vr => vr.productId === p.id);
                                 if (v) handleQuickStockStep(v, 1);
                               }}
                               className={`w-8 h-8 rounded-lg border flex items-center justify-center font-bold text-xs cursor-pointer active:scale-95 ${
@@ -2619,6 +2933,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                           {/* Quick Actions */}
                           <div className="flex items-center space-x-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenManageVariants(p)}
+                              title="Manage sizes, finishes & variant stock"
+                              className={`p-2 rounded-lg border cursor-pointer ${
+                                isDark ? 'border-white/[0.08] text-stone-300 hover:text-[#C5A880]' : 'border-[#E8E2D9] text-[#5C5652] hover:text-[#1E1B18]'
+                              }`}
+                            >
+                              <Layers className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleOpenEditProduct(p)}
@@ -2742,7 +3066,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const v = variants.find(vr => vr.productId === p.id);
+                                    const v = variants.find(vr => vr.productId === p.id && vr.isActive !== false) || variants.find(vr => vr.productId === p.id);
                                     if (v) handleQuickStockStep(v, -1);
                                   }}
                                   disabled={(p.stockCount ?? 0) <= 0}
@@ -2763,7 +3087,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const v = variants.find(vr => vr.productId === p.id);
+                                    const v = variants.find(vr => vr.productId === p.id && vr.isActive !== false) || variants.find(vr => vr.productId === p.id);
                                     if (v) handleQuickStockStep(v, 1);
                                   }}
                                   title="Add 1 piece"
@@ -2786,6 +3110,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </td>
                             <td className="py-3.5 px-4 text-right">
                               <div className="flex items-center justify-end space-x-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenManageVariants(p)}
+                                  title="Manage sizes, finishes & variant stock"
+                                  className={`px-2 py-1.5 rounded-lg border transition-colors cursor-pointer inline-flex items-center gap-1 text-[10.5px] font-medium ${
+                                    isDark ? 'border-white/[0.08] hover:bg-[#1A1918] text-stone-300 hover:text-[#C5A880]' : 'border-[#E8E2D9] hover:bg-[#FAF8F5] text-[#5C5652] hover:text-[#1E1B18]'
+                                  }`}
+                                >
+                                  <Layers className="w-3.5 h-3.5" />
+                                  <span>{variants.filter((vr) => vr.productId === p.id).length}</span>
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditProduct(p)}
@@ -4539,7 +4874,7 @@ Tracking Number: ${o.awbNumber}` : '') +
 
                 <button
                   type="button"
-                  onClick={() => setIsNewProductModalOpen(false)}
+                  onClick={handleCloseProductModal}
                   className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                     isDark ? 'text-stone-400 hover:text-white hover:bg-white/[0.08]' : 'text-[#78716C] hover:text-[#1E1B18] hover:bg-[#F2EFEA]'
                   }`}
@@ -4562,18 +4897,29 @@ Tracking Number: ${o.awbNumber}` : '') +
                 } ${isDark ? 'border-white/[0.08] bg-[#141312]' : 'border-[#E8E2D9] bg-white'}`}
               >
                 
-                {/* 1. Photo Upload / URL / Category Default */}
-                <div className="space-y-2">
+                {/* 1. Multi-Angle Photo Upload / URL / Category Default + Gallery Manager */}
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="font-semibold text-xs">
-                      1. Product Photo *
-                    </label>
+                    <div className="flex items-center gap-2">
+                      <label className="font-semibold text-xs">
+                        1. Product Photos * <span className={`font-normal ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>({newProductForm.galleryImages.length}/6)</span>
+                      </label>
+                      {newProductForm.galleryImages.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => applyGalleryUpdate(() => [], true)}
+                          className="text-[10px] font-medium text-rose-500 hover:underline cursor-pointer"
+                        >
+                          Clear all
+                        </button>
+                      )}
+                    </div>
                     <div className={`inline-flex p-0.5 rounded-lg border text-[10.5px] font-semibold ${
                       isDark ? 'bg-[#1A1918] border-white/[0.08]' : 'bg-[#F5F2EC] border-[#E8E2D9]'
                     }`}>
                       {[
                         { id: 'upload', label: 'Upload' },
-                        { id: 'url', label: 'Paste URL' },
+                        { id: 'url', label: 'Add URL' },
                         { id: 'gallery', label: 'Default' },
                       ].map((mode) => (
                         <button
@@ -4583,11 +4929,22 @@ Tracking Number: ${o.awbNumber}` : '') +
                             const m = mode.id as 'upload' | 'url' | 'gallery';
                             if (m === 'gallery') {
                               const defaults = categoryDefaultImages[newProductForm.category];
+                              const defUrl = defaults?.image || newProductForm.image;
+                              const defClean = defaults?.cleanImage || defUrl;
                               setNewProductForm(prev => ({
                                 ...prev,
                                 imageUploadMode: m,
-                                image: defaults?.image || prev.image,
-                                cleanImage: defaults?.cleanImage || prev.cleanImage,
+                                image: defUrl,
+                                cleanImage: defClean,
+                                galleryImages: [
+                                  {
+                                    url: defUrl,
+                                    cleanUrl: defClean,
+                                    altText: prev.name.trim(),
+                                    displayOrder: 0,
+                                    isPrimary: true,
+                                  },
+                                ],
                               }));
                               setImageOptimizationInfo(null);
                             } else {
@@ -4611,34 +4968,41 @@ Tracking Number: ${o.awbNumber}` : '') +
                       isDark ? 'border-white/[0.1] bg-[#181716] text-white' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
                     }`}>
                       <Loader2 className="w-4 h-4 animate-spin text-[#C5A880]" />
-                      <span className="font-medium text-[11px]">Auto-compressing to lightweight WebP...</span>
+                      <span className="font-medium text-[11px]">Optimizing photos to lightweight WebP...</span>
                     </div>
                   ) : newProductForm.imageUploadMode === 'url' ? (
-                    <div className="flex items-center space-x-3">
-                      <img
-                        src={getOptimizedImageUrl(newProductForm.image)}
-                        alt="Preview"
-                        className={`w-12 h-12 rounded-xl object-cover border shrink-0 ${
-                          isDark ? 'bg-[#181716] border-white/[0.1]' : 'bg-[#F5F2EC] border-[#E8E2D9]'
-                        }`}
-                      />
+                    <div className="flex items-center space-x-2">
                       <input
                         type="url"
-                        placeholder="https://example.com/jewellery-photo.jpg"
-                        value={newProductForm.image.startsWith('http') ? newProductForm.image : ''}
-                        onChange={(e) => setNewProductForm(prev => ({ ...prev, image: e.target.value, cleanImage: e.target.value }))}
+                        placeholder="https://example.com/jewellery-angle.jpg"
+                        value={newProductForm.urlDraft}
+                        onChange={(e) => setNewProductForm(prev => ({ ...prev, urlDraft: e.target.value }))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddGalleryUrl();
+                          }
+                        }}
                         className={`flex-1 px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none focus:border-[#C5A880] ${
                           isDark ? 'bg-[#1A1918] border-white/[0.1] text-white placeholder:text-stone-500' : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#1E1B18]'
                         }`}
                       />
+                      <button
+                        type="button"
+                        onClick={handleAddGalleryUrl}
+                        className={`px-3 py-2.5 rounded-xl text-[11px] font-semibold cursor-pointer shrink-0 ${
+                          isDark ? 'bg-[#C5A880] text-[#0C0B0A]' : 'bg-[#1E1B18] text-white'
+                        }`}
+                      >
+                        + Add Angle
+                      </button>
                     </div>
                   ) : (
                     <label
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={(e) => {
                         e.preventDefault();
-                        const file = e.dataTransfer.files?.[0];
-                        if (file) handleProductImageUpload(file);
+                        if (e.dataTransfer.files?.length) handleProductImageUpload(e.dataTransfer.files);
                       }}
                       className={`flex items-center space-x-3 p-3 rounded-xl border-2 border-dashed transition-all cursor-pointer group ${
                         isDark
@@ -4647,8 +5011,8 @@ Tracking Number: ${o.awbNumber}` : '') +
                       }`}
                     >
                       <img
-                        src={getOptimizedImageUrl(newProductForm.image)}
-                        alt="Preview"
+                        src={getOptimizedImageUrl(newProductForm.image || categoryDefaultImages[newProductForm.category]?.image || '/images/cat_western.png')}
+                        alt="Primary preview"
                         className={`w-14 h-14 rounded-xl object-cover border shrink-0 ${
                           isDark ? 'bg-[#141312] border-white/[0.1]' : 'bg-white border-[#E8E2D9]'
                         }`}
@@ -4657,30 +5021,154 @@ Tracking Number: ${o.awbNumber}` : '') +
                         <span className={`font-semibold block text-xs transition-colors ${
                           isDark ? 'text-white group-hover:text-[#C5A880]' : 'text-[#1E1B18] group-hover:text-[#8E6D87]'
                         }`}>
-                          Tap to Upload or Drop Photo
+                          Tap to Upload or Drop Photos (up to 6 angles)
                         </span>
                         <span className={`text-[10.5px] block mt-0.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                           {imageOptimizationInfo
                             ? `WebP Ready • ${imageOptimizationInfo.savedPercentage}% smaller (${Math.round(imageOptimizationInfo.optimizedSize / 1024)} KB)`
-                            : 'Camera / Gallery • Auto-compressed to WebP'}
+                            : 'Select multiple angles • Auto-compressed to WebP'}
                         </span>
                       </div>
                       <div className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center space-x-1 shrink-0 ${
                         isDark ? 'bg-white/[0.06] text-[#C5A880]' : 'bg-[#F2EFEA] text-[#1E1B18]'
                       }`}>
                         <Upload className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Browse</span>
+                        <span className="hidden sm:inline">Add Photos</span>
                       </div>
                       <input
                         type="file"
                         accept="image/*"
+                        multiple
                         className="hidden"
                         onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) handleProductImageUpload(file);
+                          if (e.target.files?.length) handleProductImageUpload(e.target.files);
+                          e.target.value = '';
                         }}
                       />
                     </label>
+                  )}
+
+                  {/* Gallery Order, Primary Picker & Per-Image Alt Text */}
+                  {newProductForm.galleryImages.length === 0 ? (
+                    <p className={`text-[11px] px-3 py-2 rounded-lg border ${
+                      isDark ? 'border-white/[0.08] bg-[#181716] text-stone-400' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#78716C]'
+                    }`}>
+                      {editingProductId
+                        ? 'All photos cleared — saving will remove existing gallery rows from database.'
+                        : 'No photos selected — category default image will be used.'}
+                    </p>
+                  ) : (
+                    <div className="space-y-2 pt-1">
+                      {newProductForm.galleryImages.map((gImg, gIdx) => (
+                        <div
+                          key={`${gImg.url}-${gIdx}`}
+                          className={`p-2 rounded-xl border flex items-center gap-2.5 ${
+                            gImg.isPrimary
+                              ? isDark ? 'border-[#C5A880]/50 bg-[#1B1916]' : 'border-[#8E6D87]/40 bg-[#FAF6FA]'
+                              : isDark ? 'border-white/[0.08] bg-[#181716]' : 'border-[#E8E2D9] bg-[#FAF8F5]'
+                          }`}
+                        >
+                          <img
+                            src={getOptimizedImageUrl(gImg.url)}
+                            alt={gImg.altText || `Angle ${gIdx + 1}`}
+                            className={`w-10 h-10 rounded-lg object-cover border shrink-0 ${
+                              isDark ? 'border-white/[0.1]' : 'border-[#E8E2D9]'
+                            }`}
+                          />
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className={`text-[10px] font-semibold uppercase tracking-wider ${
+                                gImg.isPrimary
+                                  ? isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
+                                  : isDark ? 'text-stone-400' : 'text-[#78716C]'
+                              }`}>
+                                {gImg.isPrimary ? 'Cover Photo' : `Angle ${gIdx + 1}`}
+                              </span>
+                              <div className="flex items-center gap-1">
+                                {!gImg.isPrimary && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      applyGalleryUpdate((curr) =>
+                                        curr.map((item, idx) => ({ ...item, isPrimary: idx === gIdx }))
+                                      )
+                                    }
+                                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold cursor-pointer ${
+                                      isDark ? 'bg-white/[0.08] text-[#C5A880] hover:bg-white/[0.14]' : 'bg-white border border-[#E8E2D9] text-[#5B3D55] hover:border-[#8E6D87]'
+                                    }`}
+                                    title="Make Cover Photo"
+                                  >
+                                    Set Cover
+                                  </button>
+                                )}
+                                {newProductForm.galleryImages.length > 1 && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={gIdx === 0}
+                                      onClick={() =>
+                                        applyGalleryUpdate((curr) => {
+                                          if (gIdx === 0) return curr;
+                                          const copy = [...curr];
+                                          [copy[gIdx - 1], copy[gIdx]] = [copy[gIdx], copy[gIdx - 1]];
+                                          return copy;
+                                        })
+                                      }
+                                      className="p-1 rounded disabled:opacity-30 hover:bg-black/5 cursor-pointer"
+                                      aria-label="Move photo earlier"
+                                    >
+                                      <ArrowLeft className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={gIdx === newProductForm.galleryImages.length - 1}
+                                      onClick={() =>
+                                        applyGalleryUpdate((curr) => {
+                                          if (gIdx >= curr.length - 1) return curr;
+                                          const copy = [...curr];
+                                          [copy[gIdx + 1], copy[gIdx]] = [copy[gIdx], copy[gIdx + 1]];
+                                          return copy;
+                                        })
+                                      }
+                                      className="p-1 rounded disabled:opacity-30 hover:bg-black/5 cursor-pointer"
+                                      aria-label="Move photo later"
+                                    >
+                                      <ArrowRight className="w-3 h-3" />
+                                    </button>
+                                  </>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    applyGalleryUpdate((curr) => curr.filter((_, idx) => idx !== gIdx), true)
+                                  }
+                                  className="p-1 rounded text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                                  aria-label="Remove photo"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                            <input
+                              type="text"
+                              placeholder={`Describe this angle (alt text), e.g. ${newProductForm.name || 'Clasp close-up'}`}
+                              value={gImg.altText}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                applyGalleryUpdate((curr) =>
+                                  curr.map((item, idx) => (idx === gIdx ? { ...item, altText: val } : item))
+                                );
+                              }}
+                              className={`w-full px-2 py-1 rounded-lg border text-[10.5px] focus:outline-none focus:border-[#C5A880] ${
+                                isDark
+                                  ? 'border-white/[0.08] bg-[#141312] text-stone-200 placeholder:text-stone-500'
+                                  : 'border-[#E8E2D9] bg-white text-[#1E1B18] placeholder:text-[#9C948C]'
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
 
@@ -5052,6 +5540,40 @@ Tracking Number: ${o.awbNumber}` : '') +
                           }`}
                         />
                       </div>
+
+                      {/* Optional Per-Product SEO Metadata */}
+                      <div className="grid grid-cols-1 gap-2.5 pt-1 border-t border-dashed border-[#E8E2D9]/60">
+                        <div>
+                          <label className="font-semibold block mb-1 text-xs">
+                            SEO Page Title <span className={`font-normal ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>(Optional)</span>
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={80}
+                            placeholder={`${newProductForm.name || 'Jewellery Title'} — Rass by Riddhima`}
+                            value={newProductForm.seoTitle}
+                            onChange={(e) => setNewProductForm(prev => ({ ...prev, seoTitle: e.target.value }))}
+                            className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#C5A880] ${
+                              isDark ? 'border-white/[0.1] bg-[#141312] text-white placeholder:text-stone-500' : 'border-[#E8E2D9] bg-white text-[#1E1B18] placeholder:text-[#9C948C]'
+                            }`}
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold block mb-1 text-xs">
+                            SEO Meta Description <span className={`font-normal ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>(Optional)</span>
+                          </label>
+                          <textarea
+                            rows={2}
+                            maxLength={160}
+                            placeholder="Concise search snippet (defaults to Artisan Description)"
+                            value={newProductForm.seoDescription}
+                            onChange={(e) => setNewProductForm(prev => ({ ...prev, seoDescription: e.target.value }))}
+                            className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#C5A880] resize-none ${
+                              isDark ? 'border-white/[0.1] bg-[#141312] text-white placeholder:text-stone-500' : 'border-[#E8E2D9] bg-white text-[#1E1B18] placeholder:text-[#9C948C]'
+                            }`}
+                          />
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -5135,7 +5657,7 @@ Tracking Number: ${o.awbNumber}` : '') +
             }`}>
               <button
                 type="button"
-                onClick={() => setIsNewProductModalOpen(false)}
+                onClick={handleCloseProductModal}
                 className={`px-3.5 py-2.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
                   isDark
                     ? 'border-white/[0.1] bg-[#1A1918] text-stone-300 hover:text-white hover:bg-white/[0.08]'
@@ -5186,6 +5708,241 @@ Tracking Number: ${o.awbNumber}` : '') +
               </div>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* MANAGE PRODUCT VARIANTS (SIZES / FINISHES / PER-VARIANT STOCK)         */}
+      {/* ===================================================================== */}
+      {managingVariantsProduct && (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs">
+          <div className={`relative rounded-2xl max-w-2xl w-full border shadow-modal p-4 sm:p-6 max-h-[90vh] flex flex-col ${
+            isDark ? 'bg-[#141312] border-white/[0.08] text-stone-100' : 'bg-white border-[#E8E2D9] text-[#1E1B18]'
+          }`}>
+            <div className={`flex items-center justify-between pb-3 border-b mb-3 shrink-0 ${isDark ? 'border-white/[0.08]' : 'border-[#E8E2D9]'}`}>
+              <div>
+                <h3 className="font-semibold text-sm flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-[#C5A880]" />
+                  <span>Manage Sizes &amp; Variants</span>
+                </h3>
+                <p className={`text-[11px] mt-0.5 ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                  {managingVariantsProduct.name} • Base price ₹{managingVariantsProduct.price.toLocaleString('en-IN')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setManagingVariantsProduct(null)}
+                className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
+                aria-label="Close variant manager"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveVariants} className="flex-1 flex flex-col min-h-0">
+              <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
+                {variantDrafts.map((v, vIdx) => (
+                  <div
+                    key={v.id || `new-${vIdx}`}
+                    className={`p-3 rounded-xl border space-y-2.5 ${
+                      isDark ? 'border-white/[0.08] bg-[#181716]' : 'border-[#E8E2D9] bg-[#FAF8F5]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#C5A880]">
+                        {v.id ? `Variant #${vIdx + 1}` : `New Variant #${vIdx + 1}`}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={v.isActive}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setVariantDrafts((curr) =>
+                                curr.map((item, idx) => (idx === vIdx ? { ...item, isActive: checked } : item))
+                              );
+                            }}
+                          />
+                          <span>{v.isActive ? 'Active' : 'Inactive'}</span>
+                        </label>
+                        {!v.id && variantDrafts.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setVariantDrafts((curr) => curr.filter((_, idx) => idx !== vIdx))}
+                            className="p-1 text-rose-500 hover:bg-rose-500/10 rounded cursor-pointer"
+                            title="Remove unsaved variant"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[10px] opacity-75 mb-0.5">SKU *</label>
+                        <input
+                          type="text"
+                          required
+                          value={v.sku}
+                          onChange={(e) => {
+                            const val = e.target.value.toUpperCase();
+                            setVariantDrafts((curr) =>
+                              curr.map((item, idx) => (idx === vIdx ? { ...item, sku: val } : item))
+                            );
+                          }}
+                          className={`w-full px-2.5 py-1.5 rounded-lg border font-mono text-[11px] ${
+                            isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white'
+                          }`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] opacity-75 mb-0.5">Option Type</label>
+                        <input
+                          type="text"
+                          placeholder="Size / Finish"
+                          value={v.optionType}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setVariantDrafts((curr) =>
+                              curr.map((item, idx) => (idx === vIdx ? { ...item, optionType: val } : item))
+                            );
+                          }}
+                          className={`w-full px-2.5 py-1.5 rounded-lg border text-[11px] ${
+                            isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white'
+                          }`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] opacity-75 mb-0.5">Option Value / Label *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Size 7"
+                          value={v.optionValue}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setVariantDrafts((curr) =>
+                              curr.map((item, idx) =>
+                                idx === vIdx ? { ...item, optionValue: val, variantName: val } : item
+                              )
+                            );
+                          }}
+                          className={`w-full px-2.5 py-1.5 rounded-lg border text-[11px] ${
+                            isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white'
+                          }`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] opacity-75 mb-0.5">Available Stock *</label>
+                        <input
+                          type="number"
+                          min={0}
+                          required
+                          value={v.stockQuantity}
+                          onChange={(e) => {
+                            const val = Math.max(0, Number(e.target.value) || 0);
+                            setVariantDrafts((curr) =>
+                              curr.map((item, idx) => (idx === vIdx ? { ...item, stockQuantity: val } : item))
+                            );
+                          }}
+                          className={`w-full px-2.5 py-1.5 rounded-lg border font-mono text-[11px] ${
+                            isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white'
+                          }`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] opacity-75 mb-0.5">Price Override ₹ (Opt.)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder={`${managingVariantsProduct.price}`}
+                          value={v.priceOverride}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setVariantDrafts((curr) =>
+                              curr.map((item, idx) => (idx === vIdx ? { ...item, priceOverride: val } : item))
+                            );
+                          }}
+                          className={`w-full px-2.5 py-1.5 rounded-lg border font-mono text-[11px] ${
+                            isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white'
+                          }`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] opacity-75 mb-0.5">Low Stock Alert</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={v.lowStockThreshold}
+                          onChange={(e) => {
+                            const val = Math.max(0, Number(e.target.value) || 0);
+                            setVariantDrafts((curr) =>
+                              curr.map((item, idx) => (idx === vIdx ? { ...item, lowStockThreshold: val } : item))
+                            );
+                          }}
+                          className={`w-full px-2.5 py-1.5 rounded-lg border font-mono text-[11px] ${
+                            isDark ? 'border-white/[0.1] bg-[#141312] text-white' : 'border-[#E8E2D9] bg-white'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className={`pt-3 mt-3 border-t flex items-center justify-between gap-2 shrink-0 text-xs ${
+                isDark ? 'border-white/[0.08]' : 'border-[#E8E2D9]'
+              }`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idx = variantDrafts.length + 1;
+                    const baseSku = (managingVariantsProduct.sku || managingVariantsProduct.id).replace(/[^A-Z0-9-]/gi, '').slice(0, 14).toUpperCase();
+                    setVariantDrafts((curr) => [
+                      ...curr,
+                      {
+                        sku: `${baseSku}-V${idx}`,
+                        variantName: `Option ${idx}`,
+                        optionType: curr[0]?.optionType && curr[0].optionType !== 'Standard' ? curr[0].optionType : 'Size',
+                        optionValue: `Option ${idx}`,
+                        priceOverride: '',
+                        stockQuantity: 5,
+                        lowStockThreshold: 2,
+                        isActive: true,
+                      },
+                    ]);
+                  }}
+                  className={`px-3 py-2 rounded-xl border font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                    isDark ? 'border-white/[0.1] bg-[#1A1918] text-[#C5A880] hover:bg-white/[0.06]' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Variant</span>
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setManagingVariantsProduct(null)}
+                    className={`px-3.5 py-2 rounded-xl border cursor-pointer ${
+                      isDark ? 'border-white/[0.1] hover:bg-[#1A1918]' : 'border-[#E8E2D9] hover:bg-[#FAF8F5]'
+                    }`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingVariants}
+                    className="px-4 py-2 rounded-xl bg-[#C5A880] hover:brightness-105 text-[#0C0B0A] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {isSavingVariants ? 'Saving...' : 'Save Variants'}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

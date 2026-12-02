@@ -134,6 +134,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       </div>
                     </div>
                     <div className="flex items-center space-x-3">
+                      {(!product.inStock || (product.stockCount !== undefined && product.stockCount <= 0)) && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#ECE6E0] text-[#68605A] text-[9.5px] font-semibold uppercase tracking-wider">
+                          Sold Out
+                        </span>
+                      )}
                       <span className="font-sans text-sm font-semibold text-[#292624]">
                         ₹{product.price.toLocaleString('en-IN')}
                       </span>

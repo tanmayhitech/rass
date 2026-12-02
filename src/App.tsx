@@ -28,7 +28,7 @@ import { storeService } from './services/storeService';
 import { orderService } from './services/orderService';
 import { authService } from './services/authService';
 import { couponService } from './services/couponService';
-import { getCartItemKey, matchesCartItem, resolveProductVariant } from './utils/cartPricing';
+import { getCartItemKey, getMaxStockForCartItem, matchesCartItem, resolveProductVariant } from './utils/cartPricing';
 
 // Code-split heavy Admin modules so storefront customers load instantly
 const AdminDashboard = React.lazy(() =>
@@ -94,10 +94,19 @@ export const App: React.FC = () => {
             changed = true;
             continue;
           }
+          const activeVars = (freshProd.variants || []).filter((v) => v.isActive !== false);
           const resolvedVar = resolveProductVariant(freshProd, item.variantId);
-          const maxStock = freshProd.inStock
-            ? (resolvedVar ? Math.max(0, resolvedVar.stockQuantity) : Math.max(0, freshProd.stockCount ?? 25))
-            : 0;
+          // Do not silently switch an unavailable variant line or an ambiguous unspecified line
+          if ((item.variantId && !resolvedVar) || (!item.variantId && activeVars.length > 1)) {
+            changed = true;
+            continue;
+          }
+          const nextVariantId = resolvedVar?.id || item.variantId;
+          const maxStock = getMaxStockForCartItem({
+            ...item,
+            product: freshProd,
+            variantId: nextVariantId,
+          });
           if (maxStock <= 0) {
             changed = true;
             continue;
@@ -108,19 +117,23 @@ export const App: React.FC = () => {
               : freshProd.price;
           const clampedQty = Math.min(maxStock, Math.max(1, item.quantity));
           const updatedProduct = unitPrice !== freshProd.price ? { ...freshProd, price: unitPrice } : freshProd;
-          const nextVariantId = resolvedVar?.id || item.variantId;
+          const nextSelectedSize = resolvedVar
+            ? (resolvedVar.variantName && resolvedVar.variantName !== 'Standard' ? resolvedVar.variantName : undefined)
+            : item.selectedSize;
           if (
             clampedQty !== item.quantity ||
             item.product.price !== updatedProduct.price ||
             item.product.sku !== updatedProduct.sku ||
             item.product.stockCount !== updatedProduct.stockCount ||
-            item.variantId !== nextVariantId
+            item.variantId !== nextVariantId ||
+            item.selectedSize !== nextSelectedSize
           ) {
             changed = true;
           }
           nextCart.push({
             ...item,
             variantId: nextVariantId,
+            selectedSize: nextSelectedSize,
             product: updatedProduct,
             quantity: clampedQty,
           });
@@ -351,9 +364,15 @@ export const App: React.FC = () => {
   };
 
   const handleBuyNow = (product: Product, quantity = 1, explicitVariant?: ProductVariant) => {
+    const activeVars = (product.variants || []).filter((v) => v.isActive !== false);
+    if (!explicitVariant && activeVars.length > 1) {
+      setSelectedProduct(product);
+      return;
+    }
     const resolvedVar = explicitVariant || resolveProductVariant(product);
+    const hasVariantCatalog = (product.variants || []).length > 0;
     const availableStock = product.inStock
-      ? (resolvedVar ? Math.max(0, resolvedVar.stockQuantity) : Math.max(0, product.stockCount ?? 25))
+      ? (resolvedVar ? Math.max(0, resolvedVar.stockQuantity) : (hasVariantCatalog ? 0 : Math.max(0, product.stockCount ?? 25)))
       : 0;
     if (!product.inStock || availableStock <= 0) return;
     handleAddToCart(product, quantity, explicitVariant);
@@ -365,10 +384,7 @@ export const App: React.FC = () => {
     setCart((prev) =>
       prev.map((item) => {
         if (!matchesCartItem(item, productIdOrKey)) return item;
-        const resolvedVar = resolveProductVariant(item.product, item.variantId);
-        const maxAllowed = item.product.inStock
-          ? (resolvedVar ? Math.max(0, resolvedVar.stockQuantity) : Math.max(0, item.product.stockCount ?? 25))
-          : 0;
+        const maxAllowed = getMaxStockForCartItem(item);
         if (maxAllowed <= 0) return { ...item, quantity: 1 };
         return { ...item, quantity: Math.min(maxAllowed, Math.max(1, quantity)) };
       })
@@ -421,6 +437,13 @@ export const App: React.FC = () => {
       prev.map((o) => (o.id === orderId ? { ...o, status } : o))
     );
   };
+
+  const activeSelectedProduct = useMemo(() => {
+    if (!selectedProduct) return null;
+    const live = products.find((p) => p.id === selectedProduct.id);
+    if (live) return live;
+    return { ...selectedProduct, inStock: false, stockCount: 0, status: 'inactive' as const };
+  }, [selectedProduct, products]);
 
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const wishlistedProducts = products.filter((p) => wishlistIds.includes(p.id));
@@ -646,12 +669,12 @@ export const App: React.FC = () => {
 
       {/* Interactive Modals and Drawers */}
       <ProductModal
-        product={selectedProduct}
-        isOpen={Boolean(selectedProduct)}
+        product={activeSelectedProduct}
+        isOpen={Boolean(activeSelectedProduct)}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}
         onBuyNow={handleBuyNow}
-        isWishlisted={Boolean(selectedProduct && wishlistIds.includes(selectedProduct.id))}
+        isWishlisted={Boolean(activeSelectedProduct && wishlistIds.includes(activeSelectedProduct.id))}
         onToggleWishlist={handleToggleWishlist}
       />
 

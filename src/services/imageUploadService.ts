@@ -78,3 +78,19 @@ export async function uploadImageToCloud(
     };
   }
 }
+
+export async function deleteUploadedImagesFromCloud(urls: string[]): Promise<void> {
+  if (!Array.isArray(urls) || urls.length === 0) return;
+  if (typeof window !== 'undefined' && !window.location?.host) return;
+  try {
+    const { authService } = await import('./authService');
+    const headers = await authService.getAuthHeaders();
+    await fetch('/api/upload', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ action: 'delete', urls }),
+    });
+  } catch (err: any) {
+    console.warn('[ImageUploadService] Cleanup warning:', err?.message);
+  }
+}
