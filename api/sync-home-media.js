@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { requireAdmin } from './_auth.js';
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
@@ -6,23 +7,15 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE
 const supabase = createClient(supabaseUrl, serviceKey);
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization'
-  );
-
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
 
-  // GET: Fetch the current home-media-config.json
+  // GET: Public storefront fetch for home-media-config.json
   if (req.method === 'GET') {
     try {
       const pub = supabase.storage.from('product-images').getPublicUrl('home-media-config.json').data.publicUrl;
-      const resp = await fetch(pub);
+      const resp = await fetch(`${pub}?t=${Date.now()}`);
       if (resp.ok) {
         const json = await resp.json();
         return res.status(200).json({ success: true, data: json });
@@ -33,16 +26,19 @@ export default async function handler(req, res) {
     }
   }
 
-  // POST: Save the updated home-media-config.json
+  // POST: Admin-only write to home-media-config.json
   if (req.method === 'POST') {
+    const adminUser = await requireAdmin(req, res, supabase);
+    if (!adminUser) return;
+
     try {
       const { items } = req.body || {};
-      if (!Array.isArray(items)) {
+      if (!Array.isArray(items) || items.length > 100) {
         return res.status(400).json({ success: false, message: 'Invalid items array' });
       }
 
       const buffer = Buffer.from(JSON.stringify(items, null, 2));
-      const { data, error } = await supabase.storage.from('product-images').upload('home-media-config.json', buffer, {
+      const { error } = await supabase.storage.from('product-images').upload('home-media-config.json', buffer, {
         contentType: 'application/json',
         upsert: true,
       });

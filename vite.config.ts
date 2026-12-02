@@ -482,22 +482,173 @@ export default defineConfig(({ mode }) => {
                 return;
               }
 
+              if (action === 'get_coupon_redemptions') {
+                const { data: redemptions, error } = await supabase
+                  .from('coupon_redemptions')
+                  .select('*')
+                  .order('redeemed_at', { ascending: false });
+                if (error) throw new Error(error.message);
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, redemptions: redemptions || [] }));
+                return;
+              }
+
+              if (action === 'validate_coupon') {
+                const { code, subtotal, customerEmail } = data;
+                const formatted = String(code || '').trim().toUpperCase();
+                if (!formatted) {
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, valid: false, message: 'Coupon code is required.', discountAmount: 0 }));
+                  return;
+                }
+                const { data: couponRow, error: fetchErr } = await supabase
+                  .from('coupons')
+                  .select('*')
+                  .eq('code', formatted)
+                  .maybeSingle();
+                if (fetchErr) throw new Error(fetchErr.message);
+                res.setHeader('Content-Type', 'application/json');
+                if (!couponRow) {
+                  res.end(JSON.stringify({ success: true, valid: false, message: 'Invalid coupon code.', discountAmount: 0 }));
+                  return;
+                }
+                if (couponRow.is_active === false) {
+                  res.end(JSON.stringify({ success: true, valid: false, message: 'This coupon is currently inactive.', discountAmount: 0 }));
+                  return;
+                }
+                const exp = couponRow.expiry_date || couponRow.end_date;
+                if (exp && new Date(exp).getTime() < Date.now()) {
+                  res.end(JSON.stringify({ success: true, valid: false, message: 'This coupon has expired.', discountAmount: 0 }));
+                  return;
+                }
+                const minOrder = Number(couponRow.min_order_value) || 0;
+                const orderSubtotal = Number(subtotal) || 0;
+                if (orderSubtotal < minOrder) {
+                  res.end(JSON.stringify({
+                    success: true,
+                    valid: false,
+                    message: `Minimum order value of ₹${minOrder.toLocaleString('en-IN')} required.`,
+                    discountAmount: 0,
+                  }));
+                  return;
+                }
+                const maxRedemptions = Number(couponRow.max_redemptions) || 0;
+                const redemptionCount = Number(couponRow.redemption_count ?? couponRow.current_redemptions) || 0;
+                if (maxRedemptions > 0 && redemptionCount >= maxRedemptions) {
+                  res.end(JSON.stringify({ success: true, valid: false, message: 'This coupon has reached its maximum redemptions limit.', discountAmount: 0 }));
+                  return;
+                }
+                const maxPerCust = Number(couponRow.max_per_customer) || 1;
+                if (customerEmail && maxPerCust > 0) {
+                  const { count: custCount } = await supabase
+                    .from('coupon_redemptions')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('coupon_id', couponRow.id)
+                    .eq('customer_email', String(customerEmail).trim().toLowerCase());
+                  if ((custCount || 0) >= maxPerCust) {
+                    res.end(JSON.stringify({
+                      success: true,
+                      valid: false,
+                      message: 'You have already reached the redemption limit for this promotion.',
+                      discountAmount: 0,
+                    }));
+                    return;
+                  }
+                }
+                const dType = couponRow.discount_type || 'percentage';
+                const dVal = Number(couponRow.discount_value) || 0;
+                const cap = Number(couponRow.max_discount_cap) || 0;
+                let discountAmount = 0;
+                if (dType === 'percentage') {
+                  discountAmount = Math.round((orderSubtotal * dVal) / 100);
+                  if (cap > 0 && discountAmount > cap) discountAmount = cap;
+                } else {
+                  discountAmount = Math.min(dVal, orderSubtotal);
+                }
+                res.end(JSON.stringify({
+                  success: true,
+                  valid: true,
+                  message: `Coupon "${couponRow.code}" applied successfully! You saved ₹${discountAmount.toLocaleString('en-IN')}`,
+                  discountAmount,
+                  coupon: couponRow,
+                }));
+                return;
+              }
+
               if (action === 'save_coupon') {
                 const { coupon } = data;
-                const { error } = await supabase.from('coupons').upsert([{
-                  id: coupon.id || `coup-${coupon.code.toLowerCase()}`,
+                const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+                const couponPayload: Record<string, any> = {
                   code: coupon.code.toUpperCase(),
                   discount_type: coupon.discountType || 'percentage',
                   discount_value: Number(coupon.discountValue) || 10,
                   min_order_value: Number(coupon.minOrderValue) || 0,
                   max_discount_cap: Number(coupon.maxDiscountCap) || 5000,
                   start_date: coupon.startDate || new Date().toISOString(),
-                  end_date: coupon.expiryDate || null,
+                  expiry_date: coupon.expiryDate || null,
                   max_redemptions: Number(coupon.maxRedemptions) || 100,
-                  current_redemptions: Number(coupon.redemptionCount) || 0,
+                  redemption_count: Number(coupon.redemptionCount) || 0,
+                  max_per_customer: Number(coupon.maxPerCustomer) || 1,
                   is_active: coupon.isActive !== false,
-                  created_at: coupon.createdAt || new Date().toISOString(),
-                }]);
+                  updated_at: new Date().toISOString(),
+                };
+                if (UUID_REGEX.test(String(coupon.id || ''))) {
+                  couponPayload.id = coupon.id;
+                }
+                const { data: savedCoupon, error } = await supabase
+                  .from('coupons')
+                  .upsert([couponPayload], { onConflict: 'code' })
+                  .select('*')
+                  .single();
+                if (error) throw new Error(error.message);
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, coupon: savedCoupon }));
+                return;
+              }
+
+              if (action === 'redeem_coupon') {
+                const { couponId, orderId, customerEmail, discountApplied } = data;
+                const { data: rpcRes, error: rpcErr } = await supabase.rpc('redeem_coupon_atomic', {
+                  p_coupon_id: couponId,
+                  p_order_id: orderId,
+                  p_customer_email: String(customerEmail || '').toLowerCase(),
+                  p_discount_applied: Number(discountApplied) || 0,
+                });
+                res.setHeader('Content-Type', 'application/json');
+                if (!rpcErr && rpcRes) {
+                  if (rpcRes.success === false) {
+                    res.statusCode = 409;
+                    res.end(JSON.stringify({ success: false, message: rpcRes.message || 'Redemption rejected.' }));
+                    return;
+                  }
+                  res.end(JSON.stringify({ success: true, redemptionCount: rpcRes.redemptionCount }));
+                  return;
+                }
+                res.statusCode = 500;
+                res.end(JSON.stringify({ success: false, message: rpcErr?.message || 'Redemption failed' }));
+                return;
+              }
+
+              if (action === 'get_campaign') {
+                const pub = supabase.storage.from('product-images').getPublicUrl('festive-campaign-config.json').data.publicUrl;
+                const resp = await fetch(`${pub}?t=${Date.now()}`);
+                res.setHeader('Content-Type', 'application/json');
+                if (resp.ok) {
+                  const campaign = await resp.json();
+                  res.end(JSON.stringify({ success: true, campaign }));
+                } else {
+                  res.end(JSON.stringify({ success: true, campaign: null }));
+                }
+                return;
+              }
+
+              if (action === 'save_campaign') {
+                const { campaign } = data;
+                const buffer = Buffer.from(JSON.stringify(campaign, null, 2));
+                const { error } = await supabase.storage.from('product-images').upload('festive-campaign-config.json', buffer, {
+                  contentType: 'application/json',
+                  upsert: true,
+                });
                 if (error) throw new Error(error.message);
                 res.setHeader('Content-Type', 'application/json');
                 res.end(JSON.stringify({ success: true }));

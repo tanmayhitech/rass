@@ -1,20 +1,33 @@
 import { createClient } from '@supabase/supabase-js';
+import { requireAdmin } from './_auth.js';
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
 
-export default async function handler(req, res) {
-  // CORS configuration
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST,PUT,DELETE');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization'
-  );
+const ADMIN_ONLY_ACTIONS = new Set([
+  'update_product',
+  'create_product',
+  'update_status',
+  'delete_product',
+  'adjust_stock',
+  'get_orders',
+  'sync_order',
+  'delete_order',
+  'save_coupon',
+  'delete_coupon',
+  'get_coupon_redemptions',
+  'save_campaign',
+]);
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+
+  if (req.method !== 'POST') {
+    return res.status(405).json({ success: false, message: 'Method Not Allowed' });
   }
 
   if (!serviceKey) {
@@ -26,6 +39,11 @@ export default async function handler(req, res) {
   try {
     const { action, product, productId, variantId, quantityChange, notes, status } = req.body || {};
 
+    if (ADMIN_ONLY_ACTIONS.has(action)) {
+      const adminUser = await requireAdmin(req, res, supabase);
+      if (!adminUser) return;
+    }
+
     if (action === 'get_catalog') {
       const { data: remoteProducts, error: pErr } = await supabase
         .from('products')
@@ -33,7 +51,8 @@ export default async function handler(req, res) {
         .order('created_at', { ascending: false });
       if (pErr) throw new Error(pErr.message);
 
-      const { data: remoteImages } = await supabase.from('product_images').select('*');
+      const { data: remoteImages, error: imgErr } = await supabase.from('product_images').select('*');
+      if (imgErr) throw new Error(`Product images fetch error: ${imgErr.message}`);
       const imageMap = new Map();
       if (remoteImages) {
         for (const img of remoteImages) {
@@ -43,8 +62,10 @@ export default async function handler(req, res) {
         }
       }
 
-      const { data: remoteVariants } = await supabase.from('product_variants').select('*');
-      const { data: remoteInventory } = await supabase.from('inventory_items').select('*');
+      const { data: remoteVariants, error: varErr } = await supabase.from('product_variants').select('*');
+      if (varErr) throw new Error(`Variants fetch error: ${varErr.message}`);
+      const { data: remoteInventory, error: invErr } = await supabase.from('inventory_items').select('*');
+      if (invErr) throw new Error(`Inventory fetch error: ${invErr.message}`);
 
       const invMap = new Map();
       const thresholdMap = new Map();
@@ -62,7 +83,7 @@ export default async function handler(req, res) {
           if (!variantMap.has(v.product_id)) {
             variantMap.set(v.product_id, []);
           }
-          const stock = invMap.get(v.id) ?? 10;
+          const stock = invMap.get(v.id) ?? 0;
           const threshold = thresholdMap.get(v.id) ?? 3;
           const parsedV = {
             id: v.id,
@@ -85,7 +106,7 @@ export default async function handler(req, res) {
         const attachedVariants = variantMap.get(remote.id) || [];
         const totalStock = attachedVariants.length > 0
           ? attachedVariants.reduce((sum, v) => sum + v.stockQuantity, 0)
-          : (remote.base_price > 0 ? 10 : 0);
+          : 0;
         const primarySku = attachedVariants[0]?.sku || `RASS-SKU-${remote.id.toUpperCase()}`;
         const imgInfo = imageMap.get(remote.id);
 
@@ -266,28 +287,97 @@ export default async function handler(req, res) {
     }
 
     if (action === 'adjust_stock') {
+      const { orderId, movementType } = req.body || {};
       if (!variantId || quantityChange === undefined) {
         return res.status(400).json({ success: false, message: 'Missing variantId or quantityChange.' });
       }
 
-      const { data: inv } = await supabase.from('inventory_items').select('quantity_on_hand').eq('variant_id', variantId).single();
-      const currentQty = inv?.quantity_on_hand || 0;
-      const newQty = Math.max(0, currentQty + Number(quantityChange));
+      const delta = Number(quantityChange);
+      if (Number.isNaN(delta)) {
+        return res.status(400).json({ success: false, message: 'Invalid quantityChange value.' });
+      }
 
-      await supabase.from('inventory_items').update({
-        quantity_on_hand: newQty,
-      }).eq('variant_id', variantId);
+      // 1. Prefer single-transaction DB RPC for atomic stock + movement ledger
+      if (orderId && movementType === 'order_deduction' && delta < 0) {
+        const { data: rpcRes, error: rpcErr } = await supabase.rpc('deduct_inventory_atomic', {
+          p_order_id: orderId,
+          p_variant_id: variantId,
+          p_quantity: Math.abs(delta),
+        });
+        if (rpcErr) throw new Error(`Atomic stock deduction failed: ${rpcErr.message}`);
+        if (rpcRes && rpcRes.success === false) {
+          return res.status(409).json({ success: false, message: rpcRes.message || 'Stock deduction rejected.' });
+        }
+        return res.status(200).json({ success: true, message: 'Stock atomically deducted.' });
+      }
 
-      await supabase.from('inventory_movements').insert([{
+      const { data: adjRpc, error: adjRpcErr } = await supabase.rpc('adjust_inventory_atomic', {
+        p_variant_id: variantId,
+        p_delta: delta,
+        p_movement_type: delta >= 0 ? (movementType || 'purchase_receipt') : (movementType || 'inventory_adjustment'),
+        p_reference_id: orderId || 'MANUAL-ADJ',
+        p_notes: notes || 'Admin inventory adjustment',
+      });
+      if (!adjRpcErr && adjRpc) {
+        if (adjRpc.success === false) {
+          return res.status(409).json({ success: false, message: adjRpc.message || 'Stock adjustment rejected.' });
+        }
+        return res.status(200).json({ success: true, message: 'Stock updated atomically.', newQuantity: adjRpc.newQuantity });
+      }
+
+      // Concurrency-safe update fallback with compare-and-set on quantity_on_hand (retries once on race)
+      let updatedQty = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { data: inv, error: fetchErr } = await supabase
+          .from('inventory_items')
+          .select('id, quantity_on_hand')
+          .eq('variant_id', variantId)
+          .single();
+        if (fetchErr || !inv) {
+          throw new Error(`Inventory item not found for variant ${variantId}: ${fetchErr?.message || 'missing row'}`);
+        }
+
+        const currentQty = Number(inv.quantity_on_hand) || 0;
+        if (delta < 0 && currentQty + delta < 0) {
+          return res.status(409).json({
+            success: false,
+            message: `Insufficient stock: available ${currentQty}, requested reduction ${Math.abs(delta)}.`,
+          });
+        }
+        const newQty = Math.max(0, currentQty + delta);
+
+        const { data: updatedRow, error: updErr } = await supabase
+          .from('inventory_items')
+          .update({ quantity_on_hand: newQty, updated_at: new Date().toISOString() })
+          .eq('variant_id', variantId)
+          .eq('quantity_on_hand', currentQty)
+          .select('quantity_on_hand')
+          .maybeSingle();
+
+        if (updErr) throw new Error(`Stock update error: ${updErr.message}`);
+        if (updatedRow) {
+          updatedQty = updatedRow.quantity_on_hand;
+          break;
+        }
+      }
+
+      if (updatedQty === null) {
+        return res.status(409).json({ success: false, message: 'Concurrent stock modification detected; please retry.' });
+      }
+
+      const { error: movErr } = await supabase.from('inventory_movements').insert([{
         variant_id: variantId,
-        movement_type: quantityChange >= 0 ? 'purchase_receipt' : 'inventory_adjustment',
-        quantity_change: Number(quantityChange),
-        quantity_after: newQty,
+        movement_type: delta >= 0 ? (movementType || 'purchase_receipt') : (movementType || 'inventory_adjustment'),
+        quantity_change: delta,
+        quantity_after: updatedQty,
         notes: notes || 'Admin inventory adjustment',
         created_at: new Date().toISOString(),
       }]);
+      if (movErr) {
+        throw new Error(`Inventory movement audit insert error: ${movErr.message}`);
+      }
 
-      return res.status(200).json({ success: true, message: 'Stock updated.', newQuantity: newQty });
+      return res.status(200).json({ success: true, message: 'Stock updated.', newQuantity: updatedQty });
     }
 
     if (action === 'create_order') {
@@ -328,16 +418,21 @@ export default async function handler(req, res) {
       if (snapshots.length > 0) {
         const lineItems = snapshots.map((s) => ({
           order_id: order.id,
-          product_id: s.productId,
-          variant_name: s.variantName || 'Standard',
-          sku: s.sku || 'SKU-STANDARD',
-          product_title: s.productTitle,
+          product_id_snapshot: s.productId,
+          variant_name_snapshot: s.variantName || 'Standard',
+          sku_snapshot: s.sku || 'SKU-STANDARD',
+          product_title_snapshot: s.productTitle,
+          image_url_snapshot: s.imageUrl || null,
           unit_price: s.unitPrice || 0,
           quantity: s.quantity || 1,
           line_subtotal: s.lineSubtotal || (s.unitPrice * s.quantity),
           created_at: new Date().toISOString(),
         }));
-        await supabase.from('order_items').insert(lineItems);
+        const { error: itemsErr } = await supabase.from('order_items').insert(lineItems);
+        if (itemsErr) {
+          await supabase.from('orders').delete().eq('id', order.id);
+          throw new Error(`Order items insertion error (rolled back): ${itemsErr.message}`);
+        }
       }
 
       return res.status(200).json({ success: true, message: 'Order saved to cloud database.', id: order.id });
@@ -351,7 +446,8 @@ export default async function handler(req, res) {
 
       if (oErr) throw new Error(`Orders fetch error: ${oErr.message}`);
 
-      const { data: dbItems } = await supabase.from('order_items').select('*');
+      const { data: dbItems, error: itemsErr } = await supabase.from('order_items').select('*');
+      if (itemsErr) throw new Error(`Order items fetch error: ${itemsErr.message}`);
 
       const itemsByOrderId = new Map();
       if (dbItems) {
@@ -438,7 +534,8 @@ export default async function handler(req, res) {
       if (updates.adminNotes !== undefined) dbUpdates.admin_notes = updates.adminNotes;
       dbUpdates.updated_at = new Date().toISOString();
 
-      await supabase.from('orders').update(dbUpdates).eq('id', orderId);
+      const { error: updErr } = await supabase.from('orders').update(dbUpdates).eq('id', orderId);
+      if (updErr) throw new Error(`Order update error: ${updErr.message}`);
       return res.status(200).json({ success: true, message: 'Order updated in cloud database.' });
     }
 
@@ -446,8 +543,10 @@ export default async function handler(req, res) {
       const { orderId } = req.body || {};
       if (!orderId) return res.status(400).json({ success: false, message: 'Missing orderId' });
 
-      await supabase.from('order_items').delete().eq('order_id', orderId);
-      await supabase.from('orders').delete().eq('id', orderId);
+      const { error: delItemsErr } = await supabase.from('order_items').delete().eq('order_id', orderId);
+      if (delItemsErr) throw new Error(`Order items delete error: ${delItemsErr.message}`);
+      const { error: delOrdErr } = await supabase.from('orders').delete().eq('id', orderId);
+      if (delOrdErr) throw new Error(`Order delete error: ${delOrdErr.message}`);
       return res.status(200).json({ success: true, message: 'Order permanently deleted from cloud database.' });
     }
 
@@ -457,26 +556,208 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, coupons });
     }
 
+    if (action === 'get_coupon_redemptions') {
+      const { data: redemptions, error } = await supabase
+        .from('coupon_redemptions')
+        .select('*')
+        .order('redeemed_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      return res.status(200).json({ success: true, redemptions: redemptions || [] });
+    }
+
+    if (action === 'validate_coupon') {
+      const { code, subtotal, customerEmail } = req.body || {};
+      const formatted = String(code || '').trim().toUpperCase();
+      if (!formatted) {
+        return res.status(200).json({ success: true, valid: false, message: 'Coupon code is required.', discountAmount: 0 });
+      }
+
+      const { data: couponRow, error: fetchErr } = await supabase
+        .from('coupons')
+        .select('*')
+        .eq('code', formatted)
+        .maybeSingle();
+
+      if (fetchErr) throw new Error(fetchErr.message);
+      if (!couponRow) {
+        return res.status(200).json({ success: true, valid: false, message: 'Invalid coupon code.', discountAmount: 0 });
+      }
+      if (couponRow.is_active === false) {
+        return res.status(200).json({ success: true, valid: false, message: 'This coupon is currently inactive.', discountAmount: 0 });
+      }
+      const exp = couponRow.expiry_date || couponRow.end_date;
+      if (exp && new Date(exp).getTime() < Date.now()) {
+        return res.status(200).json({ success: true, valid: false, message: 'This coupon has expired.', discountAmount: 0 });
+      }
+      const minOrder = Number(couponRow.min_order_value) || 0;
+      const orderSubtotal = Number(subtotal) || 0;
+      if (orderSubtotal < minOrder) {
+        return res.status(200).json({
+          success: true,
+          valid: false,
+          message: `Minimum order value of ₹${minOrder.toLocaleString('en-IN')} required.`,
+          discountAmount: 0,
+        });
+      }
+      const maxRedemptions = Number(couponRow.max_redemptions) || 0;
+      const redemptionCount = Number(couponRow.redemption_count ?? couponRow.current_redemptions) || 0;
+      if (maxRedemptions > 0 && redemptionCount >= maxRedemptions) {
+        return res.status(200).json({ success: true, valid: false, message: 'This coupon has reached its maximum redemptions limit.', discountAmount: 0 });
+      }
+
+      const maxPerCust = Number(couponRow.max_per_customer) || 1;
+      if (customerEmail && maxPerCust > 0) {
+        const { count: custCount } = await supabase
+          .from('coupon_redemptions')
+          .select('id', { count: 'exact', head: true })
+          .eq('coupon_id', couponRow.id)
+          .eq('customer_email', String(customerEmail).trim().toLowerCase());
+        if ((custCount || 0) >= maxPerCust) {
+          return res.status(200).json({
+            success: true,
+            valid: false,
+            message: 'You have already reached the redemption limit for this promotion.',
+            discountAmount: 0,
+          });
+        }
+      }
+
+      const dType = couponRow.discount_type || 'percentage';
+      const dVal = Number(couponRow.discount_value) || 0;
+      const cap = Number(couponRow.max_discount_cap) || 0;
+      let discountAmount = 0;
+      if (dType === 'percentage') {
+        discountAmount = Math.round((orderSubtotal * dVal) / 100);
+        if (cap > 0 && discountAmount > cap) discountAmount = cap;
+      } else {
+        discountAmount = Math.min(dVal, orderSubtotal);
+      }
+
+      return res.status(200).json({
+        success: true,
+        valid: true,
+        message: `Coupon "${couponRow.code}" applied successfully! You saved ₹${discountAmount.toLocaleString('en-IN')}`,
+        discountAmount,
+        coupon: couponRow,
+      });
+    }
+
     if (action === 'save_coupon') {
       const { coupon } = req.body || {};
       if (!coupon || !coupon.code) return res.status(400).json({ success: false, message: 'Invalid coupon' });
 
-      const { error } = await supabase.from('coupons').upsert([{
-        id: coupon.id || `coup-${coupon.code.toLowerCase()}`,
+      const couponPayload = {
         code: coupon.code.toUpperCase(),
         discount_type: coupon.discountType || 'percentage',
         discount_value: Number(coupon.discountValue) || 10,
         min_order_value: Number(coupon.minOrderValue) || 0,
         max_discount_cap: Number(coupon.maxDiscountCap) || 5000,
         start_date: coupon.startDate || new Date().toISOString(),
-        end_date: coupon.expiryDate || null,
+        expiry_date: coupon.expiryDate || null,
         max_redemptions: Number(coupon.maxRedemptions) || 100,
-        current_redemptions: Number(coupon.redemptionCount) || 0,
+        redemption_count: Number(coupon.redemptionCount) || 0,
+        max_per_customer: Number(coupon.maxPerCustomer) || 1,
         is_active: coupon.isActive !== false,
-        created_at: coupon.createdAt || new Date().toISOString(),
-      }]);
+        updated_at: new Date().toISOString(),
+      };
+      if (UUID_REGEX.test(String(coupon.id || ''))) {
+        couponPayload.id = coupon.id;
+      }
+
+      const { data: savedCoupon, error } = await supabase
+        .from('coupons')
+        .upsert([couponPayload], { onConflict: 'code' })
+        .select('*')
+        .single();
       if (error) throw new Error(error.message);
-      return res.status(200).json({ success: true, message: 'Coupon saved in cloud database.' });
+      return res.status(200).json({ success: true, message: 'Coupon saved in cloud database.', coupon: savedCoupon });
+    }
+
+    if (action === 'redeem_coupon') {
+      const { couponId, orderId, customerEmail, discountApplied } = req.body || {};
+      if (!couponId || !orderId || !customerEmail) {
+        return res.status(400).json({ success: false, message: 'Missing redemption fields.' });
+      }
+
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc('redeem_coupon_atomic', {
+        p_coupon_id: couponId,
+        p_order_id: orderId,
+        p_customer_email: String(customerEmail).toLowerCase(),
+        p_discount_applied: Number(discountApplied) || 0,
+      });
+
+      if (!rpcErr && rpcRes) {
+        if (rpcRes.success === false) {
+          return res.status(409).json({ success: false, message: rpcRes.message || 'Redemption rejected.' });
+        }
+        return res.status(200).json({ success: true, redemptionCount: rpcRes.redemptionCount });
+      }
+
+      // Atomic conditional update fallback if migration 20261201000006 is not applied yet
+      const { data: couponRow, error: fetchErr } = await supabase
+        .from('coupons')
+        .select('*')
+        .eq('id', couponId)
+        .single();
+      if (fetchErr || !couponRow) {
+        return res.status(404).json({ success: false, message: 'Coupon not found in database.' });
+      }
+      const prevCount = Number(couponRow.redemption_count) || 0;
+      if (couponRow.max_redemptions && prevCount >= couponRow.max_redemptions) {
+        return res.status(409).json({ success: false, message: 'Coupon global redemption limit reached.' });
+      }
+      const { count: custCount } = await supabase
+        .from('coupon_redemptions')
+        .select('id', { count: 'exact', head: true })
+        .eq('coupon_id', couponId)
+        .eq('customer_email', String(customerEmail).toLowerCase());
+      if (couponRow.max_per_customer && (custCount || 0) >= couponRow.max_per_customer) {
+        return res.status(409).json({ success: false, message: 'Per-customer coupon limit reached.' });
+      }
+
+      const { data: updRow, error: updErr } = await supabase
+        .from('coupons')
+        .update({ redemption_count: prevCount + 1 })
+        .eq('id', couponId)
+        .eq('redemption_count', prevCount)
+        .select('redemption_count')
+        .maybeSingle();
+      if (updErr) throw new Error(`Redemption count update failed: ${updErr.message}`);
+      if (!updRow) return res.status(409).json({ success: false, message: 'Concurrent coupon redemption; retry.' });
+
+      const { error: redErr } = await supabase.from('coupon_redemptions').insert([{
+        coupon_id: couponId,
+        order_id: orderId,
+        customer_email: String(customerEmail).toLowerCase(),
+        discount_applied: Number(discountApplied) || 0,
+      }]);
+      if (redErr) throw new Error(`Redemption insert failed: ${redErr.message}`);
+
+      return res.status(200).json({ success: true, redemptionCount: updRow.redemption_count });
+    }
+
+    if (action === 'get_campaign') {
+      const pub = supabase.storage.from('product-images').getPublicUrl('festive-campaign-config.json').data.publicUrl;
+      const resp = await fetch(`${pub}?t=${Date.now()}`);
+      if (resp.ok) {
+        const campaign = await resp.json();
+        return res.status(200).json({ success: true, campaign });
+      }
+      return res.status(200).json({ success: true, campaign: null });
+    }
+
+    if (action === 'save_campaign') {
+      const { campaign } = req.body || {};
+      if (!campaign || typeof campaign !== 'object') {
+        return res.status(400).json({ success: false, message: 'Invalid campaign config.' });
+      }
+      const buffer = Buffer.from(JSON.stringify(campaign, null, 2));
+      const { error } = await supabase.storage.from('product-images').upload('festive-campaign-config.json', buffer, {
+        contentType: 'application/json',
+        upsert: true,
+      });
+      if (error) throw new Error(`Campaign sync failed: ${error.message}`);
+      return res.status(200).json({ success: true, message: 'Campaign configuration synced.' });
     }
 
     if (action === 'delete_coupon') {

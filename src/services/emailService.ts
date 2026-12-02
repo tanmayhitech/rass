@@ -1,4 +1,5 @@
 import { Order } from '../types';
+import { authService } from './authService';
 
 export interface EmailSendResult {
   success: boolean;
@@ -12,24 +13,17 @@ export interface SendEmailParams {
   subject: string;
   html: string;
   from?: string;
+  orderId?: string;
 }
 
 class EmailService {
-  private resendApiKey: string = 
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_RESEND_API_KEY) || 
-    (typeof globalThis !== 'undefined' && (globalThis as any).process?.env?.VITE_RESEND_API_KEY) || '';
-  
-  private defaultSender: string = 
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_RESEND_FROM_EMAIL) || 
-    (typeof globalThis !== 'undefined' && (globalThis as any).process?.env?.VITE_RESEND_FROM_EMAIL) || 
-    'Rass by Riddhima <onboarding@resend.dev>';
+  private defaultSender: string = 'Rass by Riddhima <onboarding@resend.dev>';
   private supportEmail: string = 'Rassbyridhima@gmail.com';
   private sandboxOwnerEmail: string = 'rassbyridhima1@gmail.com';
 
   /**
-   * Dispatches email via local Vite proxy (/api/resend/emails) or direct Resend fallback.
-   * In sandbox mode (onboarding@resend.dev), routes testing emails to the registered
-   * account owner (rassbyridhima1@gmail.com).
+   * Dispatches transactional email strictly through the server endpoint (/api/send-email)
+   * so Resend API keys remain server-only.
    */
   public async sendEmail(params: SendEmailParams): Promise<EmailSendResult> {
     const rawRecipients = Array.isArray(params.to) ? params.to : [params.to];
@@ -49,54 +43,27 @@ class EmailService {
       to: targetRecipients,
       subject: targetSubject,
       html: params.html,
+      ...(params.orderId ? { orderId: params.orderId } : {}),
     };
 
-    // 1. Try local Vite proxy endpoint first
     try {
-      const proxyRes = await fetch('/api/resend/emails', {
+      const headers = await authService.getAuthHeaders();
+      const serverRes = await fetch('/api/send-email', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.resendApiKey}`,
-        },
+        headers,
         body: JSON.stringify(payload),
       });
 
-      if (proxyRes.ok) {
-        const data = await proxyRes.json();
+      if (serverRes.ok) {
+        const data = await serverRes.json();
         console.log(`[EmailService] Email sent (ID: ${data.id}) to:`, targetRecipients);
         return { success: true, id: data.id, recipient: targetRecipients.join(', ') };
       }
 
-      const errorData = await proxyRes.json().catch(() => ({}));
-      const errorMsg = errorData.message || `HTTP ${proxyRes.status}`;
-      console.warn(`[EmailService] Proxy warning (${errorMsg}). Trying direct fallback...`);
+      const errorData = await serverRes.json().catch(() => ({}));
+      return { success: false, error: errorData.message || `HTTP ${serverRes.status}` };
     } catch (err: any) {
-      console.warn('[EmailService] Local proxy unreachable, trying direct fallback:', err.message);
-    }
-
-    // 2. Direct Resend API fallback
-    try {
-      const directRes = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.resendApiKey}`,
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await directRes.json();
-      if (!directRes.ok) {
-        console.warn('[EmailService] Resend API error:', data);
-        return { success: false, error: data.message || 'Failed to dispatch email' };
-      }
-
-      console.log(`[EmailService] Direct email sent (ID: ${data.id}) to:`, targetRecipients);
-      return { success: true, id: data.id, recipient: targetRecipients.join(', ') };
-    } catch (err: any) {
-      console.error('[EmailService] Failed to send email via Resend:', err);
-      return { success: false, error: err.message };
+      return { success: false, error: err?.message || 'Email server unreachable' };
     }
   }
 
@@ -286,6 +253,7 @@ class EmailService {
       to: order.email,
       subject: `Order Confirmation #${order.id} — Rass by Riddhima`,
       html,
+      orderId: order.id,
     });
   }
 

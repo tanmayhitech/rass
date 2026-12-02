@@ -1,20 +1,21 @@
 import { createClient } from '@supabase/supabase-js';
+import { requireAdmin } from './_auth.js';
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
 
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB limit
+const ALLOWED_TYPES = new Map([
+  ['image/webp', 'webp'],
+  ['image/png', 'png'],
+  ['image/jpeg', 'jpeg'],
+  ['image/jpg', 'jpeg'],
+  ['image/gif', 'gif'],
+]);
+
 const supabase = createClient(supabaseUrl, serviceKey);
 
 export default async function handler(req, res) {
-  // CORS configuration
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization'
-  );
-
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
@@ -23,10 +24,13 @@ export default async function handler(req, res) {
     return res.status(405).json({ success: false, message: 'Method Not Allowed' });
   }
 
+  const adminUser = await requireAdmin(req, res, supabase);
+  if (!adminUser) return;
+
   try {
     const { image, filename: requestedName, folder = 'uploads' } = req.body || {};
 
-    if (!image) {
+    if (!image || typeof image !== 'string') {
       return res.status(400).json({ success: false, message: 'No image data provided' });
     }
 
@@ -36,25 +40,32 @@ export default async function handler(req, res) {
 
     if (image.startsWith('data:')) {
       const match = image.match(/^data:([^;]+);base64,(.+)$/);
-      if (match) {
-        contentType = match[1];
-        buffer = Buffer.from(match[2], 'base64');
-        if (contentType.includes('png')) ext = 'png';
-        else if (contentType.includes('jpeg') || contentType.includes('jpg')) ext = 'jpeg';
-        else if (contentType.includes('webp')) ext = 'webp';
-        else if (contentType.includes('gif')) ext = 'gif';
-      } else {
+      if (!match) {
         return res.status(400).json({ success: false, message: 'Invalid data URL format' });
       }
+      contentType = match[1].toLowerCase();
+      if (!ALLOWED_TYPES.has(contentType)) {
+        return res.status(400).json({ success: false, message: `Unsupported image type: ${contentType}` });
+      }
+      ext = ALLOWED_TYPES.get(contentType);
+      buffer = Buffer.from(match[2], 'base64');
     } else {
       buffer = Buffer.from(image, 'base64');
     }
 
+    if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+      return res.status(413).json({
+        success: false,
+        message: `Image exceeds maximum upload size of ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
+      });
+    }
+
+    const safeFolder = String(folder).replace(/[^a-zA-Z0-9_-]/g, '') || 'uploads';
     const uniqueId = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
     const cleanPrefix = (requestedName || 'media').replace(/[^a-zA-Z0-9_-]/g, '-').substring(0, 30);
-    const finalFilename = `${folder}/${cleanPrefix}-${uniqueId}.${ext}`;
+    const finalFilename = `${safeFolder}/${cleanPrefix}-${uniqueId}.${ext}`;
 
-    const { data, error } = await supabase.storage.from('product-images').upload(finalFilename, buffer, {
+    const { error } = await supabase.storage.from('product-images').upload(finalFilename, buffer, {
       contentType,
       upsert: true,
     });

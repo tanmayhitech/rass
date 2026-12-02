@@ -254,7 +254,7 @@ export interface DatabaseFeatureTestResult {
   id: string;
   featureName: string;
   category: 'schema' | 'catalog' | 'inventory' | 'promotions' | 'security' | 'rpc';
-  status: 'passed' | 'failed' | 'running';
+  status: 'passed' | 'failed' | 'unverified' | 'running';
   latencyMs?: number;
   details: string;
   error?: string;

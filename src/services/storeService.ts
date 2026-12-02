@@ -1,4 +1,5 @@
 import { broadcastCatalogChange } from './realtimeSync';
+import { authService } from './authService';
 import { 
   Product, 
   ProductVariant, 
@@ -1173,58 +1174,69 @@ class StoreService {
    * Bi-directional synchronization with remote Supabase PostgreSQL catalog
    */
   public async syncWithSupabase(): Promise<void> {
-    try {
-      // 1. Primary: Pull authoritative catalog via serverless API (service-role backed)
-      if (typeof window !== 'undefined' && window.location?.host) {
-        try {
-          const resp = await fetch('/api/catalog', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'get_catalog' }),
-          });
-          if (resp.ok) {
-            const result = await resp.json();
-            if (result.success && Array.isArray(result.products) && result.products.length > 0) {
-              const remoteProducts = result.products as Product[];
-              const remoteVariants = (result.variants || []) as ProductVariant[];
+    // 1. Primary: Pull authoritative catalog via serverless API (service-role backed)
+    let apiUnavailableForLocalDev = false;
+    if (typeof window !== 'undefined' && window.location?.host) {
+      const resp = await fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'get_catalog' }),
+      });
 
-              const validProducts = remoteProducts.filter(
-                (p) => !DEPRECATED_LEGACY_IDS.has(p.id) && !p.id.startsWith('rass-seed-')
-              );
-
-              this.products = validProducts.map((p) => {
-                const canonical = PRODUCTS.find((cp) => cp.id === p.id);
-                if (canonical) {
-                  return {
-                    ...canonical,
-                    ...p,
-                    image: p.image && !p.image.includes('scarlet-bee-necklace') ? p.image : canonical.image,
-                    cleanImage: p.cleanImage && !p.cleanImage.includes('scarlet-bee-necklace') ? p.cleanImage : canonical.cleanImage,
-                    category: canonical.category,
-                    categoryDisplay: canonical.categoryDisplay,
-                  };
-                }
-                return p;
-              });
-
-              if (remoteVariants.length > 0) {
-                this.variants = remoteVariants;
-              }
-
-              this.saveState();
-              this.notifyListeners();
-              return;
-            }
-          }
-        } catch (apiErr) {
-          console.warn('[StoreService] Serverless catalog sync error, falling back to direct query:', apiErr);
+      if (resp.status === 404) {
+        apiUnavailableForLocalDev = true;
+      } else {
+        if (!resp.ok) {
+          throw new Error(`Catalog sync failed (HTTP ${resp.status})`);
         }
-      }
+        const result = await resp.json();
+        if (!result.success || !Array.isArray(result.products)) {
+          throw new Error(result.message || 'Catalog sync returned invalid payload');
+        }
+        if (result.products.length > 0) {
+          const remoteProducts = result.products as Product[];
+          const remoteVariants = (result.variants || []) as ProductVariant[];
 
-      // 2. Direct Supabase query fallback
-      if (!isSupabaseConfigured) return;
-      const { data: remoteProducts, error } = await supabase.from('products').select('*');
-      if (error || !remoteProducts || !remoteProducts.length) return;
+          const validProducts = remoteProducts.filter(
+            (p) => !DEPRECATED_LEGACY_IDS.has(p.id) && !p.id.startsWith('rass-seed-')
+          );
+
+          this.products = validProducts.map((p) => {
+            const canonical = PRODUCTS.find((cp) => cp.id === p.id);
+            if (canonical) {
+              return {
+                ...canonical,
+                ...p,
+                image: p.image && !p.image.includes('scarlet-bee-necklace') ? p.image : canonical.image,
+                cleanImage: p.cleanImage && !p.cleanImage.includes('scarlet-bee-necklace') ? p.cleanImage : canonical.cleanImage,
+                category: canonical.category,
+                categoryDisplay: canonical.categoryDisplay,
+              };
+            }
+            return p;
+          });
+
+          if (remoteVariants.length > 0) {
+            this.variants = remoteVariants;
+          }
+
+          this.saveState();
+          this.notifyListeners();
+        }
+        return;
+      }
+    }
+
+    // 2. Direct Supabase query fallback (e.g. local Vite dev without /api/catalog)
+    if (!isSupabaseConfigured) {
+      if (!apiUnavailableForLocalDev) throw new Error('Supabase is not configured');
+      return;
+    }
+    const { data: remoteProducts, error } = await supabase.from('products').select('*');
+    if (error) {
+      throw new Error(`Supabase catalog sync failed: ${error.message}`);
+    }
+    if (!remoteProducts || !remoteProducts.length) return;
 
       const { data: remoteImages } = await supabase.from('product_images').select('*').eq('is_primary', true);
       const imageMap = new Map<string, { image_url: string; clean_image_url?: string }>();
@@ -1234,8 +1246,10 @@ class StoreService {
         }
       }
 
-      const { data: remoteVariants } = await supabase.from('product_variants').select('*');
-      const { data: remoteInventory } = await supabase.from('inventory_items').select('*');
+      const { data: remoteVariants, error: varErr } = await supabase.from('product_variants').select('*');
+      if (varErr) throw new Error(`Variants sync failed: ${varErr.message}`);
+      const { data: remoteInventory, error: invErr } = await supabase.from('inventory_items').select('*');
+      if (invErr) throw new Error(`Inventory sync failed: ${invErr.message}`);
 
       const invMap = new Map<string, number>();
       if (remoteInventory) {
@@ -1250,7 +1264,7 @@ class StoreService {
           if (!variantMap.has(v.product_id)) {
             variantMap.set(v.product_id, []);
           }
-          const stock = invMap.get(v.id) ?? 10;
+          const stock = invMap.get(v.id) ?? 0;
           variantMap.get(v.product_id)!.push({
             id: v.id,
             productId: v.product_id,
@@ -1275,7 +1289,7 @@ class StoreService {
         const attachedVariants = variantMap.get(remote.id) || [];
         const totalStock = attachedVariants.length > 0
           ? attachedVariants.reduce((sum, v) => sum + v.stockQuantity, 0)
-          : (remote.base_price > 0 ? 10 : 0);
+          : 0;
 
         const existingIdx = this.products.findIndex((p) => p.id === remote.id);
         if (existingIdx !== -1) {
@@ -1353,9 +1367,6 @@ class StoreService {
         this.saveState();
         this.notifyListeners();
       }
-    } catch (err) {
-      console.warn('[StoreService] Cloud product synchronization failed:', err);
-    }
   }
 
   public getProductById(id: string): Product | undefined {
@@ -1469,13 +1480,13 @@ class StoreService {
 
     this.saveState();
 
-    // Asynchronously synchronize new product to Supabase Cloud Database & Broadcast Live
     if (typeof window !== 'undefined' && window.location?.host) {
       (async () => {
         try {
+          const headers = await authService.getAuthHeaders();
           const apiResp = await fetch('/api/catalog', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify({
               action: 'create_product',
               product: newProduct,
@@ -1519,16 +1530,24 @@ class StoreService {
     this.saveState();
 
     if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update_product',
-          product: updated,
-        }),
-      }).then(() => broadcastCatalogChange()).catch((err) => {
-        console.warn('[StoreService] Cloud product update deferred:', err);
-      });
+      authService.getAuthHeaders().then((headers) =>
+        fetch('/api/catalog', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            action: 'update_product',
+            product: updated,
+          }),
+        })
+      )
+        .then(async (resp) => {
+          const json = await resp.json().catch(() => null);
+          if (!resp.ok || !json?.success) throw new Error(json?.message || `HTTP ${resp.status}`);
+          broadcastCatalogChange();
+        })
+        .catch((err) => {
+          console.warn('[StoreService] Cloud product update deferred:', err);
+        });
     }
 
     this.notifyListeners();
@@ -1537,11 +1556,13 @@ class StoreService {
 
   public setProductStatus(id: string, status: ProductStatus): Product {
     if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'update_status', productId: id, status }),
-      }).catch((err) => {
+      authService.getAuthHeaders().then((headers) =>
+        fetch('/api/catalog', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ action: 'update_status', productId: id, status }),
+        })
+      ).catch((err) => {
         console.warn('[StoreService] Cloud status sync deferred:', err);
       });
     }
@@ -1588,13 +1609,21 @@ class StoreService {
 
     // Asynchronously delete from Supabase via serverless API & Broadcast Live
     if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete_product', productId: id }),
-      }).then(() => broadcastCatalogChange()).catch((err) => {
-        console.warn('[StoreService] Cloud delete sync deferred:', err);
-      });
+      authService.getAuthHeaders().then((headers) =>
+        fetch('/api/catalog', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ action: 'delete_product', productId: id }),
+        })
+      )
+        .then(async (resp) => {
+          const json = await resp.json().catch(() => null);
+          if (!resp.ok || !json?.success) throw new Error(json?.message || `HTTP ${resp.status}`);
+          broadcastCatalogChange();
+        })
+        .catch((err) => {
+          console.warn('[StoreService] Cloud delete sync deferred:', err);
+        });
     }
     this.notifyListeners();
 
@@ -1629,6 +1658,7 @@ class StoreService {
     notes: string;
     referenceId?: string;
     createdBy?: string;
+    onSyncError?: (message: string) => void;
   }): { variant: ProductVariant; movement: InventoryMovement } {
     const vIndex = this.variants.findIndex((v) => v.id === params.variantId);
     if (vIndex === -1) {
@@ -1636,11 +1666,12 @@ class StoreService {
     }
 
     const variant = this.variants[vIndex];
-    const newQuantity = variant.stockQuantity + params.quantityChange;
+    const previousQuantity = variant.stockQuantity;
+    const newQuantity = previousQuantity + params.quantityChange;
 
     if (newQuantity < 0) {
       throw new Error(
-        `Negative inventory prevented. Cannot deduct ${Math.abs(params.quantityChange)} units from available stock of ${variant.stockQuantity}.`
+        `Negative inventory prevented. Cannot deduct ${Math.abs(params.quantityChange)} units from available stock of ${previousQuantity}.`
       );
     }
 
@@ -1649,6 +1680,8 @@ class StoreService {
 
     // Update parent product total stock and inStock status
     const product = this.products.find((p) => p.id === variant.productId);
+    const previousProductStock = product?.stockCount;
+    const previousProductInStock = product?.inStock;
     if (product) {
       const allProductVariants = this.variants.filter((v) => v.productId === product.id);
       const totalStock = allProductVariants.reduce((sum, v) => sum + v.stockQuantity, 0);
@@ -1676,20 +1709,47 @@ class StoreService {
     this.movements.unshift(movement);
     this.saveState();
 
-    // Asynchronously push stock adjustment to Supabase via serverless API & Broadcast Live
+    // Sync stock adjustment to cloud; roll back local optimistic state if cloud rejects
     if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'adjust_stock',
-          variantId: params.variantId,
-          quantityChange: params.quantityChange,
-          notes: params.notes,
-        }),
-      }).then(() => broadcastCatalogChange()).catch((err) => {
-        console.warn('[StoreService] Cloud stock sync deferred:', err);
-      });
+      authService.getAuthHeaders().then((headers) =>
+        fetch('/api/catalog', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            action: 'adjust_stock',
+            variantId: params.variantId,
+            quantityChange: params.quantityChange,
+            movementType: params.movementType,
+            orderId: params.referenceId,
+            notes: params.notes,
+          }),
+        })
+      )
+        .then(async (resp) => {
+          if (resp.status === 404) return;
+          const json = await resp.json().catch(() => null);
+          if (!resp.ok || !json?.success) {
+            throw new Error(json?.message || `HTTP ${resp.status}`);
+          }
+          broadcastCatalogChange();
+        })
+        .catch((err: any) => {
+          // Restore previous local state on cloud rejection
+          const idx = this.variants.findIndex((v) => v.id === params.variantId);
+          if (idx !== -1) {
+            this.variants[idx].stockQuantity = previousQuantity;
+          }
+          if (product) {
+            product.stockCount = previousProductStock;
+            product.inStock = Boolean(previousProductInStock);
+          }
+          this.movements = this.movements.filter((m) => m.id !== movement.id);
+          this.saveState();
+          this.notifyListeners();
+          const errMsg = err?.message || 'Cloud stock update rejected';
+          console.error('[StoreService] Cloud stock sync rejected & rolled back:', errMsg);
+          params.onSyncError?.(errMsg);
+        });
     }
 
     this.notifyListeners();

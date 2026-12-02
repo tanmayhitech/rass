@@ -3,21 +3,10 @@ import { AdminUser } from '../types';
 
 const ADMIN_STORAGE_KEY = 'rass_admin_session';
 
-// Master administrator fallback credentials
-const MASTER_ADMIN_CREDENTIALS = [
-  {
-    email: 'admin@rassbyriddhima.com',
-    password: 'RassAdmin2026!',
-    name: 'Riddhima Singhania (Head of Design)',
-    role: 'superadmin' as const,
-  },
-  {
-    email: 'rass.admin.riddhima@gmail.com',
-    password: 'RassAdmin2026!',
-    name: 'Rass Operations Lead',
-    role: 'admin' as const,
-  }
-];
+const ALLOWED_ADMIN_EMAILS = new Set([
+  'admin@rassbyriddhima.com',
+  'rass.admin.riddhima@gmail.com',
+]);
 
 type AuthChangeListener = (user: AdminUser | null) => void;
 
@@ -49,10 +38,15 @@ class AuthService {
     try {
       supabase.auth.onAuthStateChange(async (event, session) => {
         if (event === 'SIGNED_IN' && session?.user) {
+          const email = String(session.user.email || '').toLowerCase();
+          const appRole = String(session.user.app_metadata?.role || '').toLowerCase();
+          if (appRole !== 'admin' && appRole !== 'superadmin' && !ALLOWED_ADMIN_EMAILS.has(email)) {
+            return;
+          }
           const user: AdminUser = {
             id: session.user.id,
             email: session.user.email || 'admin@rassbyriddhima.com',
-            role: (session.user.user_metadata?.role as any) || 'admin',
+            role: appRole === 'superadmin' ? 'superadmin' : 'admin',
             name: session.user.user_metadata?.full_name || 'Verified Administrator',
             authProvider: 'supabase',
             lastLogin: new Date().toISOString(),
@@ -117,11 +111,26 @@ class AuthService {
     return this.currentUser;
   }
 
+  public async getAccessToken(): Promise<string | null> {
+    if (!isSupabaseConfigured) return null;
+    try {
+      const { data } = await supabase.auth.getSession();
+      return data?.session?.access_token || null;
+    } catch {
+      return null;
+    }
+  }
+
+  public async getAuthHeaders(): Promise<Record<string, string>> {
+    const token = await this.getAccessToken();
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  }
+
   /**
-   * Primary Admin Sign In
-   * Supports:
-   * 1. Supabase Auth (live cloud identity)
-   * 2. Master Administrative Credentials (failsafe boutique access)
+   * Primary Admin Sign In via Supabase Auth (verified JWT + role claim/allowlist)
    */
   public async signIn(emailInput: string, passwordInput: string): Promise<{ success: boolean; user?: AdminUser; error?: string }> {
     const email = emailInput.trim().toLowerCase();
@@ -131,62 +140,50 @@ class AuthService {
       return { success: false, error: 'Please enter both an administrative email and password.' };
     }
 
-    // Step 1: Attempt Supabase Auth if configured
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-
-        if (!error && data?.user) {
-          const user: AdminUser = {
-            id: data.user.id,
-            email: data.user.email || email,
-            role: (data.user.user_metadata?.role as any) || 'admin',
-            name: data.user.user_metadata?.full_name || 'Verified Administrator',
-            authProvider: 'supabase',
-            lastLogin: new Date().toISOString(),
-          };
-          this.currentUser = user;
-          this.persistSession(user);
-          this.notifyListeners();
-          return { success: true, user };
-        }
-
-        // If email confirmation is pending in Supabase, check master credentials fallback
-        if (error?.message && error.message.toLowerCase().includes('email not confirmed')) {
-          console.warn('Supabase auth: Email not confirmed yet, checking master credentials...');
-        }
-      } catch (err: any) {
-        console.warn('Supabase auth signIn error:', err?.message);
-      }
+    if (!isSupabaseConfigured) {
+      return { success: false, error: 'Authentication service is not configured.' };
     }
 
-    // Step 2: Check Master Admin Credentials
-    const matchedMaster = MASTER_ADMIN_CREDENTIALS.find(
-      (c) => c.email.toLowerCase() === email && c.password === password
-    );
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
 
-    if (matchedMaster) {
+      if (error || !data?.user) {
+        return {
+          success: false,
+          error: error?.message || 'Invalid administrative credentials. Access restricted to authorized personnel.',
+        };
+      }
+
+      const roleClaim = String(data.user.app_metadata?.role || '').toLowerCase();
+      if (roleClaim !== 'admin' && roleClaim !== 'superadmin' && !ALLOWED_ADMIN_EMAILS.has(email)) {
+        await supabase.auth.signOut().catch(() => {});
+        return {
+          success: false,
+          error: 'Account does not have administrator privileges.',
+        };
+      }
+
       const user: AdminUser = {
-        id: `master-${matchedMaster.role}`,
-        email: matchedMaster.email,
-        role: matchedMaster.role,
-        name: matchedMaster.name,
-        authProvider: 'master_credential',
+        id: data.user.id,
+        email: data.user.email || email,
+        role: roleClaim === 'superadmin' ? 'superadmin' : 'admin',
+        name: data.user.user_metadata?.full_name || 'Verified Administrator',
+        authProvider: 'supabase',
         lastLogin: new Date().toISOString(),
       };
       this.currentUser = user;
       this.persistSession(user);
       this.notifyListeners();
       return { success: true, user };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Unable to reach authentication server.',
+      };
     }
-
-    return { 
-      success: false, 
-      error: 'Invalid administrative credentials. Access restricted to authorized personnel.' 
-    };
   }
 
   /**

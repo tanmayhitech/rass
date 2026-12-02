@@ -81,6 +81,7 @@ import { PDFService } from '../services/pdfService';
 import { DatabaseDiagnosticsModal } from './DatabaseDiagnosticsModal';
 import { AdminHomeMediaManager } from './AdminHomeMediaManager';
 import { emailService } from '../services/emailService';
+import { subscribeRealtimeStatus, reconnectRealtime, RealtimeConnectionStatus } from '../services/realtimeSync';
 import { ImageService, ImageOptimizationResult } from '../services/imageService';
 import { WelcomeOfferModal } from './WelcomeOfferModal';
 import { uploadImageToCloud } from '../services/imageUploadService';
@@ -225,6 +226,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeConnectionStatus>('idle');
 
   const loadLocalData = () => {
     setProducts(storeService.getProducts(true));
@@ -238,19 +240,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setCategoryPerf(AnalyticsService.getCategoryPerformance());
   };
 
-  const refreshAllData = async (forceCloud = true) => {
+  const refreshAllData = async (forceCloud = true, notifyResult = false) => {
     loadLocalData();
     if (forceCloud) {
       setIsSyncingCloud(true);
       try {
-        await Promise.allSettled([
+        const labels = ['Products', 'Orders', 'Coupons'];
+        const results = await Promise.allSettled([
           storeService.syncWithSupabase(),
           orderService.syncWithSupabase(),
           couponService.syncWithSupabase(),
         ]);
         loadLocalData();
-      } catch (e) {
+        const failed = results
+          .map((r, i) => (r.status === 'rejected' ? labels[i] : null))
+          .filter(Boolean) as string[];
+        if (notifyResult) {
+          if (failed.length === 0) {
+            showNotification('Live store & cloud data refreshed');
+          } else {
+            showNotification(`Sync failed for: ${failed.join(', ')}`, 'error');
+          }
+        }
+      } catch (e: any) {
         console.error('Error syncing cloud data:', e);
+        if (notifyResult) {
+          showNotification(e?.message || 'Cloud sync failed', 'error');
+        }
       } finally {
         setIsSyncingCloud(false);
       }
@@ -271,11 +287,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const unsubCoupon = couponService.subscribe(() => {
       loadLocalData();
     });
+    const unsubRealtime = subscribeRealtimeStatus((status) => {
+      setRealtimeStatus(status);
+    });
 
     return () => {
       unsubStore();
       unsubOrder();
       unsubCoupon();
+      unsubRealtime();
     };
   }, []);
 
@@ -573,9 +593,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         movementType: step > 0 ? 'purchase_receipt' : 'manual_adjustment',
         notes: step > 0 ? 'Quick stock increment (+1)' : 'Quick stock decrement (-1)',
         createdBy: 'admin@rassbyriddhima.com',
+        onSyncError: (msg) => showNotification(`Stock update reverted: ${msg}`, 'error'),
       });
       showNotification(`Stock for ${variant.sku}: ${variant.stockQuantity + step} units`);
-      refreshAllData();
+      loadLocalData();
     } catch (err: any) {
       showNotification(err.message, 'error');
     }
@@ -591,10 +612,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         movementType: quickAdjustUnits >= 0 ? 'purchase_receipt' : 'manual_adjustment',
         notes: quickAdjustReason || 'Batch restock',
         createdBy: 'admin@rassbyriddhima.com',
+        onSyncError: (msg) => showNotification(`Stock update reverted: ${msg}`, 'error'),
       });
       showNotification(`Updated ${quickAdjustVariant.sku}: ${quickAdjustVariant.stockQuantity + quickAdjustUnits} units`);
       setQuickAdjustVariant(null);
-      refreshAllData();
+      loadLocalData();
     } catch (err: any) {
       showNotification(err.message, 'error');
     }
@@ -602,6 +624,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Order Lifecycle
   const handleUpdateOrderStatus = async (orderId: string, status: Order['status']) => {
+    if (status === 'Cancelled') {
+      await handleCancelOrderWithRestock(orderId);
+      return;
+    }
     try {
       showNotification(`Updating order ${orderId} to ${status}...`);
       const updated = await orderService.updateOrderStatus(orderId, status);
@@ -1153,10 +1179,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <span className="text-[10px] text-[#C5A880]">Live & Secure</span>
             </div>
             <button
-              onClick={() => {
-                refreshAllData();
-                showNotification('Store data refreshed');
-              }}
+              onClick={() => refreshAllData(true, true)}
               title="Refresh Data"
               className="p-1.5 rounded text-stone-500 hover:text-[#FAF8F5] transition-colors cursor-pointer"
             >
@@ -1302,10 +1325,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Live Refresh Button */}
             <button
               type="button"
-              onClick={() => {
-                refreshAllData(true);
-                showNotification('Live store & cloud data refreshed');
-              }}
+              onClick={() => refreshAllData(true, true)}
               className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-2xs active:scale-95 ${
                 isDark
                   ? 'border-white/[0.1] bg-white/[0.06] hover:bg-white/[0.12] text-stone-200'
@@ -1423,6 +1443,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
 
               <button
+                onClick={() => {
+                  reconnectRealtime();
+                  refreshAllData(true, true);
+                }}
+                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all shadow-2xs ${
+                  realtimeStatus === 'error'
+                    ? 'text-amber-600 bg-amber-500/10 hover:bg-amber-500/20'
+                    : isDark
+                      ? 'text-stone-300 hover:text-white hover:bg-white/[0.08]'
+                      : 'text-[#77716F] hover:text-[#1E1B18] hover:bg-white'
+                }`}
+                title="Click to reconnect live Realtime sync & refresh"
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    realtimeStatus === 'connected'
+                      ? 'bg-emerald-500'
+                      : realtimeStatus === 'error'
+                        ? 'bg-amber-500'
+                        : 'bg-stone-400 animate-pulse'
+                  }`}
+                />
+                <span>
+                  {realtimeStatus === 'connected'
+                    ? 'Live'
+                    : realtimeStatus === 'error'
+                      ? 'Reconnect'
+                      : 'Syncing'}
+                </span>
+              </button>
+
+              <button
                 onClick={handleSendTestEmail}
                 disabled={isSendingTestMail}
                 className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all shadow-2xs disabled:opacity-40 ${
@@ -1480,14 +1532,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-6">
               
               {/* 1. Store Overview Card */}
-              <div className={`rounded-2xl border shadow-2xs px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+              <div className={`rounded-2xl border shadow-2xs p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-colors ${
                 isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
               }`}>
-                <h2 className={`text-base sm:text-lg font-sans font-bold tracking-tight whitespace-nowrap ${
-                  isDark ? 'text-white' : 'text-[#141210]'
-                }`}>
-                  Store Overview
-                </h2>
+                <div className="flex items-center space-x-3">
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center border shrink-0 ${
+                    isDark ? 'bg-[#1A1918] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                  }`}>
+                    <LayoutDashboard className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className={`text-base sm:text-lg font-sans font-bold tracking-tight whitespace-nowrap ${
+                      isDark ? 'text-white' : 'text-[#141210]'
+                    }`}>
+                      Store Overview
+                    </h2>
+                    <span className={`text-[11px] font-mono ${isDark ? 'text-stone-400' : 'text-[#5C5652]'}`}>
+                      {products.length} designs • {orders.length} orders
+                    </span>
+                  </div>
+                </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button

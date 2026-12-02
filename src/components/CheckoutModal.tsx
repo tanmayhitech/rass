@@ -123,25 +123,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const handleApplyCoupon = async (codeToApply: string) => {
     if (!codeToApply.trim()) return;
-    let res = couponService.validateCoupon({
+    const res = await couponService.validateCouponLive({
       code: codeToApply,
       subtotal,
       customerEmail: formData.email,
     });
-
-    // If not found in cache, attempt immediate cloud sync to fetch latest coupons
-    if (!res.valid) {
-      try {
-        await couponService.syncWithSupabase();
-        res = couponService.validateCoupon({
-          code: codeToApply,
-          subtotal,
-          customerEmail: formData.email,
-        });
-      } catch {
-        // ignore sync error
-      }
-    }
 
     if (res.valid) {
       setAppliedCouponCode(res.coupon?.code || codeToApply.toUpperCase());
@@ -264,6 +250,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       );
       setIsSubmitting(false);
       return;
+    }
+
+    // Re-validate applied coupon against live cloud state right before payment/order creation
+    if (appliedCouponCode) {
+      const liveCouponCheck = await couponService.validateCouponLive({
+        code: appliedCouponCode,
+        subtotal,
+        customerEmail: formData.email,
+      });
+      if (!liveCouponCheck.valid) {
+        setAppliedCouponCode(null);
+        setCouponDiscount(0);
+        setCouponMessage({ text: liveCouponCheck.message, isError: true });
+        alert(`Coupon "${appliedCouponCode}" is no longer valid: ${liveCouponCheck.message}`);
+        setIsSubmitting(false);
+        return;
+      }
     }
 
     // 1. Create authoritative pending order in database awaiting payment
