@@ -434,6 +434,11 @@ class CouponService {
       return { valid: false, message: 'This coupon is currently inactive.', discountAmount: 0 };
     }
 
+    // Check start date
+    if (coupon.startDate && new Date(coupon.startDate).getTime() > Date.now()) {
+      return { valid: false, message: 'This coupon is not active yet.', discountAmount: 0 };
+    }
+
     // Check expiry
     if (coupon.expiryDate && new Date(coupon.expiryDate).getTime() < Date.now()) {
       return { valid: false, message: 'This coupon has expired.', discountAmount: 0 };
@@ -488,7 +493,7 @@ class CouponService {
   }
 
   /**
-   * Live cloud validation against Supabase (checks global & per-customer limits in real time)
+   * Live cloud validation against Supabase (fail-closed in online browser checkout)
    */
   public async validateCouponLive(params: {
     code: string;
@@ -512,42 +517,50 @@ class CouponService {
             customerEmail: params.customerEmail,
           }),
         });
-        if (resp.ok) {
-          const json = await resp.json();
-          if (json?.success) {
-            let mappedCoupon: Coupon | undefined;
-            if (json.coupon) {
-              const r = json.coupon;
-              mappedCoupon = {
-                id: r.id,
-                code: String(r.code).toUpperCase(),
-                discountType: r.discount_type || 'percentage',
-                discountValue: Number(r.discount_value) || 0,
-                minOrderValue: Number(r.min_order_value) || 0,
-                maxDiscountCap: Number(r.max_discount_cap) || 5000,
-                startDate: r.start_date || r.created_at,
-                expiryDate: r.end_date || r.expiry_date || undefined,
-                maxRedemptions: Number(r.max_redemptions) || 100,
-                redemptionCount: Number(r.redemption_count ?? r.current_redemptions) || 0,
-                maxPerCustomer: Number(r.max_per_customer) || 1,
-                isActive: r.is_active !== false,
-                createdAt: r.created_at,
-              };
-              const idx = this.coupons.findIndex((c) => c.code === mappedCoupon!.code);
-              if (idx >= 0) this.coupons[idx] = mappedCoupon;
-              else this.coupons.unshift(mappedCoupon);
-              this.saveState();
-            }
-            return {
-              valid: Boolean(json.valid),
-              message: json.message || (json.valid ? 'Coupon applied.' : 'Invalid coupon.'),
-              discountAmount: Number(json.discountAmount) || 0,
-              coupon: mappedCoupon,
-            };
-          }
+        const json = await resp.json().catch(() => null);
+        if (!resp.ok || !json?.success) {
+          return {
+            valid: false,
+            message: json?.message || `Coupon validation temporarily unavailable (HTTP ${resp.status}).`,
+            discountAmount: 0,
+          };
         }
-      } catch (e) {
-        console.warn('[CouponService] Live validation fallback to cache:', e);
+
+        let mappedCoupon: Coupon | undefined;
+        if (json.coupon) {
+          const r = json.coupon;
+          mappedCoupon = {
+            id: r.id,
+            code: String(r.code).toUpperCase(),
+            discountType: r.discount_type || 'percentage',
+            discountValue: Number(r.discount_value) || 0,
+            minOrderValue: Number(r.min_order_value) || 0,
+            maxDiscountCap: Number(r.max_discount_cap) || 5000,
+            startDate: r.start_date || r.created_at,
+            expiryDate: r.end_date || r.expiry_date || undefined,
+            maxRedemptions: Number(r.max_redemptions) || 100,
+            redemptionCount: Number(r.redemption_count ?? r.current_redemptions) || 0,
+            maxPerCustomer: Number(r.max_per_customer) || 1,
+            isActive: r.is_active !== false,
+            createdAt: r.created_at,
+          };
+          const idx = this.coupons.findIndex((c) => c.code === mappedCoupon!.code);
+          if (idx >= 0) this.coupons[idx] = mappedCoupon;
+          else this.coupons.unshift(mappedCoupon);
+          this.saveState();
+        }
+        return {
+          valid: Boolean(json.valid),
+          message: json.message || (json.valid ? 'Coupon applied.' : 'Invalid coupon.'),
+          discountAmount: Number(json.discountAmount) || 0,
+          coupon: mappedCoupon,
+        };
+      } catch (e: any) {
+        return {
+          valid: false,
+          message: 'Unable to validate coupon right now. Please check your connection and try again.',
+          discountAmount: 0,
+        };
       }
     }
     return this.validateCoupon(params);
@@ -569,39 +582,41 @@ class CouponService {
       redeemedAt: new Date().toISOString(),
     };
 
-    if (coupon && typeof window !== 'undefined' && window.location?.host) {
+    if (typeof window !== 'undefined' && window.location?.host) {
       try {
         const resp = await fetch('/api/catalog', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'redeem_coupon',
-            couponId: coupon.id,
+            couponId: params.couponId,
             orderId: params.orderId,
             customerEmail: params.customerEmail,
             discountApplied: params.discountApplied,
           }),
         });
-        if (resp.status !== 404) {
-          const json = await resp.json().catch(() => null);
-          if (!resp.ok || !json?.success) {
-            const msg = json?.message || `HTTP ${resp.status}`;
-            console.error('[CouponService] Cloud redemption rejected:', msg);
-            return { success: false, message: msg };
-          }
+        const json = await resp.json().catch(() => null);
+        if (!resp.ok || !json?.success) {
+          const msg = json?.message || `Coupon redemption failed (HTTP ${resp.status}).`;
+          console.error('[CouponService] Cloud redemption rejected:', msg);
+          return { success: false, message: msg };
+        }
+        if (coupon) {
           if (typeof json.redemptionCount === 'number') {
             coupon.redemptionCount = json.redemptionCount;
-          } else {
+          } else if (!json.idempotent) {
             coupon.redemptionCount += 1;
           }
-          this.redemptions.push(redemptionEntry);
-          this.saveState();
-          this.notifyListeners();
-          import('./realtimeSync')
-            .then(({ broadcastCouponChange }) => broadcastCouponChange())
-            .catch(() => {});
-          return { success: true };
         }
+        if (!this.redemptions.some((r) => r.couponId === params.couponId && r.orderId === params.orderId)) {
+          this.redemptions.push(redemptionEntry);
+        }
+        this.saveState();
+        this.notifyListeners();
+        import('./realtimeSync')
+          .then(({ broadcastCouponChange }) => broadcastCouponChange())
+          .catch(() => {});
+        return { success: true };
       } catch (err: any) {
         console.error('[CouponService] Cloud redemption request failed:', err);
         return { success: false, message: err?.message || 'Cloud redemption failed' };
@@ -615,6 +630,27 @@ class CouponService {
     this.saveState();
     this.notifyListeners();
     return { success: true };
+  }
+
+  public async releaseCouponReservation(orderId: string): Promise<void> {
+    this.redemptions = this.redemptions.filter((r) => r.orderId !== orderId);
+    this.saveState();
+    this.notifyListeners();
+    if (typeof window !== 'undefined' && window.location?.host) {
+      try {
+        await fetch('/api/catalog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'release_coupon', orderId }),
+        });
+        await this.syncWithSupabase().catch(() => {});
+        import('./realtimeSync')
+          .then(({ broadcastCouponChange }) => broadcastCouponChange())
+          .catch(() => {});
+      } catch (err) {
+        console.warn('[CouponService] Coupon release deferred:', err);
+      }
+    }
   }
 
   public getRedemptions(couponId?: string): CouponRedemption[] {

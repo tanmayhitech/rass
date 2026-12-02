@@ -550,6 +550,11 @@ export default defineConfig(({ mode }) => {
                   res.end(JSON.stringify({ success: true, valid: false, message: 'This coupon is currently inactive.', discountAmount: 0 }));
                   return;
                 }
+                const startsAt = couponRow.start_date ? Date.parse(couponRow.start_date) : 0;
+                if (startsAt && startsAt > Date.now()) {
+                  res.end(JSON.stringify({ success: true, valid: false, message: 'This coupon is not active yet.', discountAmount: 0 }));
+                  return;
+                }
                 const exp = couponRow.expiry_date || couponRow.end_date;
                 if (exp && new Date(exp).getTime() < Date.now()) {
                   res.end(JSON.stringify({ success: true, valid: false, message: 'This coupon has expired.', discountAmount: 0 }));
@@ -649,17 +654,32 @@ export default defineConfig(({ mode }) => {
                   p_discount_applied: Number(discountApplied) || 0,
                 });
                 res.setHeader('Content-Type', 'application/json');
-                if (!rpcErr && rpcRes) {
-                  if (rpcRes.success === false) {
-                    res.statusCode = 409;
-                    res.end(JSON.stringify({ success: false, message: rpcRes.message || 'Redemption rejected.' }));
-                    return;
-                  }
-                  res.end(JSON.stringify({ success: true, redemptionCount: rpcRes.redemptionCount }));
+                if (rpcErr) {
+                  res.statusCode = 503;
+                  res.end(JSON.stringify({ success: false, message: 'Coupon redemption service is temporarily unavailable.' }));
                   return;
                 }
-                res.statusCode = 500;
-                res.end(JSON.stringify({ success: false, message: rpcErr?.message || 'Redemption failed' }));
+                if (!rpcRes || rpcRes.success === false) {
+                  res.statusCode = 409;
+                  res.end(JSON.stringify({ success: false, message: rpcRes?.message || 'Redemption rejected.' }));
+                  return;
+                }
+                res.end(JSON.stringify({ success: true, redemptionCount: rpcRes.redemptionCount, idempotent: Boolean(rpcRes.idempotent) }));
+                return;
+              }
+
+              if (action === 'release_coupon') {
+                const { orderId } = data;
+                const { data: relRes, error: relErr } = await supabase.rpc('release_coupon_redemption_atomic', {
+                  p_order_id: orderId,
+                });
+                res.setHeader('Content-Type', 'application/json');
+                if (relErr) {
+                  res.statusCode = 503;
+                  res.end(JSON.stringify({ success: false, message: relErr.message }));
+                  return;
+                }
+                res.end(JSON.stringify({ success: true, releasedCount: relRes?.releasedCount || 0 }));
                 return;
               }
 

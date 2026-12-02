@@ -727,6 +727,9 @@ class OrderService {
           }),
         });
         await storeService.syncWithSupabase().catch(() => {});
+        import('./couponService')
+          .then(({ couponService }) => couponService.syncWithSupabase().catch(() => {}))
+          .catch(() => {});
       } catch (err) {
         console.warn('Cloud payment failure & restock sync deferred:', err);
       }

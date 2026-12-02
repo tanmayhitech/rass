@@ -90,6 +90,9 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_coupon_redemptions_coupon_order
+  ON coupon_redemptions(coupon_id, order_id);
+
 CREATE OR REPLACE FUNCTION redeem_coupon_atomic(
     p_coupon_id UUID,
     p_order_id TEXT,
@@ -100,6 +103,7 @@ RETURNS JSONB AS $$
 DECLARE
     v_coupon coupons%ROWTYPE;
     v_cust_count INT;
+    v_existing_id UUID;
 BEGIN
     SELECT * INTO v_coupon
     FROM coupons
@@ -110,8 +114,27 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'message', 'Coupon not found in database.');
     END IF;
 
+    -- Idempotent retry check: if this order already redeemed/reserved this coupon, return success
+    SELECT id INTO v_existing_id
+    FROM coupon_redemptions
+    WHERE coupon_id = p_coupon_id
+      AND order_id = p_order_id
+    LIMIT 1;
+
+    IF v_existing_id IS NOT NULL THEN
+        RETURN jsonb_build_object(
+            'success', true,
+            'idempotent', true,
+            'redemptionCount', COALESCE(v_coupon.redemption_count, 0)
+        );
+    END IF;
+
     IF NOT v_coupon.is_active THEN
         RETURN jsonb_build_object('success', false, 'message', 'Coupon is currently inactive.');
+    END IF;
+
+    IF v_coupon.start_date IS NOT NULL AND v_coupon.start_date > NOW() THEN
+        RETURN jsonb_build_object('success', false, 'message', 'This coupon is not active yet.');
     END IF;
 
     IF v_coupon.expiry_date IS NOT NULL AND v_coupon.expiry_date < NOW() THEN
@@ -151,6 +174,33 @@ BEGIN
     RETURN jsonb_build_object(
         'success', true,
         'redemptionCount', COALESCE(v_coupon.redemption_count, 0) + 1
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION release_coupon_redemption_atomic(
+    p_order_id TEXT
+)
+RETURNS JSONB AS $$
+DECLARE
+    v_coupon_id UUID;
+    v_released_count INT := 0;
+BEGIN
+    FOR v_coupon_id IN
+        DELETE FROM coupon_redemptions
+        WHERE order_id = p_order_id
+        RETURNING coupon_id
+    LOOP
+        UPDATE coupons
+        SET redemption_count = GREATEST(0, COALESCE(redemption_count, 0) - 1),
+            updated_at = NOW()
+        WHERE id = v_coupon_id;
+        v_released_count := v_released_count + 1;
+    END LOOP;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'releasedCount', v_released_count
     );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;

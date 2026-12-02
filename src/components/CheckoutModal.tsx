@@ -296,7 +296,43 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
-    // 2. Create authoritative Razorpay Order on server before opening Checkout
+    // 2. Reserve coupon atomically BEFORE charging customer
+    if (appliedCouponCode) {
+      const couponObj = couponService.getCouponByCode(appliedCouponCode);
+      if (!couponObj) {
+        await paymentService.recordPaymentFailure({
+          orderId: pendingOrder.id,
+          errorCode: 'COUPON_NOT_FOUND',
+          errorDescription: `Coupon ${appliedCouponCode} unavailable`,
+        });
+        setAppliedCouponCode(null);
+        setCouponDiscount(0);
+        alert(`Coupon "${appliedCouponCode}" is no longer available. Please review your order total and try again.`);
+        setIsSubmitting(false);
+        return;
+      }
+      const reserveRes = await couponService.recordRedemption({
+        couponId: couponObj.id,
+        orderId: pendingOrder.id,
+        customerEmail: formData.email,
+        discountApplied: discount,
+      });
+      if (!reserveRes.success) {
+        await paymentService.recordPaymentFailure({
+          orderId: pendingOrder.id,
+          errorCode: 'COUPON_RESERVATION_FAILED',
+          errorDescription: reserveRes.message || 'Coupon reservation rejected',
+        });
+        setAppliedCouponCode(null);
+        setCouponDiscount(0);
+        setCouponMessage({ text: reserveRes.message || 'Coupon could not be reserved.', isError: true });
+        alert(`Coupon "${appliedCouponCode}" could not be applied: ${reserveRes.message || 'Limit reached or unavailable.'}`);
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    // 3. Create authoritative Razorpay Order on server before opening Checkout
     let serverRzpOrder: { razorpayOrderId: string; amount: number; currency: string };
     try {
       serverRzpOrder = await paymentService.createRazorpayOrder({
@@ -309,12 +345,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         errorCode: 'RAZORPAY_ORDER_CREATE_FAILED',
         errorDescription: err.message,
       });
+      if (appliedCouponCode) {
+        await couponService.releaseCouponReservation(pendingOrder.id);
+      }
       alert(`Could not initialize secure payment session: ${err.message}`);
       setIsSubmitting(false);
       return;
     }
 
-    // 3. Launch Razorpay Checkout with server-issued order_id
+    // 4. Launch Razorpay Checkout with server-issued order_id
     const options = {
       key: razorpayKey,
       amount: serverRzpOrder.amount, // Authoritative paise from server
@@ -341,7 +380,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             throw new Error('Incomplete Razorpay callback payload (missing order_id, payment_id, or signature).');
           }
 
-          // 4. Server-authoritative HMAC-SHA256 + Razorpay API verification
+          // 5. Server-authoritative HMAC-SHA256 + Razorpay API verification
           const verifyResult = await paymentService.verifyPayment({
             orderId: pendingOrder.id,
             razorpayOrderId: response.razorpay_order_id,
@@ -350,18 +389,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           });
 
           if (verifyResult.success && verifyResult.order) {
-            // Apply coupon redemption record upon confirmed payment & await server confirmation
-            if (appliedCouponCode && couponService.getCouponByCode(appliedCouponCode)) {
-              const redemptionRes = await couponService.recordRedemption({
-                couponId: couponService.getCouponByCode(appliedCouponCode)!.id,
-                orderId: verifyResult.order.id,
-                customerEmail: formData.email,
-                discountApplied: discount,
-              });
-              if (!redemptionRes.success) {
-                console.warn('[CheckoutModal] Server coupon redemption warning:', redemptionRes.message);
-              }
-            }
 
             setCompletedOrder(verifyResult.order);
             onOrderComplete(verifyResult.order);
