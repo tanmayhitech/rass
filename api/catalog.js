@@ -660,7 +660,35 @@ export default async function handler(req, res) {
       if (prodLookupErr) throw new Error(`Product catalog lookup failed: ${prodLookupErr.message}`);
       const prodMap = new Map((dbProducts || []).map((p) => [p.id, p]));
 
+      const { data: dbVariants, error: varLookupErr } = await supabase
+        .from('product_variants')
+        .select('id, product_id, sku, variant_name, price_override, is_active')
+        .in('product_id', productIds);
+      if (varLookupErr) throw new Error(`Product variants lookup failed: ${varLookupErr.message}`);
+
+      const variantsByProduct = new Map();
+      const variantIds = [];
+      for (const v of dbVariants || []) {
+        if (!variantsByProduct.has(v.product_id)) variantsByProduct.set(v.product_id, []);
+        variantsByProduct.get(v.product_id).push(v);
+        variantIds.push(v.id);
+      }
+
+      const { data: dbInventory, error: invLookupErr } = variantIds.length > 0
+        ? await supabase
+            .from('inventory_items')
+            .select('variant_id, quantity_on_hand, quantity_reserved')
+            .in('variant_id', variantIds)
+        : { data: [], error: null };
+      if (invLookupErr) throw new Error(`Inventory availability lookup failed: ${invLookupErr.message}`);
+      const availByVariant = new Map();
+      for (const inv of dbInventory || []) {
+        const avail = Math.max(0, (Number(inv.quantity_on_hand) || 0) - Math.max(0, Number(inv.quantity_reserved) || 0));
+        availByVariant.set(inv.variant_id, avail);
+      }
+
       const pricedLineItems = [];
+      const requestedQtyByVariant = new Map();
       let serverSubtotal = 0;
       for (const s of snapshots) {
         const qty = Number(s.quantity);
@@ -674,16 +702,70 @@ export default async function handler(req, res) {
         if (!adminCreator && dbProd.status && dbProd.status !== 'published') {
           return res.status(400).json({ success: false, message: `"${dbProd.title}" is currently unavailable.` });
         }
+
+        const activeProdVariants = (variantsByProduct.get(dbProd.id) || []).filter((v) => v.is_active !== false);
+        let verifiedVariant = null;
+
+        if (s.variantId) {
+          verifiedVariant = activeProdVariants.find((v) => v.id === s.variantId) || null;
+          if (!verifiedVariant) {
+            return res.status(400).json({
+              success: false,
+              message: `Selected variant "${s.variantId}" does not belong to "${dbProd.title}" or is unavailable.`,
+            });
+          }
+        } else if (s.sku && String(s.sku).trim() && String(s.sku).trim().toUpperCase() !== 'SKU-STANDARD') {
+          const cleanSku = String(s.sku).trim().toUpperCase();
+          verifiedVariant = activeProdVariants.find(
+            (v) => String(v.sku || '').trim().toUpperCase() === cleanSku
+          ) || null;
+          if (!verifiedVariant) {
+            return res.status(400).json({
+              success: false,
+              message: `SKU "${cleanSku}" does not match an active variant of "${dbProd.title}". Please refresh your bag.`,
+            });
+          }
+        } else {
+          if (activeProdVariants.length > 1) {
+            return res.status(400).json({
+              success: false,
+              message: `Please select a specific variant/size for "${dbProd.title}".`,
+            });
+          }
+          verifiedVariant = activeProdVariants[0] || null;
+        }
+
+        if (!verifiedVariant) {
+          return res.status(409).json({
+            success: false,
+            message: `No active inventory variant found for "${dbProd.title}". Order aborted.`,
+          });
+        }
+
+        const nextVariantReq = (requestedQtyByVariant.get(verifiedVariant.id) || 0) + qty;
+        const availableForVariant = availByVariant.get(verifiedVariant.id) ?? 0;
+        if (nextVariantReq > availableForVariant) {
+          return res.status(409).json({
+            success: false,
+            message: `Insufficient stock for "${dbProd.title}". Requested: ${nextVariantReq}, Available: ${availableForVariant}.`,
+          });
+        }
+        requestedQtyByVariant.set(verifiedVariant.id, nextVariantReq);
+
+        const defaultUnitPrice = verifiedVariant.price_override != null
+          ? Number(verifiedVariant.price_override)
+          : Number(dbProd.base_price) || 0;
         const unitPrice = adminCreator && typeof s.unitPrice === 'number' && s.unitPrice >= 0
           ? s.unitPrice
-          : Number(dbProd.base_price) || 0;
+          : defaultUnitPrice;
         const lineSubtotal = unitPrice * qty;
         serverSubtotal += lineSubtotal;
         pricedLineItems.push({
           order_id: order.id,
+          product_variant_id: verifiedVariant.id,
           product_id_snapshot: dbProd.id,
-          variant_name_snapshot: s.variantName || 'Standard',
-          sku_snapshot: s.sku || 'SKU-STANDARD',
+          variant_name_snapshot: verifiedVariant.variant_name || s.variantName || 'Standard',
+          sku_snapshot: verifiedVariant.sku || `RASS-SKU-${dbProd.id.toUpperCase()}`,
           product_title_snapshot: dbProd.title || s.productTitle,
           image_url_snapshot: s.imageUrl || null,
           unit_price: unitPrice,
@@ -720,7 +802,7 @@ export default async function handler(req, res) {
       const paymentStatus = adminCreator ? (order.paymentStatus || 'pending') : 'pending';
       const fulfilmentStatus = adminCreator ? (order.fulfilmentStatus || 'unfulfilled') : 'unfulfilled';
 
-      const { error: oErr } = await supabase.from('orders').insert([{
+      const orderPayload = {
         id: order.id,
         customer_name: order.customerName,
         customer_email: order.email,
@@ -744,92 +826,33 @@ export default async function handler(req, res) {
         razorpay_signature: null,
         created_at: order.createdAt || new Date().toISOString(),
         updated_at: new Date().toISOString(),
-      }]);
-
-      if (oErr) {
-        if (oErr.code === '23505') {
-          return res.status(409).json({ success: false, message: 'Duplicate order ID detected. Please retry checkout.' });
-        }
-        throw new Error(`Order insertion error: ${oErr.message}`);
-      }
-
-      const { error: itemsErr } = await supabase.from('order_items').insert(pricedLineItems);
-      if (itemsErr) {
-        await supabase.from('orders').delete().eq('id', order.id);
-        throw new Error(`Order items insertion error (rolled back): ${itemsErr.message}`);
-      }
-
-      // Server-authoritative atomic inventory deduction for each ordered line item
-      const rollbackOrderAndStock = async () => {
-        for (const prev of deductedVariants) {
-          const { data: rbRes, error: rbErr } = await supabase.rpc('adjust_inventory_atomic', {
-            p_variant_id: prev.variantId,
-            p_delta: prev.quantity,
-            p_movement_type: 'order_restock',
-            p_reference_id: order.id,
-            p_notes: 'Rollback after order stock deduction failure',
-          });
-          if (rbErr || rbRes?.success === false) {
-            throw new Error(`Critical rollback failure on variant ${prev.variantId}: ${rbErr?.message || rbRes?.message}`);
-          }
-        }
-        const { error: delItemsErr } = await supabase.from('order_items').delete().eq('order_id', order.id);
-        if (delItemsErr) throw new Error(`Order items rollback delete failed: ${delItemsErr.message}`);
-        const { error: delOrdErr } = await supabase.from('orders').delete().eq('id', order.id);
-        if (delOrdErr) throw new Error(`Order rollback delete failed: ${delOrdErr.message}`);
       };
 
-      const deductedVariants = [];
-      for (const item of pricedLineItems) {
-        let variantIdToDeduct = null;
-        if (item.sku_snapshot) {
-          const { data: vSku, error: skuErr } = await supabase
-            .from('product_variants')
-            .select('id')
-            .eq('sku', item.sku_snapshot)
-            .limit(1)
-            .maybeSingle();
-          if (skuErr) {
-            await rollbackOrderAndStock();
-            throw new Error(`Variant SKU lookup failed: ${skuErr.message}`);
-          }
-          if (vSku?.id) variantIdToDeduct = vSku.id;
-        }
-        if (!variantIdToDeduct) {
-          const { data: vProd, error: prodVarErr } = await supabase
-            .from('product_variants')
-            .select('id')
-            .eq('product_id', item.product_id_snapshot)
-            .limit(1)
-            .maybeSingle();
-          if (prodVarErr) {
-            await rollbackOrderAndStock();
-            throw new Error(`Variant lookup failed: ${prodVarErr.message}`);
-          }
-          if (vProd?.id) variantIdToDeduct = vProd.id;
-        }
+      // Single PostgreSQL transaction (inventory lock/deduct + orders + order_items); fail closed if RPC is missing
+      const { data: atomicOrdRes, error: atomicOrdErr } = await supabase.rpc('create_order_atomic', {
+        p_order: orderPayload,
+        p_items: pricedLineItems,
+      });
 
-        if (!variantIdToDeduct) {
-          await rollbackOrderAndStock();
-          return res.status(409).json({
+      if (atomicOrdErr) {
+        const isMissingOrderRpc =
+          atomicOrdErr.code === 'PGRST202' ||
+          atomicOrdErr.code === '42883' ||
+          String(atomicOrdErr.message || '').toLowerCase().includes('could not find the function');
+        if (isMissingOrderRpc) {
+          return res.status(503).json({
             success: false,
-            message: `No active inventory variant found for "${item.product_title_snapshot}". Order aborted.`,
+            message: 'Atomic order processing is currently unavailable. Please try again shortly.',
           });
         }
+        throw new Error(`Atomic order creation failed: ${atomicOrdErr.message}`);
+      }
 
-        const { data: dedRes, error: dedErr } = await supabase.rpc('deduct_inventory_atomic', {
-          p_order_id: order.id,
-          p_variant_id: variantIdToDeduct,
-          p_quantity: item.quantity,
+      if (!atomicOrdRes || atomicOrdRes.success === false) {
+        return res.status(atomicOrdRes?.status || 409).json({
+          success: false,
+          message: atomicOrdRes?.message || 'Order creation rejected due to stock or duplicate order ID.',
         });
-        if (dedErr || (dedRes && dedRes.success === false)) {
-          await rollbackOrderAndStock();
-          return res.status(409).json({
-            success: false,
-            message: dedRes?.message || dedErr?.message || `Insufficient stock for ${item.product_title_snapshot}.`,
-          });
-        }
-        deductedVariants.push({ variantId: variantIdToDeduct, quantity: item.quantity });
       }
 
       const orderToken = createOrderAccessToken(order.id, order.email);
@@ -869,6 +892,7 @@ export default async function handler(req, res) {
           itemsByOrderId.get(item.order_id).push({
             id: item.id,
             productId: item.product_id_snapshot,
+            variantId: item.product_variant_id || undefined,
             productTitle: item.product_title_snapshot,
             variantName: item.variant_name_snapshot,
             sku: item.sku_snapshot,
@@ -999,7 +1023,6 @@ export default async function handler(req, res) {
         start_date: coupon.startDate || new Date().toISOString(),
         expiry_date: coupon.expiryDate || null,
         max_redemptions: Number(coupon.maxRedemptions) || 100,
-        redemption_count: Number(coupon.redemptionCount) || 0,
         max_per_customer: Number(coupon.maxPerCustomer) || 1,
         is_active: coupon.isActive !== false,
         updated_at: new Date().toISOString(),
@@ -1055,82 +1078,13 @@ export default async function handler(req, res) {
       });
 
       if (rpcErr) {
-        console.error('[CatalogAPI] redeem_coupon_atomic RPC failed:', rpcErr);
-        const isMissingRpc =
-          rpcErr.code === 'PGRST202' ||
-          rpcErr.code === '42883' ||
-          String(rpcErr.message || '').toLowerCase().includes('could not find the function');
-
-        if (!isMissingRpc) {
-          return res.status(rpcErr.code === '23503' ? 409 : 503).json({
-            success: false,
-            message:
-              rpcErr.code === '23503'
-                ? 'Order record not found for coupon redemption. Please retry checkout.'
-                : `Coupon redemption failed: ${rpcErr.message || 'Database error'}`,
-          });
-        }
-
-        // Checked fallback if redeem_coupon_atomic RPC is not yet deployed
-        const { data: existingRedemp } = await supabase
-          .from('coupon_redemptions')
-          .select('id')
-          .eq('coupon_id', targetCouponId)
-          .eq('order_id', orderId)
-          .maybeSingle();
-        const { data: couponRow, error: cErr } = await supabase
-          .from('coupons')
-          .select('*')
-          .eq('id', targetCouponId)
-          .maybeSingle();
-        if (cErr || !couponRow) {
-          return res.status(404).json({ success: false, message: 'Coupon not found in database.' });
-        }
-        if (existingRedemp) {
-          return res.status(200).json({
-            success: true,
-            redemptionCount: Number(couponRow.redemption_count) || 0,
-            idempotent: true,
-          });
-        }
-        if (couponRow.is_active === false) {
-          return res.status(409).json({ success: false, message: 'Coupon is currently inactive.' });
-        }
-        const currentCount = Number(couponRow.redemption_count) || 0;
-        const maxRed = Number(couponRow.max_redemptions) || 0;
-        if (maxRed > 0 && currentCount >= maxRed) {
-          return res.status(409).json({ success: false, message: 'Coupon global redemption limit reached.' });
-        }
-        const { count: custCount, error: custErr } = await supabase
-          .from('coupon_redemptions')
-          .select('id', { count: 'exact', head: true })
-          .eq('coupon_id', targetCouponId)
-          .eq('customer_email', normalizedEmail);
-        if (custErr) {
-          return res.status(503).json({ success: false, message: `Eligibility check failed: ${custErr.message}` });
-        }
-        const maxPerCust = Number(couponRow.max_per_customer) || 1;
-        if (maxPerCust > 0 && (custCount || 0) >= maxPerCust) {
-          return res.status(409).json({ success: false, message: 'Per-customer coupon limit reached.' });
-        }
-        const { error: insErr } = await supabase.from('coupon_redemptions').insert([{
-          coupon_id: targetCouponId,
-          order_id: orderId,
-          customer_email: normalizedEmail,
-          discount_applied: Number(discountApplied) || 0,
-        }]);
-        if (insErr) {
-          return res.status(409).json({ success: false, message: `Coupon redemption insert failed: ${insErr.message}` });
-        }
-        const nextCount = currentCount + 1;
-        await supabase
-          .from('coupons')
-          .update({ redemption_count: nextCount, updated_at: new Date().toISOString() })
-          .eq('id', targetCouponId);
-        return res.status(200).json({
-          success: true,
-          redemptionCount: nextCount,
-          idempotent: false,
+        console.error('[CatalogAPI] redeem_coupon_atomic RPC failed (failing closed):', rpcErr);
+        return res.status(rpcErr.code === '23503' ? 409 : 503).json({
+          success: false,
+          message:
+            rpcErr.code === '23503'
+              ? 'Order record not found for coupon redemption. Please retry checkout.'
+              : 'Coupon redemption service is temporarily unavailable. Please try again.',
         });
       }
 

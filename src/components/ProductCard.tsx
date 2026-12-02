@@ -28,12 +28,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const rawImage = product.cleanImage || product.image;
   const optimizedImage = getOptimizedImageUrl(rawImage);
 
+  const activeVariants = (product.variants || []).filter((v) => v.isActive !== false);
+  const hasMultipleVariants = activeVariants.length > 1;
   const isSoldOut = !product.inStock || (product.stockCount !== undefined && product.stockCount <= 0);
   const isAdded = isInCart || isJustAdded;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (isSoldOut) return;
+    if (hasMultipleVariants) {
+      onSelectProduct(product);
+      return;
+    }
     onAddToCart(product, 1);
     setIsJustAdded(true);
     setTimeout(() => setIsJustAdded(false), 1200);
@@ -150,6 +156,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           >
             {isSoldOut ? (
               <span>Sold Out</span>
+            ) : hasMultipleVariants ? (
+              <span className={isSingleColumnMobile ? 'px-1' : 'px-1.5 sm:px-0'}>Select</span>
             ) : isAdded ? (
               <>
                 <Check className="w-3.5 h-3.5 stroke-[2.5]" />

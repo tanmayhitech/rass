@@ -13,6 +13,12 @@ import {
 import { CartItem } from '../types';
 import { couponService } from '../services/couponService';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
+import {
+  computeCartSummary,
+  getCartItemKey,
+  getCartItemUnitPrice,
+  getMaxStockForCartItem,
+} from '../utils/cartPricing';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -70,8 +76,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     }
   }, [isOpen]);
 
-  const FREE_SHIPPING_THRESHOLD = 3999;
-  const subtotal = items.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+  const { subtotal, discount, shippingFee, total, totalQuantity } = computeCartSummary({
+    items,
+    activeCoupon,
+    couponDiscount: discountAmount,
+  });
 
   const applyCoupon = async (code: string) => {
     const cleaned = code.trim().toUpperCase();
@@ -124,19 +133,18 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   useEffect(() => {
     if (activeCoupon && subtotal > 0) {
       applyCoupon(activeCoupon);
-    } else if (subtotal === 0 && activeCoupon) {
+    } else if (subtotal <= 0 && activeCoupon) {
+      validationSeqRef.current += 1;
+      setActiveCoupon(null);
       setDiscountAmount(0);
+      setPromoCode('');
+      setPromoError('');
+      onAppliedCouponChange?.(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal]);
 
   if (!isOpen) return null;
-
-  const tierDiscount = !activeCoupon && subtotal > 30000 ? Math.round(subtotal * 0.1) : 0;
-  const discount = activeCoupon ? discountAmount : tierDiscount;
-  const shippingFee = activeCoupon === 'TESTPAY' || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 250;
-  const total = Math.max(0, subtotal - discount + shippingFee);
-  const totalQuantity = items.reduce((s, i) => s + i.quantity, 0);
 
   const handleCouponSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -212,9 +220,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </button>
             </div>
           ) : (
-            items.map((item) => (
+            items.map((item) => {
+              const itemKey = getCartItemKey(item.product.id, item.variantId);
+              const unitPrice = getCartItemUnitPrice(item);
+              const maxStock = getMaxStockForCartItem(item);
+              return (
               <div
-                key={item.product.id}
+                key={itemKey}
                 className="p-3.5 bg-white rounded-2xl border border-[#EAE3DC] shadow-[0_2px_10px_rgba(26,23,21,0.03)] flex gap-3.5 items-stretch group transition-all duration-200 hover:border-[#D5C9BD] hover:shadow-[0_4px_16px_rgba(26,23,21,0.06)]"
               >
                 {/* Thumbnail */}
@@ -237,7 +249,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         {item.product.name}
                       </h3>
                       <button
-                        onClick={() => onRemoveItem(item.product.id)}
+                        onClick={() => onRemoveItem(itemKey)}
                         className="text-[#A89F96] hover:text-[#C53030] hover:bg-[#FDF2F2] rounded-lg transition-colors p-1.5 -mr-1.5 -mt-1 cursor-pointer active:scale-90 shrink-0"
                         aria-label={`Remove ${item.product.name}`}
                         title="Remove piece"
@@ -262,9 +274,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <button
                         onClick={() => {
                           if (item.quantity > 1) {
-                            onUpdateQuantity(item.product.id, item.quantity - 1);
+                            onUpdateQuantity(itemKey, item.quantity - 1);
                           } else {
-                            onRemoveItem(item.product.id);
+                            onRemoveItem(itemKey);
                           }
                         }}
                         className="w-6 h-6 rounded-full flex items-center justify-center text-[#68605A] hover:text-[#1A1715] hover:bg-white transition-all active:scale-90 cursor-pointer"
@@ -276,8 +288,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         {item.quantity}
                       </span>
                       <button
-                        onClick={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-[#68605A] hover:text-[#1A1715] hover:bg-white transition-all active:scale-90 cursor-pointer"
+                        onClick={() => onUpdateQuantity(itemKey, item.quantity + 1)}
+                        disabled={item.quantity >= maxStock}
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-[#68605A] hover:text-[#1A1715] hover:bg-white disabled:opacity-35 transition-all active:scale-90 cursor-pointer disabled:cursor-not-allowed"
                         aria-label="Increase quantity"
                       >
                         <Plus className="w-3 h-3 stroke-[2.2]" />
@@ -287,18 +300,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     {/* Price */}
                     <div className="text-right tabular-nums">
                       <span className="font-sans text-[14.5px] sm:text-[15.5px] font-semibold text-[#1A1715] block leading-none">
-                        ₹{(item.product.price * item.quantity).toLocaleString('en-IN')}
+                        ₹{(unitPrice * item.quantity).toLocaleString('en-IN')}
                       </span>
                       {item.quantity > 1 && (
                         <span className="text-[10.5px] text-[#8C827A] font-sans block mt-1">
-                          ₹{item.product.price.toLocaleString('en-IN')} each
+                          ₹{unitPrice.toLocaleString('en-IN')} each
                         </span>
                       )}
                     </div>
                   </div>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -316,9 +330,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
                     <div className="min-w-0">
                       <span className="font-semibold text-[#1A1715] text-[12px] tracking-wide block leading-tight truncate">
-                        {activeCoupon} <span className="text-emerald-700">(-₹{discount.toLocaleString('en-IN')})</span>
+                        {activeCoupon}{' '}
+                        <span className="text-emerald-700">
+                          {isApplyingCoupon ? '(Recalculating...)' : `(-₹${discount.toLocaleString('en-IN')})`}
+                        </span>
                       </span>
-                      <span className="text-[10.5px] text-emerald-700/90 font-medium">Promo code applied</span>
+                      <span className="text-[10.5px] text-emerald-700/90 font-medium">
+                        {isApplyingCoupon ? 'Checking updated eligibility...' : 'Promo code applied'}
+                      </span>
                     </div>
                   </div>
                   <button
@@ -373,13 +392,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </span>
               </div>
 
-              {discount > 0 && (
+              {(discount > 0 || (activeCoupon && isApplyingCoupon)) && (
                 <div className="flex justify-between items-center text-emerald-700 font-medium">
                   <span className="text-[11.5px] tracking-wide">
                     {activeCoupon ? `Discount (${activeCoupon})` : 'VIP Privilege (10% above ₹30,000)'}
                   </span>
                   <span className="font-semibold text-[13.5px]">
-                    -₹{discount.toLocaleString('en-IN')}
+                    {isApplyingCoupon ? 'Recalculating...' : `-₹${discount.toLocaleString('en-IN')}`}
                   </span>
                 </div>
               )}
@@ -396,22 +415,28 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   Total Payable
                 </span>
                 <span className="font-sans text-[19px] font-bold text-[#1A1715] tracking-tight">
-                  ₹{total.toLocaleString('en-IN')}
+                  {isApplyingCoupon ? 'Calculating...' : `₹${total.toLocaleString('en-IN')}`}
                 </span>
               </div>
             </div>
 
             {/* Checkout Button */}
             <button
+              disabled={isApplyingCoupon}
               onClick={() => {
+                if (isApplyingCoupon) return;
                 onClose();
                 onCheckout();
               }}
-              className="group w-full h-12 sm:h-[52px] rounded-full bg-[#1A1715] hover:bg-black text-white text-[12px] sm:text-[12.5px] font-sans font-semibold tracking-[0.13em] uppercase transition-all shadow-[0_6px_20px_rgba(26,23,21,0.2)] hover:shadow-[0_8px_26px_rgba(26,23,21,0.28)] active:scale-[0.985] flex items-center justify-center gap-2.5 cursor-pointer"
+              className="group w-full h-12 sm:h-[52px] rounded-full bg-[#1A1715] hover:bg-black disabled:opacity-60 text-white text-[12px] sm:text-[12.5px] font-sans font-semibold tracking-[0.13em] uppercase transition-all shadow-[0_6px_20px_rgba(26,23,21,0.2)] hover:shadow-[0_8px_26px_rgba(26,23,21,0.28)] active:scale-[0.985] flex items-center justify-center gap-2.5 cursor-pointer disabled:cursor-wait"
             >
-              <span>Proceed to Checkout</span>
-              <span className="text-white/40">•</span>
-              <span className="tabular-nums">₹{total.toLocaleString('en-IN')}</span>
+              <span>{isApplyingCoupon ? 'Updating Total...' : 'Proceed to Checkout'}</span>
+              {!isApplyingCoupon && (
+                <>
+                  <span className="text-white/40">•</span>
+                  <span className="tabular-nums">₹{total.toLocaleString('en-IN')}</span>
+                </>
+              )}
               <ArrowRight className="w-4 h-4 stroke-[2] transition-transform duration-200 group-hover:translate-x-0.5" />
             </button>
 

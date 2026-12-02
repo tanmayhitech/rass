@@ -34,7 +34,7 @@ async function restoreOrderStockIdempotent(supabase, orderId, reason) {
   // Only restock if an initial deduction exists for this order
   const { data: orderItems } = await supabase
     .from('order_items')
-    .select('product_id_snapshot, quantity, sku_snapshot')
+    .select('product_variant_id, product_id_snapshot, quantity, sku_snapshot')
     .eq('order_id', orderId);
 
   if (!orderItems || orderItems.length === 0) {
@@ -47,10 +47,21 @@ async function restoreOrderStockIdempotent(supabase, orderId, reason) {
     if (qty <= 0) continue;
 
     let variantId = null;
-    if (item.sku_snapshot) {
+    if (item.product_variant_id) {
+      const { data: vById } = await supabase
+        .from('product_variants')
+        .select('id')
+        .eq('id', item.product_variant_id)
+        .eq('product_id', item.product_id_snapshot)
+        .limit(1)
+        .maybeSingle();
+      if (vById?.id) variantId = vById.id;
+    }
+    if (!variantId && item.sku_snapshot && item.product_id_snapshot) {
       const { data: vBySku } = await supabase
         .from('product_variants')
         .select('id')
+        .eq('product_id', item.product_id_snapshot)
         .eq('sku', item.sku_snapshot)
         .limit(1)
         .maybeSingle();

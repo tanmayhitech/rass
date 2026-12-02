@@ -23,11 +23,12 @@ import { CartView } from './components/CartView';
 import { EntrySplash } from './components/EntrySplash';
 import { WelcomeOfferModal } from './components/WelcomeOfferModal';
 import { PRODUCTS } from './data/products';
-import { Product, CartItem, Order, ActivePage, ProductCategory, InfoSection, AdminUser } from './types';
+import { Product, ProductVariant, CartItem, Order, ActivePage, ProductCategory, InfoSection, AdminUser } from './types';
 import { storeService } from './services/storeService';
 import { orderService } from './services/orderService';
 import { authService } from './services/authService';
 import { couponService } from './services/couponService';
+import { getCartItemKey, matchesCartItem, resolveProductVariant } from './utils/cartPricing';
 
 // Code-split heavy Admin modules so storefront customers load instantly
 const AdminDashboard = React.lazy(() =>
@@ -80,9 +81,57 @@ export const App: React.FC = () => {
 
   // Synchronize catalog on mount & listen to live store and realtime cross-device updates
   useEffect(() => {
-    setProducts(storeService.getProducts());
+    const reconcileCatalogAndCart = () => {
+      const freshProducts = storeService.getProducts();
+      setProducts(freshProducts);
+      setCart((prevCart) => {
+        if (prevCart.length === 0) return prevCart;
+        let changed = false;
+        const nextCart: CartItem[] = [];
+        for (const item of prevCart) {
+          const freshProd = storeService.getProductById(item.product.id);
+          if (!freshProd || freshProd.status !== 'published') {
+            changed = true;
+            continue;
+          }
+          const resolvedVar = resolveProductVariant(freshProd, item.variantId);
+          const maxStock = freshProd.inStock
+            ? (resolvedVar ? Math.max(0, resolvedVar.stockQuantity) : Math.max(0, freshProd.stockCount ?? 25))
+            : 0;
+          if (maxStock <= 0) {
+            changed = true;
+            continue;
+          }
+          const unitPrice =
+            resolvedVar && typeof resolvedVar.priceOverride === 'number' && resolvedVar.priceOverride >= 0
+              ? resolvedVar.priceOverride
+              : freshProd.price;
+          const clampedQty = Math.min(maxStock, Math.max(1, item.quantity));
+          const updatedProduct = unitPrice !== freshProd.price ? { ...freshProd, price: unitPrice } : freshProd;
+          const nextVariantId = resolvedVar?.id || item.variantId;
+          if (
+            clampedQty !== item.quantity ||
+            item.product.price !== updatedProduct.price ||
+            item.product.sku !== updatedProduct.sku ||
+            item.product.stockCount !== updatedProduct.stockCount ||
+            item.variantId !== nextVariantId
+          ) {
+            changed = true;
+          }
+          nextCart.push({
+            ...item,
+            variantId: nextVariantId,
+            product: updatedProduct,
+            quantity: clampedQty,
+          });
+        }
+        return changed ? nextCart : prevCart;
+      });
+    };
+
+    reconcileCatalogAndCart();
     storeService.syncWithSupabase().then(() => {
-      setProducts(storeService.getProducts());
+      reconcileCatalogAndCart();
     }).catch((err) => {
       console.warn('[App] Supabase catalog sync deferred:', err);
     });
@@ -92,7 +141,7 @@ export const App: React.FC = () => {
 
     const cleanupRealtime = initRealtimeSync();
     const unsubscribeStore = storeService.subscribe(() => {
-      setProducts(storeService.getProducts());
+      reconcileCatalogAndCart();
     });
 
     return () => {
@@ -250,48 +299,84 @@ export const App: React.FC = () => {
   }, [orders]);
 
   // Cart Handlers
-  const handleAddToCart = (product: Product, quantity = 1) => {
-    const isSoldOut = !product.inStock || (product.stockCount !== undefined && product.stockCount <= 0);
-    if (isSoldOut) return;
-    const maxAllowed = product.stockCount !== undefined && product.stockCount > 0 ? product.stockCount : 25;
+  const handleAddToCart = (product: Product, quantity = 1, explicitVariant?: ProductVariant) => {
+    const activeVars = (product.variants || []).filter((v) => v.isActive !== false);
+    if (!explicitVariant && activeVars.length > 1) {
+      setSelectedProduct(product);
+      return;
+    }
+    const resolvedVar = explicitVariant || resolveProductVariant(product);
+    const availableStock = product.inStock
+      ? (resolvedVar ? Math.max(0, resolvedVar.stockQuantity) : Math.max(0, product.stockCount ?? 25))
+      : 0;
+    if (!product.inStock || availableStock <= 0) return;
+
+    const unitPrice =
+      resolvedVar && typeof resolvedVar.priceOverride === 'number' && resolvedVar.priceOverride >= 0
+        ? resolvedVar.priceOverride
+        : product.price;
+    const itemProduct = unitPrice !== product.price ? { ...product, price: unitPrice } : product;
+    const targetKey = getCartItemKey(product.id, resolvedVar?.id);
+    const sizeLabel =
+      resolvedVar?.variantName && resolvedVar.variantName !== 'Standard'
+        ? resolvedVar.variantName
+        : undefined;
 
     setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
+      const existing = prev.find((item) => getCartItemKey(item.product.id, item.variantId) === targetKey);
       if (existing) {
         return prev.map((item) =>
-          item.product.id === product.id
-            ? { ...item, product, quantity: Math.min(maxAllowed, item.quantity + quantity) }
+          getCartItemKey(item.product.id, item.variantId) === targetKey
+            ? {
+                ...item,
+                product: itemProduct,
+                variantId: resolvedVar?.id || item.variantId,
+                selectedSize: sizeLabel || item.selectedSize,
+                quantity: Math.min(availableStock, item.quantity + quantity),
+              }
             : item
         );
       }
-      return [...prev, { product, quantity: Math.min(maxAllowed, Math.max(1, quantity)) }];
+      return [
+        ...prev,
+        {
+          product: itemProduct,
+          variantId: resolvedVar?.id,
+          selectedSize: sizeLabel,
+          quantity: Math.min(availableStock, Math.max(1, quantity)),
+        },
+      ];
     });
     setIsCartOpen(true);
   };
 
-  const handleBuyNow = (product: Product, quantity = 1) => {
-    const isSoldOut = !product.inStock || (product.stockCount !== undefined && product.stockCount <= 0);
-    if (isSoldOut) return;
-    handleAddToCart(product, quantity);
+  const handleBuyNow = (product: Product, quantity = 1, explicitVariant?: ProductVariant) => {
+    const resolvedVar = explicitVariant || resolveProductVariant(product);
+    const availableStock = product.inStock
+      ? (resolvedVar ? Math.max(0, resolvedVar.stockQuantity) : Math.max(0, product.stockCount ?? 25))
+      : 0;
+    if (!product.inStock || availableStock <= 0) return;
+    handleAddToCart(product, quantity, explicitVariant);
     setIsCartOpen(false);
     setIsCheckoutOpen(true);
   };
 
-  const handleUpdateCartQuantity = (productId: string, quantity: number) => {
+  const handleUpdateCartQuantity = (productIdOrKey: string, quantity: number) => {
     setCart((prev) =>
       prev.map((item) => {
-        if (item.product.id !== productId) return item;
-        const maxAllowed =
-          item.product.stockCount !== undefined && item.product.stockCount > 0
-            ? item.product.stockCount
-            : 25;
+        if (!matchesCartItem(item, productIdOrKey)) return item;
+        const resolvedVar = resolveProductVariant(item.product, item.variantId);
+        const maxAllowed = item.product.inStock
+          ? (resolvedVar ? Math.max(0, resolvedVar.stockQuantity) : Math.max(0, item.product.stockCount ?? 25))
+          : 0;
+        if (maxAllowed <= 0) return { ...item, quantity: 1 };
         return { ...item, quantity: Math.min(maxAllowed, Math.max(1, quantity)) };
       })
     );
   };
 
-  const handleRemoveFromCart = (productId: string) => {
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
+  const handleRemoveFromCart = (productIdOrKey: string) => {
+    setCart((prev) => prev.filter((item) => !matchesCartItem(item, productIdOrKey)));
   };
 
   // Wishlist Handlers
@@ -595,6 +680,7 @@ export const App: React.FC = () => {
         items={wishlistedProducts}
         onRemove={handleRemoveFromWishlist}
         onMoveToCart={(product) => handleAddToCart(product, 1)}
+        onSelectProduct={setSelectedProduct}
       />
 
       <SearchModal

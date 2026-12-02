@@ -12,6 +12,7 @@ import { PRODUCTS } from '../data/products';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { emailService, EmailSendResult } from './emailService';
 import { authService } from './authService';
+import { computeCartSummary, resolveProductVariant } from '../utils/cartPricing';
 
 const STORAGE_KEYS = {
   ORDERS: 'rass_orders',
@@ -402,7 +403,15 @@ class OrderService {
         throw new Error(`Security Violation: Product "${item.product.id}" does not exist in authoritative catalog.`);
       }
 
-      const authoritativeUnitPrice = storeService.getProductById(item.product.id)?.price ?? canonical.price;
+      const resolvedVariant =
+        resolveProductVariant(canonical, item.variantId) ||
+        storeService.getVariants(canonical.id).find((v) => v.isActive !== false && (!item.variantId || v.id === item.variantId)) ||
+        storeService.getVariants(canonical.id)[0];
+
+      const authoritativeUnitPrice =
+        resolvedVariant && typeof resolvedVariant.priceOverride === 'number' && resolvedVariant.priceOverride >= 0
+          ? resolvedVariant.priceOverride
+          : (storeService.getProductById(item.product.id)?.price ?? canonical.price);
 
       // Detect and log hostile price manipulation
       if (typeof item.product.price === 'number' && item.product.price !== authoritativeUnitPrice) {
@@ -418,6 +427,10 @@ class OrderService {
 
       verifiedItems.push({
         ...item,
+        variantId: resolvedVariant?.id || item.variantId,
+        selectedSize: resolvedVariant?.variantName && resolvedVariant.variantName !== 'Standard'
+          ? resolvedVariant.variantName
+          : item.selectedSize,
         quantity: requestedQty,
         product: {
           ...canonical,
@@ -428,9 +441,10 @@ class OrderService {
       return {
         id: `snap-${orderId}-${idx + 1}`,
         productId: canonical.id,
+        variantId: resolvedVariant?.id || item.variantId,
         productTitle: canonical.name,
-        variantName: item.selectedSize || 'Standard',
-        sku: canonical.sku || `RASS-SKU-${canonical.id.toUpperCase()}`,
+        variantName: resolvedVariant?.variantName || item.selectedSize || 'Standard',
+        sku: resolvedVariant?.sku || canonical.sku || `RASS-SKU-${canonical.id.toUpperCase()}`,
         imageUrl: canonical.cleanImage || canonical.image,
         unitPrice: authoritativeUnitPrice,
         quantity: requestedQty,
@@ -466,38 +480,36 @@ class OrderService {
           verifiedCouponCode = undefined;
         }
       } else {
-        // Fail closed: never trust an unverified client-supplied discount for unknown coupon codes
         console.warn(
           `[SECURITY ENFORCEMENT] Unknown coupon "${params.appliedCoupon}" rejected rather than trusting client discount.`
         );
         verifiedDiscount = 0;
         verifiedCouponCode = undefined;
       }
-    } else {
-      // Default tier discount (10% on orders > ₹30,000) when no coupon is used
-      const defaultTierDiscount = verifiedSubtotal > 30000 ? Math.round(verifiedSubtotal * 0.1) : 0;
-      verifiedDiscount = defaultTierDiscount;
     }
 
-    // Clamp discount so it cannot exceed subtotal
-    verifiedDiscount = Math.max(0, Math.min(verifiedDiscount, verifiedSubtotal));
-
-    // 4. Authoritative Shipping Fee Calculation
-    const verifiedShippingFee =
-      verifiedCouponCode === 'TESTPAY' || verifiedSubtotal >= 3999
-        ? 0
-        : (typeof params.shippingFee === 'number' && params.shippingFee >= 0 ? params.shippingFee : 250);
+    const pricingSummary = computeCartSummary({
+      items: verifiedItems,
+      activeCoupon: verifiedCouponCode,
+      couponDiscount: verifiedCouponCode ? verifiedDiscount : undefined,
+      shippingOverride: params.shippingFee,
+    });
+    verifiedDiscount = pricingSummary.discount;
+    const verifiedShippingFee = pricingSummary.shippingFee;
 
     // 5. Authoritative Net Total Calculation
     const verifiedTax = typeof params.tax === 'number' && params.tax >= 0 ? params.tax : 0;
-    const verifiedTotal = Math.max(0, verifiedSubtotal - verifiedDiscount + verifiedShippingFee + verifiedTax);
+    const verifiedTotal = Math.max(0, pricingSummary.total + verifiedTax);
 
     // Offline / non-browser stock deduction happens locally; online browser deducts atomically in server create_order
     const isBrowserOnline = typeof window !== 'undefined' && Boolean(window.location?.host);
     if (!isBrowserOnline) {
       for (const item of verifiedItems) {
         const variants = storeService.getVariants(item.product.id);
-        const targetVariant = variants[0];
+        const targetVariant =
+          (item.variantId ? variants.find((v) => v.id === item.variantId) : undefined) ||
+          variants.find((v) => v.isActive !== false) ||
+          variants[0];
         if (targetVariant) {
           storeService.adjustStock({
             variantId: targetVariant.id,
@@ -625,7 +637,10 @@ class OrderService {
       // Mirror confirmed server stock deduction locally without firing unauthenticated /api/catalog adjust_stock
       for (const item of verifiedItems) {
         const variants = storeService.getVariants(item.product.id);
-        const targetVariant = variants[0];
+        const targetVariant =
+          (item.variantId ? variants.find((v) => v.id === item.variantId) : undefined) ||
+          variants.find((v) => v.isActive !== false) ||
+          variants[0];
         if (targetVariant) {
           try {
             storeService.adjustStock({
@@ -678,6 +693,7 @@ class OrderService {
           const { error: itemErr } = await supabase.from('order_items').insert(
             itemSnapshots.map((snap) => ({
               order_id: orderId,
+              product_variant_id: snap.variantId || null,
               product_id_snapshot: snap.productId,
               product_title_snapshot: snap.productTitle,
               variant_name_snapshot: snap.variantName,
@@ -780,7 +796,10 @@ class OrderService {
       const snapshots = order.itemSnapshots || [];
       for (const snap of snapshots) {
         const variants = storeService.getVariants(snap.productId);
-        const targetVariant = variants[0];
+        const targetVariant =
+          (snap.variantId ? variants.find((v) => v.id === snap.variantId) : undefined) ||
+          (snap.sku ? variants.find((v) => v.sku === snap.sku) : undefined) ||
+          variants[0];
         if (targetVariant && snap.quantity > 0) {
           storeService.adjustStock({
             variantId: targetVariant.id,

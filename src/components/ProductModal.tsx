@@ -12,15 +12,15 @@ import {
   ZoomIn,
   ZoomOut
 } from 'lucide-react';
-import { Product } from '../types';
+import { Product, ProductVariant } from '../types';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
 
 interface ProductModalProps {
   product: Product | null;
   isOpen: boolean;
   onClose: () => void;
-  onAddToCart: (product: Product, quantity: number) => void;
-  onBuyNow: (product: Product, quantity: number) => void;
+  onAddToCart: (product: Product, quantity: number, variant?: ProductVariant) => void;
+  onBuyNow: (product: Product, quantity: number, variant?: ProductVariant) => void;
   isWishlisted: boolean;
   onToggleWishlist: (product: Product) => void;
 }
@@ -35,6 +35,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   onToggleWishlist,
 }) => {
   const [quantity, setQuantity] = useState(1);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(undefined);
   const [activeAccordion, setActiveAccordion] = useState<string | null>(null);
 
   // Interactive Zoom States (Laptop & Mobile)
@@ -92,10 +93,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     pinchStartRef.current = null;
   };
 
-  // Reset quantity, zoom, and accordion state when new product opens
+  // Reset quantity, variant, zoom, and accordion state when new product opens
   useEffect(() => {
     if (isOpen) {
       setQuantity(1);
+      const firstAvailVariant =
+        (product?.variants || []).find((v) => v.isActive !== false && v.stockQuantity > 0) ||
+        (product?.variants || []).find((v) => v.isActive !== false);
+      setSelectedVariantId(firstAvailVariant?.id);
       setActiveAccordion(null);
       setIsDesktopZoomed(false);
       setMobileScale(1);
@@ -260,15 +265,24 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   if (!isOpen || !product) return null;
 
-  const isSoldOut = !product.inStock || (product.stockCount !== undefined && product.stockCount <= 0);
-  const maxAvailableQty = isSoldOut ? 0 : Math.max(1, product.stockCount ?? 25);
+  const activeVariants = (product.variants || []).filter((v) => v.isActive !== false);
+  const selectedVariant =
+    (selectedVariantId ? activeVariants.find((v) => v.id === selectedVariantId) : undefined) ||
+    activeVariants[0];
+  const displayPrice =
+    selectedVariant && typeof selectedVariant.priceOverride === 'number' && selectedVariant.priceOverride >= 0
+      ? selectedVariant.priceOverride
+      : product.price;
+  const variantStock = selectedVariant ? Math.max(0, selectedVariant.stockQuantity) : product.stockCount;
+  const isSoldOut = !product.inStock || (variantStock !== undefined && variantStock <= 0);
+  const maxAvailableQty = isSoldOut ? 0 : Math.max(1, variantStock ?? 25);
 
   const toggleAccordion = (key: string) => {
     setActiveAccordion(activeAccordion === key ? null : key);
   };
 
-  const discountPercent = product.originalPrice
-    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+  const discountPercent = product.originalPrice && product.originalPrice > displayPrice
+    ? Math.round(((product.originalPrice - displayPrice) / product.originalPrice) * 100)
     : 0;
 
   return (
@@ -476,9 +490,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               {/* 2. Pricing Row */}
               <div className="flex items-baseline flex-wrap gap-x-2.5 sm:gap-x-3 gap-y-1.5 mb-4 sm:mb-5 pb-3.5 sm:pb-4 border-b border-[#E7E0DA]/75">
                 <span className="font-sans text-[24px] sm:text-[28px] text-[#24211E] font-semibold tracking-tight leading-none">
-                  ₹{product.price.toLocaleString('en-IN')}
+                  ₹{displayPrice.toLocaleString('en-IN')}
                 </span>
-                {product.originalPrice && (
+                {product.originalPrice && product.originalPrice > displayPrice && (
                   <span className="text-[13.5px] sm:text-[14px] text-[#9E9793] line-through leading-none">
                     ₹{product.originalPrice.toLocaleString('en-IN')}
                   </span>
@@ -528,6 +542,47 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Variant / Size Selector (shown when multiple active variants exist) */}
+              {activeVariants.length > 1 && (
+                <div className="mb-4 sm:mb-5">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[10.5px] font-semibold tracking-[0.16em] uppercase text-[#7A716A]">
+                      Select {activeVariants[0].optionType && activeVariants[0].optionType !== 'Standard' ? activeVariants[0].optionType : 'Variant'}
+                    </span>
+                    {selectedVariant && (
+                      <span className="text-[11px] font-medium text-[#5C5652]">
+                        {selectedVariant.stockQuantity > 0 ? `${selectedVariant.stockQuantity} in stock` : 'Sold out'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {activeVariants.map((v) => {
+                      const isSel = selectedVariant?.id === v.id;
+                      const out = v.stockQuantity <= 0;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedVariantId(v.id);
+                            setQuantity(1);
+                          }}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${
+                            isSel
+                              ? 'bg-[#24211E] text-white border-[#24211E] shadow-2xs'
+                              : out
+                                ? 'bg-[#F4F1EC] text-[#9E9793] border-[#E7E0DA] line-through'
+                                : 'bg-white text-[#24211E] border-[#E7E0DA] hover:border-[#8E6D87]'
+                          }`}
+                        >
+                          {v.optionValue && v.optionValue !== 'Standard' ? v.optionValue : v.variantName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* 5. Mobile Quantity Selector (Balanced Full-Width Row) */}
               <div className="flex md:hidden items-center justify-between py-2.5 px-3.5 bg-white/70 rounded-xl border border-[#E7E0DA]/85 mb-4">
@@ -582,7 +637,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                     disabled={isSoldOut}
                     onClick={() => {
                       if (isSoldOut) return;
-                      onAddToCart(product, Math.min(quantity, maxAvailableQty));
+                      onAddToCart(product, Math.min(quantity, maxAvailableQty), selectedVariant);
                       onClose();
                     }}
                     className={`flex-1 h-11 rounded-full text-[11px] font-semibold tracking-[0.16em] uppercase transition-all flex items-center justify-center gap-2 ${
@@ -614,7 +669,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   disabled={isSoldOut}
                   onClick={() => {
                     if (isSoldOut) return;
-                    onBuyNow(product, Math.min(quantity, maxAvailableQty));
+                    onBuyNow(product, Math.min(quantity, maxAvailableQty), selectedVariant);
                     onClose();
                   }}
                   className={`group/buy w-full h-12 rounded-full text-[11.5px] font-semibold tracking-[0.2em] uppercase transition-all duration-300 flex items-center justify-center gap-2 ${
@@ -706,7 +761,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             disabled={isSoldOut}
             onClick={() => {
               if (isSoldOut) return;
-              onAddToCart(product, Math.min(quantity, maxAvailableQty));
+              onAddToCart(product, Math.min(quantity, maxAvailableQty), selectedVariant);
               onClose();
             }}
             className={`flex-1 h-12 rounded-full text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 ${
@@ -723,7 +778,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             disabled={isSoldOut}
             onClick={() => {
               if (isSoldOut) return;
-              onBuyNow(product, Math.min(quantity, maxAvailableQty));
+              onBuyNow(product, Math.min(quantity, maxAvailableQty), selectedVariant);
               onClose();
             }}
             className={`flex-[1.2] h-12 rounded-full text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 ${

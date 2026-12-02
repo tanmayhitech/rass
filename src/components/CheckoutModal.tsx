@@ -26,6 +26,7 @@ import { couponService } from '../services/couponService';
 import { PDFService } from '../services/pdfService';
 import { pincodeService } from '../services/pincodeService';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
+import { computeCartSummary, getCartItemKey, getCartItemUnitPrice } from '../utils/cartPricing';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -144,7 +145,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
   };
 
-  const subtotal = items.reduce((s, i) => s + i.product.price * i.quantity, 0);
+  const {
+    subtotal,
+    discount,
+    shippingFee: shipping,
+    total,
+    totalQuantity: totalItemsCount,
+  } = computeCartSummary({
+    items,
+    activeCoupon: appliedCouponCode,
+    couponDiscount,
+  });
 
   const handleApplyCoupon = async (codeToApply: string) => {
     const cleaned = codeToApply.trim().toUpperCase();
@@ -196,10 +207,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   // Re-validate active coupon whenever subtotal or customer email changes so discount never goes stale
   useEffect(() => {
-    if (!isOpen || !appliedCouponCode || subtotal <= 0) return;
+    if (!isOpen || !appliedCouponCode) return;
+    if (subtotal <= 0) {
+      validationSeqRef.current += 1;
+      setAppliedCouponCode(null);
+      setCouponDiscount(0);
+      setCouponInput('');
+      setCouponMessage(null);
+      onAppliedCouponChange?.(null);
+      return;
+    }
+    const cleanEmail = formData.email.trim();
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return;
+    }
     const timer = setTimeout(() => {
       handleApplyCoupon(appliedCouponCode);
-    }, 150);
+    }, 450);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal, formData.email]);
@@ -225,12 +249,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   }, [isOpen]);
 
   if (!isOpen) return null;
-
-  const defaultDiscount = subtotal > 30000 ? Math.round(subtotal * 0.1) : 0;
-  const discount = appliedCouponCode ? couponDiscount : defaultDiscount;
-  const shipping = appliedCouponCode === 'TESTPAY' || subtotal >= 3999 ? 0 : 250;
-  const total = Math.max(0, subtotal - discount + shipping);
-  const totalItemsCount = items.reduce((s, i) => s + i.quantity, 0);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const next = { ...formData, [e.target.name]: e.target.value };
@@ -787,8 +805,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
                 {showItemSummary && (
                   <div className="p-4 border-t border-[#E7E0DA] bg-[#FAF8F5]/60 space-y-3 max-h-48 overflow-y-auto divide-y divide-[#E7E0DA]/70">
-                    {items.map((item) => (
-                      <div key={item.product.id} className="pt-2.5 first:pt-0 flex items-center justify-between text-xs">
+                    {items.map((item) => {
+                      const itemKey = getCartItemKey(item.product.id, item.variantId);
+                      const unitPrice = getCartItemUnitPrice(item);
+                      return (
+                      <div key={itemKey} className="pt-2.5 first:pt-0 flex items-center justify-between text-xs">
                         <div className="flex items-center space-x-3">
                           <img
                             src={getOptimizedImageUrl(item.product.cleanImage || item.product.image)}
@@ -803,15 +824,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                               {item.product.name}
                             </span>
                             <span className="text-[10.5px] text-[#8C827A]">
-                              Qty: {item.quantity} • {item.product.categoryDisplay}
+                              Qty: {item.quantity}{item.selectedSize ? ` • ${item.selectedSize}` : ''} • {item.product.categoryDisplay}
                             </span>
                           </div>
                         </div>
                         <span className="font-sans font-semibold text-[#292624]">
-                          ₹{(item.product.price * item.quantity).toLocaleString('en-IN')}
+                          ₹{(unitPrice * item.quantity).toLocaleString('en-IN')}
                         </span>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1002,9 +1024,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs flex items-center justify-between">
                     <div className="flex items-center space-x-2">
                       <span className="font-mono font-bold text-emerald-800">{appliedCouponCode}</span>
-                      <span className="text-emerald-700">Applied</span>
+                      <span className="text-emerald-700">{isApplyingCoupon ? 'Recalculating...' : 'Applied'}</span>
                     </div>
-                    <span className="font-bold text-emerald-800">-₹{discount.toLocaleString('en-IN')}</span>
+                    <span className="font-bold text-emerald-800">
+                      {isApplyingCoupon ? '...' : `-₹${discount.toLocaleString('en-IN')}`}
+                    </span>
                   </div>
                 ) : (
                   <div className="flex space-x-2">
@@ -1039,10 +1063,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <span>Items Subtotal ({totalItemsCount} items)</span>
                   <span className="font-sans font-medium text-[#292624]">₹{subtotal.toLocaleString('en-IN')}</span>
                 </div>
-                {discount > 0 && (
+                {(discount > 0 || (appliedCouponCode && isApplyingCoupon)) && (
                   <div className="flex justify-between text-emerald-800 font-medium">
                     <span>Discount {appliedCouponCode ? `(${appliedCouponCode})` : '(VIP Tier)'}</span>
-                    <span className="font-sans">-₹{discount.toLocaleString('en-IN')}</span>
+                    <span className="font-sans">{isApplyingCoupon ? 'Recalculating...' : `-₹${discount.toLocaleString('en-IN')}`}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-[#77716F]">
@@ -1053,7 +1077,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </div>
                 <div className="flex justify-between text-[15px] font-sans font-bold text-[#292624] pt-2 border-t border-[#E7E0DA]">
                   <span>Total Payable</span>
-                  <span className="font-sans text-[17px]">₹{total.toLocaleString('en-IN')}</span>
+                  <span className="font-sans text-[17px]">
+                    {isApplyingCoupon ? 'Calculating...' : `₹${total.toLocaleString('en-IN')}`}
+                  </span>
                 </div>
               </div>
 
@@ -1061,13 +1087,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div className="pt-2 space-y-2 text-center">
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isApplyingCoupon}
                   className="w-full h-12 sm:h-13 rounded-full bg-[#24211E] hover:bg-black text-white text-[13px] sm:text-[14px] font-sans font-medium tracking-[0.08em] uppercase transition-all shadow-md active:scale-98 disabled:opacity-75 flex items-center justify-center space-x-2 cursor-pointer"
                 >
-                  {isSubmitting ? (
+                  {isSubmitting || isApplyingCoupon ? (
                     <div className="flex items-center space-x-2">
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Processing...</span>
+                      <span>{isApplyingCoupon ? 'Updating Coupon...' : 'Processing...'}</span>
                     </div>
                   ) : (
                     <>

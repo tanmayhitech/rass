@@ -9,6 +9,7 @@ interface WishlistDrawerProps {
   items: Product[];
   onRemove: (productId: string) => void;
   onMoveToCart: (product: Product) => void;
+  onSelectProduct?: (product: Product) => void;
 }
 
 export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
@@ -17,6 +18,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
   items,
   onRemove,
   onMoveToCart,
+  onSelectProduct,
 }) => {
   if (!isOpen) return null;
 
@@ -91,16 +93,34 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                       <span className="text-sm font-sans font-semibold text-[#292624]">
                         ₹{product.price.toLocaleString('en-IN')}
                       </span>
-                      <button
-                        onClick={() => {
-                          onMoveToCart(product);
-                          onRemove(product.id);
-                        }}
-                        className="px-3 py-1 rounded-full bg-[#A783A2] hover:bg-[#936E8F] text-white text-[11px] font-medium tracking-wider uppercase flex items-center space-x-1 shadow-xs"
-                      >
-                        <ShoppingBag className="w-3 h-3" />
-                        <span>Move to Bag</span>
-                      </button>
+                      {(() => {
+                        const activeVars = (product.variants || []).filter((v) => v.isActive !== false);
+                        const hasMulti = activeVars.length > 1;
+                        const isSoldOut = !product.inStock || (product.stockCount !== undefined && product.stockCount <= 0);
+                        return (
+                          <button
+                            disabled={isSoldOut}
+                            onClick={() => {
+                              if (isSoldOut) return;
+                              if (hasMulti && onSelectProduct) {
+                                onClose();
+                                onSelectProduct(product);
+                                return;
+                              }
+                              onMoveToCart(product);
+                              onRemove(product.id);
+                            }}
+                            className={`px-3 py-1 rounded-full text-[11px] font-medium tracking-wider uppercase flex items-center space-x-1 shadow-xs ${
+                              isSoldOut
+                                ? 'bg-[#ECE6E0] text-[#7A716A] cursor-not-allowed'
+                                : 'bg-[#A783A2] hover:bg-[#936E8F] text-white cursor-pointer'
+                            }`}
+                          >
+                            <ShoppingBag className="w-3 h-3" />
+                            <span>{isSoldOut ? 'Sold Out' : hasMulti ? 'Select Size' : 'Move to Bag'}</span>
+                          </button>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>
