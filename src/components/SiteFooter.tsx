@@ -6,6 +6,7 @@ interface SiteFooterProps {
   onNavClick: (page: ActivePage) => void;
   onCategoryClick: (category: ProductCategory) => void;
   onPolicyClick: (policy: InfoSection) => void;
+  onTrackOrder?: () => void;
   onReplayIntro?: () => void;
 }
 
@@ -13,6 +14,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
   onNavClick,
   onCategoryClick,
   onPolicyClick,
+  onTrackOrder,
   onReplayIntro,
 }) => {
   // Mobile accordion state (Shop is open by default for immediate discovery)
@@ -279,6 +281,16 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                 Help
               </h3>
               <ul className="space-y-3 sm:space-y-3.5 text-[13.5px] sm:text-[14px] font-medium text-[#5C5855]">
+                {onTrackOrder && (
+                  <li>
+                    <button
+                      onClick={onTrackOrder}
+                      className="hover:text-[#A783A2] transition-colors text-left cursor-pointer font-semibold text-[#292624]"
+                    >
+                      Track Order
+                    </button>
+                  </li>
+                )}
                 <li>
                   <button 
                     onClick={() => onPolicyClick('shipping')} 
@@ -498,6 +510,16 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
               </button>
               {openSections.help && (
                 <ul className="pb-3 pt-0.5 space-y-2.5 text-[13.5px] font-medium text-[#5C5855]">
+                  {onTrackOrder && (
+                    <li>
+                      <button
+                        onClick={onTrackOrder}
+                        className="w-full text-left py-1 hover:text-[#A783A2] transition-colors font-semibold text-[#292624]"
+                      >
+                        Track Order
+                      </button>
+                    </li>
+                  )}
                   <li>
                     <button 
                       onClick={() => onPolicyClick('shipping')} 

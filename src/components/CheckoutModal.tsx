@@ -34,6 +34,7 @@ interface CheckoutModalProps {
   onClose: () => void;
   items: CartItem[];
   onOrderComplete: (order: Order) => void;
+  onTrackOrder?: (orderId: string, token?: string) => void;
   initialCoupon?: string;
   onAppliedCouponChange?: (code: string | null) => void;
 }
@@ -43,6 +44,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onClose,
   items,
   onOrderComplete,
+  onTrackOrder,
   initialCoupon,
   onAppliedCouponChange,
 }) => {
@@ -123,6 +125,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
   const [showItemSummary, setShowItemSummary] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
+  const [copiedAccessToken, setCopiedAccessToken] = useState(false);
 
   // Reset completed order receipt whenever modal closes or reopens with a fresh cart
   useEffect(() => {
@@ -608,6 +611,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
               {/* Order Receipt Box */}
               {(() => {
+                const accessToken = orderService.getOrderToken(completedOrder.id);
                 const orderSnapshots = (completedOrder.itemSnapshots && completedOrder.itemSnapshots.length > 0)
                   ? completedOrder.itemSnapshots
                   : (Array.isArray(completedOrder.items) && completedOrder.items.length > 0)
@@ -624,33 +628,68 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
                 return (
                   <div className="bg-white p-5 sm:p-6 rounded-[14px] border border-[#E7E0DA] text-left text-xs space-y-3.5 max-w-lg mx-auto shadow-sm font-sans">
-                    {/* Token & Status */}
-                    <div className="flex justify-between items-center border-b border-[#E7E0DA] pb-3">
-                      <div>
-                        <span className="text-[#8C827A] text-[11px] font-medium block">Order Reference Token</span>
-                        <div className="flex items-center space-x-1.5 mt-0.5">
-                          <span className="font-mono font-bold text-[#292624] bg-[#FAF8F5] px-2.5 py-0.5 rounded border border-[#E7E0DA] text-[13px]">
-                            {completedOrder.id}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={handleCopyToken}
-                            className="p-1 rounded border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-[#77716F] hover:text-[#292624] transition-colors cursor-pointer inline-flex items-center gap-1"
-                            title="Copy Order Token"
-                          >
-                            {copiedToken ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                <span className="text-[10px] text-emerald-700 font-medium">Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" />
-                                <span className="text-[10px]">Copy</span>
-                              </>
-                            )}
-                          </button>
+                    {/* Order ID, Tracking Token & Status */}
+                    <div className="flex flex-wrap justify-between items-start gap-2 border-b border-[#E7E0DA] pb-3">
+                      <div className="space-y-2">
+                        <div>
+                          <span className="text-[#8C827A] text-[11px] font-medium block">Order ID</span>
+                          <div className="flex items-center space-x-1.5 mt-0.5">
+                            <span className="font-mono font-bold text-[#292624] bg-[#FAF8F5] px-2.5 py-0.5 rounded border border-[#E7E0DA] text-[13px]">
+                              {completedOrder.id}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={handleCopyToken}
+                              className="p-1 rounded border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-[#77716F] hover:text-[#292624] transition-colors cursor-pointer inline-flex items-center gap-1"
+                              title="Copy Order ID"
+                            >
+                              {copiedToken ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span className="text-[10px] text-emerald-700 font-medium">Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5" />
+                                  <span className="text-[10px]">Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
                         </div>
+
+                        {accessToken && (
+                          <div>
+                            <span className="text-[#8C827A] text-[10.5px] font-medium block">Verification Token (save for tracking)</span>
+                            <div className="flex items-center space-x-1.5 mt-0.5">
+                              <span className="font-mono text-[#5C5652] bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#E7E0DA] text-[11px] max-w-[190px] truncate">
+                                {accessToken}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(accessToken);
+                                  setCopiedAccessToken(true);
+                                  setTimeout(() => setCopiedAccessToken(false), 2000);
+                                }}
+                                className="p-1 rounded border border-[#E7E0DA] bg-white hover:bg-[#FAF8F5] text-[#77716F] hover:text-[#292624] transition-colors cursor-pointer inline-flex items-center gap-1"
+                                title="Copy Verification Token"
+                              >
+                                {copiedAccessToken ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-emerald-600" />
+                                    <span className="text-[10px] text-emerald-700 font-medium">Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" />
+                                    <span className="text-[10px]">Copy</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       <div className="text-right">
@@ -758,19 +797,34 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <span>Invoice and Certificate of Authenticity sent to {completedOrder.email}</span>
               </div>
 
-              <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => PDFService.downloadInvoice(completedOrder)}
-                  className="inline-flex items-center space-x-2 px-6 py-3 rounded-full bg-white border border-[#E7E0DA] hover:bg-[#FAF8F5] text-[#292624] text-[12px] font-semibold tracking-[0.1em] uppercase transition-all shadow-xs cursor-pointer"
+                  className="inline-flex items-center space-x-2 px-5 py-3 rounded-full bg-white border border-[#E7E0DA] hover:bg-[#FAF8F5] text-[#292624] text-[12px] font-semibold tracking-[0.08em] uppercase transition-all shadow-xs cursor-pointer"
                 >
                   <Download className="w-4 h-4 text-[#A783A2]" />
-                  <span>Download Tax Invoice (PDF)</span>
+                  <span>Download Invoice (PDF)</span>
                 </button>
+                {onTrackOrder && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ordId = completedOrder.id;
+                      const tok = orderService.getOrderToken(ordId) || completedOrder.email;
+                      handleClose();
+                      onTrackOrder(ordId, tok);
+                    }}
+                    className="inline-flex items-center space-x-2 px-5 py-3 rounded-full bg-[#24211E] hover:bg-[#8E6D87] text-white text-[12px] font-semibold tracking-[0.08em] uppercase transition-all shadow-xs cursor-pointer"
+                  >
+                    <Package className="w-4 h-4 text-[#E7C697]" />
+                    <span>Track Order</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="px-8 py-3 rounded-full bg-[#A783A2] hover:bg-[#966F91] text-white text-[12px] font-semibold tracking-[0.14em] uppercase transition-all shadow-md active:scale-98 cursor-pointer"
+                  className="px-7 py-3 rounded-full bg-[#A783A2] hover:bg-[#966F91] text-white text-[12px] font-semibold tracking-[0.12em] uppercase transition-all shadow-md active:scale-98 cursor-pointer"
                 >
                   Continue Shopping
                 </button>

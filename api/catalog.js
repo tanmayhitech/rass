@@ -1133,6 +1133,113 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, orders });
     }
 
+    if (action === 'track_order') {
+      const { orderId, verification } = req.body || {};
+      const cleanOrderId = String(orderId || '').trim().toUpperCase();
+      const cleanVerification = String(verification || '').trim();
+      if (!cleanOrderId || !cleanVerification) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide both your Order ID and Email, Phone, or Tracking Token.',
+        });
+      }
+
+      const { data: dbOrder, error: ordErr } = await supabase
+        .from('orders')
+        .select('*')
+        .eq('id', cleanOrderId)
+        .maybeSingle();
+
+      if (ordErr) {
+        throw new Error(`Order lookup failed: ${ordErr.message}`);
+      }
+      if (!dbOrder) {
+        return res.status(404).json({
+          success: false,
+          message: 'Order not found or verification details did not match.',
+        });
+      }
+
+      const tokenValid = verifyOrderAccessToken(dbOrder.id, dbOrder.customer_email, cleanVerification);
+      const emailValid =
+        Boolean(dbOrder.customer_email) &&
+        cleanVerification.toLowerCase() === String(dbOrder.customer_email).trim().toLowerCase();
+      const normInputPhone = cleanVerification.replace(/[^0-9]/g, '').slice(-10);
+      const normOrderPhone = String(dbOrder.customer_phone || '').replace(/[^0-9]/g, '').slice(-10);
+      const phoneValid = Boolean(normInputPhone.length === 10 && normOrderPhone === normInputPhone);
+
+      if (!tokenValid && !emailValid && !phoneValid) {
+        return res.status(403).json({
+          success: false,
+          message: 'Order not found or verification details did not match.',
+        });
+      }
+
+      const { data: dbItems, error: itemsErr } = await supabase
+        .from('order_items')
+        .select('*')
+        .eq('order_id', dbOrder.id);
+
+      if (itemsErr) {
+        throw new Error(`Order items lookup failed: ${itemsErr.message}`);
+      }
+
+      const dateObj = new Date(dbOrder.created_at || Date.now());
+      const resolvedStatus =
+        dbOrder.fulfilment_status === 'cancelled'
+          ? 'Cancelled'
+          : dbOrder.fulfilment_status === 'delivered'
+            ? 'Delivered'
+            : dbOrder.fulfilment_status === 'shipped'
+              ? 'Shipped'
+              : dbOrder.payment_status === 'captured'
+                ? 'Processing'
+                : 'Pending';
+
+      const snapshots = (dbItems || []).map((item) => ({
+        id: item.id,
+        productId: item.product_id_snapshot,
+        variantId: item.product_variant_id || undefined,
+        productTitle: item.product_title_snapshot,
+        variantName: item.variant_name_snapshot,
+        sku: item.sku_snapshot,
+        imageUrl: item.image_url_snapshot,
+        unitPrice: Number(item.unit_price) || 0,
+        quantity: Number(item.quantity) || 1,
+        lineSubtotal: Number(item.line_subtotal) || 0,
+      }));
+
+      return res.status(200).json({
+        success: true,
+        order: {
+          id: dbOrder.id,
+          customerName: dbOrder.customer_name || 'Valued Patron',
+          city: dbOrder.shipping_city || '',
+          state: dbOrder.shipping_state || '',
+          subtotal: Number(dbOrder.subtotal) || 0,
+          discount: Number(dbOrder.discount_amount) || 0,
+          shippingFee: Number(dbOrder.shipping_fee) || 0,
+          tax: Number(dbOrder.tax_amount) || 0,
+          total: Number(dbOrder.total_amount) || 0,
+          date: dateObj.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+          orderTime: dateObj.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
+          status: resolvedStatus,
+          paymentStatus: dbOrder.payment_status || 'pending',
+          fulfilmentStatus: dbOrder.fulfilment_status || 'unfulfilled',
+          paymentMethod: dbOrder.payment_method || 'Prepaid',
+          appliedCoupon: dbOrder.applied_coupon_code || undefined,
+          awbNumber: dbOrder.tracking_number || undefined,
+          courierPartner: dbOrder.courier_name || undefined,
+          trackingUrl: dbOrder.tracking_number
+            ? `https://shiprocket.co/tracking/${encodeURIComponent(dbOrder.tracking_number)}`
+            : undefined,
+          itemSnapshots: snapshots,
+          createdAt: dbOrder.created_at,
+          updatedAt: dbOrder.updated_at,
+        },
+      });
+    }
+
     if (action === 'sync_order') {
       const { orderId, updates } = req.body || {};
       if (!orderId) return res.status(400).json({ success: false, message: 'Missing orderId' });

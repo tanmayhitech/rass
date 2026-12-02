@@ -17,160 +17,26 @@ import { computeCartSummary, resolveProductVariant } from '../utils/cartPricing'
 const STORAGE_KEYS = {
   ORDERS: 'rass_orders',
   PENDING_SYNC: 'rass_pending_sync_orders',
+  CUSTOMER_BOOKMARKS: 'rass_customer_orders',
 };
 
-const INITIAL_ORDERS: Order[] = [
-  {
-    id: 'RASS-ORD-841920',
-    customerName: 'Meera Singhania',
-    email: 'meera.s@example.com',
-    phone: '+91 98201 11223',
-    shippingAddress: '42, Vasant Vihar, Poorvi Marg',
-    city: 'New Delhi',
-    state: 'Delhi',
-    pincode: '110057',
-    country: 'India',
-    items: [],
-    itemSnapshots: [
-      {
-        id: 'snap-01',
-        productId: 'rass-jhumka-01',
-        productTitle: 'Pastel Tribal Silver Jhumka Earrings',
-        variantName: 'Standard Pair',
-        sku: 'RASS-JHM-01-STD',
-        imageUrl: '/images/Pastel Tribal Silver Jhumka Earrings.png',
-        unitPrice: 5000,
-        quantity: 1,
-        lineSubtotal: 5000,
-      }
-    ],
-    subtotal: 5000,
-    discount: 500,
-    shippingFee: 0,
-    tax: 0,
-    total: 4500,
-    date: '14 Oct 2026',
-    orderTime: '02:30 PM',
-    status: 'Shipped',
-    paymentStatus: 'captured',
-    fulfilmentStatus: 'shipped',
-    paymentMethod: 'Razorpay UPI (Prepaid)',
-    razorpayOrderId: 'order_rass_live_841920',
-    razorpayPaymentId: 'pay_live_meera_74829',
-    awbNumber: 'SR-841920194-DL',
-    courierPartner: 'BlueDart Express',
-    trackingUrl: 'https://track.bluedart.com/SR-841920194-DL',
-    appliedCoupon: 'WELCOME10',
-    createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
-    updatedAt: new Date(Date.now() - 3 * 86400000).toISOString(),
-  },
-  {
-    id: 'RASS-ORD-519283',
-    customerName: 'Ananya Roy',
-    email: 'ananya.roy@example.com',
-    phone: '+91 98310 99881',
-    shippingAddress: '16/2 Ballygunge Circular Road',
-    city: 'Kolkata',
-    state: 'West Bengal',
-    pincode: '700019',
-    country: 'India',
-    items: [],
-    itemSnapshots: [
-      {
-        id: 'snap-02',
-        productId: 'rass-wst-11',
-        productTitle: 'Scarlet Bee Necklace',
-        variantName: 'Standard (1 Piece)',
-        sku: 'RASS-WST-011',
-        imageUrl: '/images/western/scarlet-bee-necklace.png',
-        unitPrice: 1450,
-        quantity: 1,
-        lineSubtotal: 1450,
-      },
-      {
-        id: 'snap-03',
-        productId: 'rass-ear-07',
-        productTitle: 'Oceania Earrings',
-        variantName: 'Standard Pair (1 Piece)',
-        sku: 'RASS-EAR-007',
-        imageUrl: '/images/earrings/oceania-earrings.png',
-        unitPrice: 1450,
-        quantity: 1,
-        lineSubtotal: 1450,
-      }
-    ],
-    subtotal: 2900,
-    discount: 580,
-    shippingFee: 0,
-    tax: 0,
-    total: 2320,
-    date: '16 Oct 2026',
-    orderTime: '05:15 PM',
-    status: 'Delivered',
-    paymentStatus: 'captured',
-    fulfilmentStatus: 'delivered',
-    paymentMethod: 'Razorpay NetBanking',
-    razorpayOrderId: 'order_rass_live_519283',
-    razorpayPaymentId: 'pay_live_ananya_91823',
-    awbNumber: 'DEL-519283-WB',
-    courierPartner: 'Delhivery Surface',
-    trackingUrl: 'https://delhivery.com/track/DEL-519283-WB',
-    appliedCoupon: 'RASS20',
-    createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
-    updatedAt: new Date(Date.now() - 1 * 86400000).toISOString(),
-  },
-  {
-    id: 'RASS-ORD-291048',
-    customerName: 'Pooja Hegde',
-    email: 'pooja.h@example.com',
-    phone: '+91 97412 34567',
-    shippingAddress: 'Villa 14, Palm Meadows, Whitefield',
-    city: 'Bengaluru',
-    state: 'Karnataka',
-    pincode: '560066',
-    country: 'India',
-    items: [],
-    itemSnapshots: [
-      {
-        id: 'snap-04',
-        productId: 'rass-pin-01',
-        productTitle: 'Golden Leaf Vine Earpin',
-        variantName: 'Single Piece',
-        sku: 'RASS-PIN-001',
-        imageUrl: '/images/earpins/golden-leaf-vine-earpin.png',
-        unitPrice: 750,
-        quantity: 1,
-        lineSubtotal: 750,
-      },
-      {
-        id: 'snap-05',
-        productId: 'rass-wst-01',
-        productTitle: 'Beetle Boo Necklace',
-        variantName: 'Standard (1 Piece)',
-        sku: 'RASS-WST-001',
-        imageUrl: '/images/western/beetle-boo-necklace.png',
-        unitPrice: 2250,
-        quantity: 1,
-        lineSubtotal: 2250,
-      }
-    ],
-    subtotal: 3000,
-    discount: 0,
-    shippingFee: 0,
-    tax: 0,
-    total: 3000,
-    date: '18 Oct 2026',
-    orderTime: '11:42 AM',
-    status: 'Processing',
-    paymentStatus: 'captured',
-    fulfilmentStatus: 'processing',
-    paymentMethod: 'Razorpay UPI (Google Pay)',
-    razorpayOrderId: 'order_rass_live_291048',
-    razorpayPaymentId: 'pay_live_pooja_11294',
-    createdAt: new Date(Date.now() - 1 * 86400000).toISOString(),
-    updatedAt: new Date().toISOString(),
-  }
-];
+export interface CustomerOrderBookmark {
+  orderId: string;
+  orderToken?: string;
+  email: string;
+  customerName: string;
+  total: number;
+  date: string;
+  status: string;
+  paymentStatus: string;
+  itemCount: number;
+}
+
+const LEGACY_SEEDED_ORDER_IDS = new Set([
+  'RASS-ORD-841920',
+  'RASS-ORD-519283',
+  'RASS-ORD-291048',
+]);
 
 export interface CreateOrderParams {
   customerName: string;
@@ -205,14 +71,25 @@ class OrderService {
   public getOrderToken(orderId: string): string | undefined {
     const inMem = this.orderTokens.get(orderId);
     if (inMem) return inMem;
-    if (typeof window !== 'undefined' && window.sessionStorage) {
+    if (typeof window !== 'undefined') {
       try {
-        const raw = window.sessionStorage.getItem('rass_order_tokens');
-        if (raw) {
-          const parsed = JSON.parse(raw);
+        const rawSession = window.sessionStorage?.getItem('rass_order_tokens');
+        if (rawSession) {
+          const parsed = JSON.parse(rawSession);
           if (parsed && typeof parsed[orderId] === 'string') {
             this.orderTokens.set(orderId, parsed[orderId]);
             return parsed[orderId];
+          }
+        }
+        const rawLocal = window.localStorage?.getItem(STORAGE_KEYS.CUSTOMER_BOOKMARKS);
+        if (rawLocal) {
+          const list = JSON.parse(rawLocal);
+          if (Array.isArray(list)) {
+            const found = list.find((b) => b?.orderId === orderId && typeof b?.orderToken === 'string');
+            if (found?.orderToken) {
+              this.orderTokens.set(orderId, found.orderToken);
+              return found.orderToken;
+            }
           }
         }
       } catch {
@@ -234,6 +111,86 @@ class OrderService {
         // ignore storage error
       }
     }
+  }
+
+  public getCustomerOrderBookmarks(): CustomerOrderBookmark[] {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEYS.CUSTOMER_BOOKMARKS);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((b) => b?.orderId && !LEGACY_SEEDED_ORDER_IDS.has(b.orderId));
+    } catch {
+      return [];
+    }
+  }
+
+  public saveCustomerOrderBookmark(order: Order, token?: string): void {
+    if (typeof window === 'undefined' || !window.localStorage || !order?.id) return;
+    try {
+      const resolvedToken = token || this.getOrderToken(order.id);
+      const itemCount =
+        order.itemSnapshots?.reduce((s, i) => s + (i.quantity || 1), 0) ||
+        order.items?.reduce((s, i) => s + (i.quantity || 1), 0) ||
+        1;
+      const existing = this.getCustomerOrderBookmarks();
+      const idx = existing.findIndex((b) => b.orderId === order.id);
+      const entry: CustomerOrderBookmark = {
+        orderId: order.id,
+        orderToken: resolvedToken || (idx >= 0 ? existing[idx].orderToken : undefined),
+        email: order.email || '',
+        customerName: order.customerName || 'Valued Patron',
+        total: order.total,
+        date: order.date || '',
+        status: order.status || 'Processing',
+        paymentStatus: order.paymentStatus || 'pending',
+        itemCount,
+      };
+      const next = [entry, ...existing.filter((b) => b.orderId !== order.id)].slice(0, 15);
+      window.localStorage.setItem(STORAGE_KEYS.CUSTOMER_BOOKMARKS, JSON.stringify(next));
+    } catch {
+      // ignore storage error
+    }
+  }
+
+  public async trackOrder(orderId: string, verification: string): Promise<{
+    success: boolean;
+    order?: Partial<Order> & {
+      id: string;
+      customerName: string;
+      city: string;
+      state: string;
+      total: number;
+      date: string;
+      status: string;
+      paymentStatus: PaymentStatus;
+      fulfilmentStatus: FulfilmentStatus;
+      itemSnapshots: OrderItemSnapshot[];
+    };
+    message?: string;
+  }> {
+    const cleanId = orderId.trim().toUpperCase();
+    const cleanVer = verification.trim();
+    if (!cleanId || !cleanVer) {
+      return { success: false, message: 'Enter both your Order ID and Email, Phone, or Token.' };
+    }
+    const resp = await fetch('/api/catalog', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'track_order',
+        orderId: cleanId,
+        verification: cleanVer,
+      }),
+    });
+    const json = await resp.json().catch(() => null);
+    if (!resp.ok || !json?.success || !json?.order) {
+      return {
+        success: false,
+        message: json?.message || `Unable to locate order #${cleanId}.`,
+      };
+    }
+    return { success: true, order: json.order };
   }
 
   public subscribe(listener: OrderChangeListener): () => void {
@@ -264,8 +221,9 @@ class OrderService {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Preserve order snapshots and items as saved without stripping by product-name keywords
-          this.orders = parsed.map((o: Order) => {
+          // Strip legacy seeded demo orders so real store orders remain clean
+          const cleaned = parsed.filter((o: Order) => o?.id && !LEGACY_SEEDED_ORDER_IDS.has(o.id));
+          this.orders = cleaned.map((o: Order) => {
             const rawSnapshots = (o.itemSnapshots && o.itemSnapshots.length > 0)
               ? o.itemSnapshots
               : (Array.isArray(o.items) ? o.items.map((i, idx) => ({
@@ -293,14 +251,7 @@ class OrderService {
           return;
         }
       }
-      const isDemoMode =
-        typeof window !== 'undefined' &&
-        Boolean((import.meta as any).env?.DEV) &&
-        localStorage.getItem('rass_demo_mode') === 'true';
-      this.orders = isDemoMode ? INITIAL_ORDERS : [];
-      if (isDemoMode) {
-        this.saveOrders();
-      }
+      this.orders = [];
     } catch (e) {
       this.orders = [];
     }
@@ -643,6 +594,7 @@ class OrderService {
         newOrder.total = apiJson.repriced.total;
         newOrder.appliedCoupon = apiJson.repriced.appliedCoupon || undefined;
       }
+      this.saveCustomerOrderBookmark(newOrder, apiJson.orderToken);
       // Mirror confirmed server stock deduction locally without firing unauthenticated /api/catalog adjust_stock
       for (const item of verifiedItems) {
         const variants = storeService.getVariants(item.product.id);
@@ -758,6 +710,7 @@ class OrderService {
     order.updatedAt = new Date().toISOString();
 
     this.saveOrders();
+    this.saveCustomerOrderBookmark(order);
 
     // Dispatch order confirmation email now that payment is captured
     emailService.sendOrderConfirmationEmail(order).catch((err) => {

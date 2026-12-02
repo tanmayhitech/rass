@@ -103,6 +103,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <Eye className="w-3.5 h-3.5 text-[#A783A2]" />
           <span>Quick View</span>
         </button>
+
+        {/* Mobile Quick View Pill */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectProduct(product);
+          }}
+          className="md:hidden absolute bottom-2 right-2 w-8 h-8 rounded-full bg-white/90 text-[#292624] border border-[#E7E0DA]/80 shadow-sm backdrop-blur-sm flex items-center justify-center z-10 active:scale-90 cursor-pointer"
+          aria-label={`Quick view ${product.name}`}
+        >
+          <Eye className="w-3.5 h-3.5 text-[#8E6D87]" />
+        </button>
       </div>
 
       {/* 2. CARD CONTENT & TYPOGRAPHY (WITH CLEAN BG UNDER TEXT) */}
@@ -137,25 +149,31 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             )}
           </div>
 
-          {/* Sleek + Add CTA */}
+          {/* Sleek + Add / Enquire CTA */}
           <button
-            onClick={handleAddToCart}
-            disabled={isSoldOut}
-            className={`h-7 sm:h-8 rounded-full text-[10.5px] font-sans font-medium tracking-[0.06em] uppercase transition-all duration-200 flex items-center justify-center shrink-0 ${
+            onClick={(e) => {
+              if (isSoldOut) {
+                e.stopPropagation();
+                onSelectProduct(product);
+                return;
+              }
+              handleAddToCart(e);
+            }}
+            className={`h-7 sm:h-8 rounded-full text-[10.5px] font-sans font-medium tracking-[0.06em] uppercase transition-all duration-200 flex items-center justify-center shrink-0 cursor-pointer ${
               isSingleColumnMobile 
                 ? 'px-3 gap-1' 
                 : isSoldOut ? 'px-2.5 sm:px-3' : 'w-7 sm:w-auto px-0 sm:px-3 sm:gap-1'
             } ${
               isSoldOut
-                ? 'bg-[#ECE6E0] text-[#7A716A] cursor-not-allowed'
+                ? 'bg-[#F3EBF1] hover:bg-[#8E6D87] text-[#5B3D55] hover:text-white border border-[#8E6D87]/35 shadow-xs active:scale-95'
                 : isAdded 
-                  ? 'bg-[#8E6D87] text-white shadow-sm ring-1 ring-[#8E6D87]/40 active:scale-90 cursor-pointer' 
-                  : 'bg-[#24211E] hover:bg-[#8E6D87] text-white shadow-sm active:scale-90 cursor-pointer'
+                  ? 'bg-[#8E6D87] text-white shadow-sm ring-1 ring-[#8E6D87]/40 active:scale-90' 
+                  : 'bg-[#24211E] hover:bg-[#8E6D87] text-white shadow-sm active:scale-90'
             }`}
-            aria-label={isSoldOut ? `${product.name} is sold out` : isAdded ? `${product.name} is in your bag` : `Add ${product.name} to bag`}
+            aria-label={isSoldOut ? `Contact Atelier about ${product.name}` : isAdded ? `${product.name} is in your bag` : `Add ${product.name} to bag`}
           >
             {isSoldOut ? (
-              <span>Sold Out</span>
+              <span>Enquire</span>
             ) : hasMultipleVariants ? (
               <span className={isSingleColumnMobile ? 'px-1' : 'px-1.5 sm:px-0'}>Select</span>
             ) : isAdded ? (

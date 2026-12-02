@@ -29,10 +29,11 @@ export type HelpTab = 'shipping' | 'returns' | 'faqs' | 'payment' | 'terms';
 interface HelpViewProps {
   onBackToHome: () => void;
   onExploreShop: () => void;
+  onTrackOrder?: () => void;
   initialTab?: HelpTab;
 }
 
-export const HelpView: React.FC<HelpViewProps> = ({ onBackToHome, onExploreShop, initialTab = 'shipping' }) => {
+export const HelpView: React.FC<HelpViewProps> = ({ onBackToHome, onExploreShop, onTrackOrder, initialTab = 'shipping' }) => {
   const [activeTab, setActiveTab] = useState<HelpTab>(initialTab);
 
   React.useEffect(() => {
@@ -174,6 +175,19 @@ export const HelpView: React.FC<HelpViewProps> = ({ onBackToHome, onExploreShop,
           <p className="font-sans text-[13.5px] sm:text-[15.5px] text-[#77716F] leading-relaxed max-w-xl mx-auto">
             From sizing consultations and care rituals to order tracking and 48-hour exchanges.
           </p>
+
+          {onTrackOrder && (
+            <div className="mt-5">
+              <button
+                type="button"
+                onClick={onTrackOrder}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#24211E] hover:bg-[#8E6D87] text-white text-xs font-semibold tracking-[0.12em] uppercase transition-colors shadow-xs cursor-pointer"
+              >
+                <Package className="w-3.5 h-3.5 text-[#E7C697]" />
+                <span>Track Order with ID &amp; Token</span>
+              </button>
+            </div>
+          )}
 
           <div className="flex justify-center mt-4">
             <img 
