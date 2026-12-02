@@ -199,6 +199,41 @@ type OrderChangeListener = () => void;
 class OrderService {
   private orders: Order[] = [];
   private listeners: Set<OrderChangeListener> = new Set();
+  private orderTokens: Map<string, string> = new Map();
+
+  public getOrderToken(orderId: string): string | undefined {
+    const inMem = this.orderTokens.get(orderId);
+    if (inMem) return inMem;
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      try {
+        const raw = window.sessionStorage.getItem('rass_order_tokens');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed[orderId] === 'string') {
+            this.orderTokens.set(orderId, parsed[orderId]);
+            return parsed[orderId];
+          }
+        }
+      } catch {
+        // ignore storage error
+      }
+    }
+    return undefined;
+  }
+
+  private setOrderToken(orderId: string, token: string) {
+    this.orderTokens.set(orderId, token);
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      try {
+        const raw = window.sessionStorage.getItem('rass_order_tokens');
+        const parsed = raw ? JSON.parse(raw) : {};
+        parsed[orderId] = token;
+        window.sessionStorage.setItem('rass_order_tokens', JSON.stringify(parsed));
+      } catch {
+        // ignore storage error
+      }
+    }
+  }
 
   public subscribe(listener: OrderChangeListener): () => void {
     this.listeners.add(listener);
@@ -430,14 +465,17 @@ class OrderService {
           verifiedCouponCode = undefined;
         }
       } else {
-        // Fallback for promotional codes or test suites
-        verifiedDiscount = Math.min(params.discount || 0, verifiedSubtotal);
-        verifiedCouponCode = code.toUpperCase();
+        // Fail closed: never trust an unverified client-supplied discount for unknown coupon codes
+        console.warn(
+          `[SECURITY ENFORCEMENT] Unknown coupon "${params.appliedCoupon}" rejected rather than trusting client discount.`
+        );
+        verifiedDiscount = 0;
+        verifiedCouponCode = undefined;
       }
     } else {
-      // Default tier discount (e.g. 10% on orders > ₹30,000) if no coupon used, or respect client if within limit
+      // Default tier discount (10% on orders > ₹30,000) when no coupon is used
       const defaultTierDiscount = verifiedSubtotal > 30000 ? Math.round(verifiedSubtotal * 0.1) : 0;
-      verifiedDiscount = Math.min(params.discount || 0, defaultTierDiscount);
+      verifiedDiscount = defaultTierDiscount;
     }
 
     // Clamp discount so it cannot exceed subtotal
@@ -450,19 +488,23 @@ class OrderService {
     const verifiedTax = typeof params.tax === 'number' && params.tax >= 0 ? params.tax : 0;
     const verifiedTotal = Math.max(0, verifiedSubtotal - verifiedDiscount + verifiedShippingFee + verifiedTax);
 
-    // 6. Atomically deduct inventory for verified items
-    for (const item of verifiedItems) {
-      const variants = storeService.getVariants(item.product.id);
-      const targetVariant = variants[0];
-      if (targetVariant) {
-        storeService.adjustStock({
-          variantId: targetVariant.id,
-          quantityChange: -item.quantity,
-          movementType: 'order_deduction',
-          referenceId: orderId,
-          notes: `Sold via Order ${orderId} (${params.customerName})`,
-          createdBy: 'system',
-        });
+    // Offline / non-browser stock deduction happens locally; online browser deducts atomically in server create_order
+    const isBrowserOnline = typeof window !== 'undefined' && Boolean(window.location?.host);
+    if (!isBrowserOnline) {
+      for (const item of verifiedItems) {
+        const variants = storeService.getVariants(item.product.id);
+        const targetVariant = variants[0];
+        if (targetVariant) {
+          storeService.adjustStock({
+            variantId: targetVariant.id,
+            quantityChange: -item.quantity,
+            movementType: 'order_deduction',
+            referenceId: orderId,
+            notes: `Sold via Order ${orderId} (${params.customerName})`,
+            createdBy: 'system',
+            skipCloud: true,
+          });
+        }
       }
     }
 
@@ -547,57 +589,107 @@ class OrderService {
       }
     };
 
-    if (isSupabaseConfigured) {
-      (async () => {
-        try {
-          const { error: ordErr } = await supabase.from('orders').insert([
-            {
-              id: orderId,
-              customer_name: params.customerName,
-              customer_email: params.email,
-              customer_phone: params.phone,
-              shipping_address_line1: params.shippingAddress,
-              shipping_city: params.city,
-              shipping_state: params.state,
-              shipping_pincode: params.pincode,
-              shipping_country: params.country || 'India',
-              subtotal: verifiedSubtotal,
-              discount_amount: verifiedDiscount,
-              shipping_fee: verifiedShippingFee,
-              tax_amount: verifiedTax,
-              total_amount: verifiedTotal,
-              applied_coupon_code: verifiedCouponCode || null,
-              payment_method: params.paymentMethod,
-              payment_status: paymentStatus,
-              fulfilment_status: fulfilmentStatus,
-              razorpay_order_id: (newOrder.razorpayOrderId && !newOrder.razorpayOrderId.startsWith('order_sim_')) ? newOrder.razorpayOrderId : null,
-              razorpay_payment_id: newOrder.razorpayPaymentId || null,
-              razorpay_signature: newOrder.razorpaySignature || null,
-            }
-          ]);
-          if (ordErr) throw ordErr;
-
-          if (itemSnapshots.length > 0) {
-            const { error: itemErr } = await supabase.from('order_items').insert(
-              itemSnapshots.map((snap) => ({
-                order_id: orderId,
-                product_id_snapshot: snap.productId,
-                product_title_snapshot: snap.productTitle,
-                variant_name_snapshot: snap.variantName,
-                sku_snapshot: snap.sku,
-                image_url_snapshot: snap.imageUrl,
-                unit_price: snap.unitPrice,
-                quantity: snap.quantity,
-                line_subtotal: snap.lineSubtotal,
-              }))
-            );
-            if (itemErr) throw itemErr;
+    if (typeof window !== 'undefined' && window.location?.host) {
+      const headers = authService.isAuthenticated()
+        ? await authService.getAuthHeaders()
+        : { 'Content-Type': 'application/json' };
+      const apiResp = await fetch('/api/catalog', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'create_order',
+          order: newOrder,
+        }),
+      });
+      const apiJson = await apiResp.json().catch(() => null);
+      if (!apiResp.ok || !apiJson?.success) {
+        this.orders = this.orders.filter((o) => o.id !== orderId);
+        this.saveOrders();
+        throw new Error(apiJson?.message || `Failed to persist order to cloud database (HTTP ${apiResp.status})`);
+      }
+      if (apiJson.orderToken) {
+        this.setOrderToken(orderId, apiJson.orderToken);
+      }
+      if (apiJson.repriced) {
+        newOrder.subtotal = apiJson.repriced.subtotal;
+        newOrder.discount = apiJson.repriced.discount;
+        newOrder.shippingFee = apiJson.repriced.shippingFee;
+        newOrder.tax = apiJson.repriced.tax;
+        newOrder.total = apiJson.repriced.total;
+        newOrder.appliedCoupon = apiJson.repriced.appliedCoupon || undefined;
+      }
+      // Mirror confirmed server stock deduction locally without firing unauthenticated /api/catalog adjust_stock
+      for (const item of verifiedItems) {
+        const variants = storeService.getVariants(item.product.id);
+        const targetVariant = variants[0];
+        if (targetVariant) {
+          try {
+            storeService.adjustStock({
+              variantId: targetVariant.id,
+              quantityChange: -item.quantity,
+              movementType: 'order_deduction',
+              referenceId: orderId,
+              notes: `Sold via Order ${orderId} (${params.customerName})`,
+              createdBy: 'system',
+              skipCloud: true,
+            });
+          } catch {
+            // Will reconcile from cloud right below
           }
-        } catch (err) {
-          addPendingSync(orderId);
-          console.warn('Asynchronous Supabase order sync failed (queued for sync):', err);
         }
-      })();
+      }
+      this.saveOrders();
+      storeService.syncWithSupabase().catch(() => {});
+      broadcastOrderChange();
+    } else if (isSupabaseConfigured) {
+      try {
+        const { error: ordErr } = await supabase.from('orders').insert([
+          {
+            id: orderId,
+            customer_name: params.customerName,
+            customer_email: params.email,
+            customer_phone: params.phone,
+            shipping_address_line1: params.shippingAddress,
+            shipping_city: params.city,
+            shipping_state: params.state,
+            shipping_pincode: params.pincode,
+            shipping_country: params.country || 'India',
+            subtotal: verifiedSubtotal,
+            discount_amount: verifiedDiscount,
+            shipping_fee: verifiedShippingFee,
+            tax_amount: verifiedTax,
+            total_amount: verifiedTotal,
+            applied_coupon_code: verifiedCouponCode || null,
+            payment_method: params.paymentMethod,
+            payment_status: paymentStatus,
+            fulfilment_status: fulfilmentStatus,
+            razorpay_order_id: (newOrder.razorpayOrderId && !newOrder.razorpayOrderId.startsWith('order_sim_')) ? newOrder.razorpayOrderId : null,
+            razorpay_payment_id: newOrder.razorpayPaymentId || null,
+            razorpay_signature: newOrder.razorpaySignature || null,
+          }
+        ]);
+        if (ordErr) throw ordErr;
+
+        if (itemSnapshots.length > 0) {
+          const { error: itemErr } = await supabase.from('order_items').insert(
+            itemSnapshots.map((snap) => ({
+              order_id: orderId,
+              product_id_snapshot: snap.productId,
+              product_title_snapshot: snap.productTitle,
+              variant_name_snapshot: snap.variantName,
+              sku_snapshot: snap.sku,
+              image_url_snapshot: snap.imageUrl,
+              unit_price: snap.unitPrice,
+              quantity: snap.quantity,
+              line_subtotal: snap.lineSubtotal,
+            }))
+          );
+          if (itemErr) throw itemErr;
+        }
+      } catch (err) {
+        addPendingSync(orderId);
+        console.warn('Supabase order sync failed (queued for sync):', err);
+      }
     } else {
       addPendingSync(orderId);
     }
@@ -643,17 +735,7 @@ class OrderService {
       console.warn('[OrderService] Resend order confirmation email dispatch failed:', err);
     });
 
-    if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'sync_order',
-          orderId: params.orderId,
-          updates: { fulfilmentStatus: 'processing', paymentStatus: 'captured' }
-        }),
-      }).catch((err) => console.warn('Order status sync deferred:', err));
-    }
+    broadcastOrderChange();
 
     if (isSupabaseConfigured) {
       try {
@@ -703,6 +785,7 @@ class OrderService {
             referenceId: order.id,
             notes: `Auto-restocked after failed/abandoned payment (${reason || 'Payment incomplete'})`,
             createdBy: 'system',
+            skipCloud: true,
           });
         }
       }
@@ -717,15 +800,22 @@ class OrderService {
 
     if (typeof window !== 'undefined' && window.location?.host) {
       try {
-        await fetch('/api/razorpay', {
+        const headers = authService.isAuthenticated()
+          ? await authService.getAuthHeaders()
+          : { 'Content-Type': 'application/json' };
+        const failResp = await fetch('/api/razorpay', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             action: 'fail_payment',
             orderId,
+            orderToken: this.getOrderToken(orderId),
             errorDescription: reason || 'Transaction failed or dismissed',
           }),
         });
+        if (!failResp.ok) {
+          console.warn('Cloud fail_payment warning:', failResp.status);
+        }
         await storeService.syncWithSupabase().catch(() => {});
         import('./couponService')
           .then(({ couponService }) => couponService.syncWithSupabase().catch(() => {}))
@@ -808,9 +898,10 @@ class OrderService {
     this.saveOrders();
 
     if (typeof window !== 'undefined' && window.location?.host) {
-      fetch('/api/catalog', {
+      const headers = await authService.getAuthHeaders();
+      const syncResp = await fetch('/api/catalog', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           action: 'sync_order',
           orderId: params.orderId,
@@ -820,7 +911,12 @@ class OrderService {
             trackingNumber: params.awbNumber,
           }
         }),
-      }).catch((err) => console.warn('Order tracking sync deferred:', err));
+      });
+      if (!syncResp.ok && syncResp.status !== 404) {
+        const errJson = await syncResp.json().catch(() => null);
+        throw new Error(errJson?.message || `Cloud tracking update failed (HTTP ${syncResp.status})`);
+      }
+      broadcastOrderChange();
     }
 
     // Await tracking update email dispatch via Resend
@@ -876,6 +972,19 @@ class OrderService {
     order.updatedAt = new Date().toISOString();
 
     this.saveOrders();
+
+    // Release coupon reservation if unpaid order is cancelled
+    if (order.appliedCoupon && order.paymentStatus !== 'captured') {
+      try {
+        const { couponService } = await import('./couponService');
+        const rel = await couponService.releaseCouponReservation(order.id, this.getOrderToken(order.id));
+        if (!rel.success) {
+          console.warn('[OrderService] Coupon release warning on cancellation:', rel.message);
+        }
+      } catch (err) {
+        console.warn('[OrderService] Coupon release error on cancellation:', err);
+      }
+    }
 
     if (typeof window !== 'undefined' && window.location?.host) {
       const headers = await authService.getAuthHeaders();

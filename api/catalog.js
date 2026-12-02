@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import { requireAdmin } from './_auth.js';
+import { requireAdmin, verifyAdminUser } from './_auth.js';
+import { createOrderAccessToken, verifyOrderAccessToken } from './_orderAuth.js';
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
@@ -10,6 +11,8 @@ const ADMIN_ONLY_ACTIONS = new Set([
   'update_status',
   'delete_product',
   'adjust_stock',
+  'get_inventory_movements',
+  'update_low_stock_threshold',
   'get_orders',
   'sync_order',
   'delete_order',
@@ -20,6 +23,86 @@ const ADMIN_ONLY_ACTIONS = new Set([
 ]);
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function validateCouponInDb(supabase, { code, subtotal, customerEmail }) {
+  const formatted = String(code || '').trim().toUpperCase();
+  if (!formatted) {
+    return { valid: false, message: 'Coupon code is required.', discountAmount: 0 };
+  }
+
+  const { data: couponRow, error: fetchErr } = await supabase
+    .from('coupons')
+    .select('*')
+    .eq('code', formatted)
+    .maybeSingle();
+
+  if (fetchErr) throw new Error(`Coupon lookup failed: ${fetchErr.message}`);
+  if (!couponRow) {
+    return { valid: false, message: 'Invalid coupon code.', discountAmount: 0 };
+  }
+  if (couponRow.is_active === false) {
+    return { valid: false, message: 'This coupon is currently inactive.', discountAmount: 0 };
+  }
+  const startsAt = couponRow.start_date ? Date.parse(couponRow.start_date) : 0;
+  if (startsAt && startsAt > Date.now()) {
+    return { valid: false, message: 'This coupon is not active yet.', discountAmount: 0 };
+  }
+  const exp = couponRow.expiry_date || couponRow.end_date;
+  if (exp && new Date(exp).getTime() < Date.now()) {
+    return { valid: false, message: 'This coupon has expired.', discountAmount: 0 };
+  }
+  const minOrder = Number(couponRow.min_order_value) || 0;
+  const orderSubtotal = Number(subtotal) || 0;
+  if (orderSubtotal < minOrder) {
+    return {
+      valid: false,
+      message: `Minimum order value of ₹${minOrder.toLocaleString('en-IN')} required.`,
+      discountAmount: 0,
+    };
+  }
+  const maxRedemptions = Number(couponRow.max_redemptions) || 0;
+  const redemptionCount = Number(couponRow.redemption_count ?? couponRow.current_redemptions) || 0;
+  if (maxRedemptions > 0 && redemptionCount >= maxRedemptions) {
+    return { valid: false, message: 'This coupon has reached its maximum redemptions limit.', discountAmount: 0 };
+  }
+
+  const maxPerCust = Number(couponRow.max_per_customer) || 1;
+  if (customerEmail && maxPerCust > 0) {
+    const { count: custCount, error: custErr } = await supabase
+      .from('coupon_redemptions')
+      .select('id', { count: 'exact', head: true })
+      .eq('coupon_id', couponRow.id)
+      .eq('customer_email', String(customerEmail).trim().toLowerCase());
+    if (custErr) {
+      throw new Error(`Unable to verify per-customer coupon eligibility: ${custErr.message}`);
+    }
+    if ((custCount || 0) >= maxPerCust) {
+      return {
+        valid: false,
+        message: 'You have already reached the redemption limit for this promotion.',
+        discountAmount: 0,
+      };
+    }
+  }
+
+  const dType = couponRow.discount_type || 'percentage';
+  const dVal = Number(couponRow.discount_value) || 0;
+  const cap = Number(couponRow.max_discount_cap) || 0;
+  let discountAmount = 0;
+  if (dType === 'percentage') {
+    discountAmount = Math.round((orderSubtotal * dVal) / 100);
+    if (cap > 0 && discountAmount > cap) discountAmount = cap;
+  } else {
+    discountAmount = Math.min(dVal, orderSubtotal);
+  }
+
+  return {
+    valid: true,
+    message: `Coupon "${couponRow.code}" applied successfully! You saved ₹${discountAmount.toLocaleString('en-IN')}`,
+    discountAmount,
+    coupon: couponRow,
+  };
+}
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -130,6 +213,8 @@ export default async function handler(req, res) {
           weight: remote.weight_grams ? `${remote.weight_grams}g` : '10g',
           sku: primarySku,
           inStock: (remote.status === 'published' || !remote.status) && totalStock > 0,
+          isBestseller: Boolean(remote.is_bestseller),
+          isNew: Boolean(remote.is_new),
           status: remote.status || 'published',
           variants: attachedVariants,
           stockCount: totalStock,
@@ -164,6 +249,8 @@ export default async function handler(req, res) {
         updated_at: new Date().toISOString(),
       };
       if (product.category) dbUpdates.category_id = product.category;
+      if (product.isBestseller !== undefined) dbUpdates.is_bestseller = Boolean(product.isBestseller);
+      if (product.isNew !== undefined) dbUpdates.is_new = Boolean(product.isNew);
 
       const { error: updErr } = await supabase.from('products').update(dbUpdates).eq('id', pId);
       if (updErr) throw new Error(`Product update error: ${updErr.message}`);
@@ -207,6 +294,8 @@ export default async function handler(req, res) {
         dimensions: product.dimensions || '',
         weight_grams: parseFloat(product.weight || '10') || 10,
         details: Array.isArray(product.details) ? product.details : [],
+        is_bestseller: Boolean(product.isBestseller),
+        is_new: Boolean(product.isNew),
         status: product.status || 'published',
         updated_at: new Date().toISOString(),
       }]);
@@ -238,7 +327,7 @@ export default async function handler(req, res) {
 
       // 4. Insert/Upsert Product Image
       if (product.image) {
-        await supabase.from('product_images').insert([{
+        const { error: imgErr } = await supabase.from('product_images').insert([{
           product_id: pId,
           image_url: product.image,
           clean_image_url: product.cleanImage || product.image,
@@ -246,6 +335,7 @@ export default async function handler(req, res) {
           display_order: 0,
           is_primary: true,
         }]);
+        if (imgErr) throw new Error(`Product image insert error: ${imgErr.message}`);
       }
 
       return res.status(200).json({ success: true, message: 'Product successfully saved to cloud database.', id: pId });
@@ -270,18 +360,40 @@ export default async function handler(req, res) {
         return res.status(400).json({ success: false, message: 'Missing productId.' });
       }
 
-      // Check variants
-      const { data: variants } = await supabase.from('product_variants').select('id').eq('product_id', productId);
+      const { data: variants, error: varFetchErr } = await supabase
+        .from('product_variants')
+        .select('id')
+        .eq('product_id', productId);
+      if (varFetchErr) throw new Error(`Variant lookup error: ${varFetchErr.message}`);
+
       if (variants && variants.length > 0) {
-        const vIds = variants.map(v => v.id);
-        await supabase.from('inventory_movements').delete().in('variant_id', vIds);
-        await supabase.from('inventory_items').delete().in('variant_id', vIds);
-        await supabase.from('product_variants').delete().eq('product_id', productId);
+        const vIds = variants.map((v) => v.id);
+        const { data: invItems, error: invFetchErr } = await supabase
+          .from('inventory_items')
+          .select('id')
+          .in('variant_id', vIds);
+        if (invFetchErr) throw new Error(`Inventory lookup error: ${invFetchErr.message}`);
+
+        if (invItems && invItems.length > 0) {
+          const invItemIds = invItems.map((i) => i.id);
+          const { error: movDelErr } = await supabase
+            .from('inventory_movements')
+            .delete()
+            .in('inventory_item_id', invItemIds);
+          if (movDelErr) throw new Error(`Inventory movement cleanup error: ${movDelErr.message}`);
+        }
+
+        const { error: invDelErr } = await supabase.from('inventory_items').delete().in('variant_id', vIds);
+        if (invDelErr) throw new Error(`Inventory delete error: ${invDelErr.message}`);
+
+        const { error: varDelErr } = await supabase.from('product_variants').delete().eq('product_id', productId);
+        if (varDelErr) throw new Error(`Variant delete error: ${varDelErr.message}`);
       }
 
-      await supabase.from('product_images').delete().eq('product_id', productId);
-      const { error } = await supabase.from('products').delete().eq('id', productId);
+      const { error: imgDelErr } = await supabase.from('product_images').delete().eq('product_id', productId);
+      if (imgDelErr) throw new Error(`Product image delete error: ${imgDelErr.message}`);
 
+      const { error } = await supabase.from('products').delete().eq('id', productId);
       if (error) throw new Error(`Product deletion error: ${error.message}`);
       return res.status(200).json({ success: true, message: 'Product deleted from cloud database.' });
     }
@@ -327,6 +439,7 @@ export default async function handler(req, res) {
 
       // Concurrency-safe update fallback with compare-and-set on quantity_on_hand (retries once on race)
       let updatedQty = null;
+      let inventoryItemId = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         const { data: inv, error: fetchErr } = await supabase
           .from('inventory_items')
@@ -336,6 +449,7 @@ export default async function handler(req, res) {
         if (fetchErr || !inv) {
           throw new Error(`Inventory item not found for variant ${variantId}: ${fetchErr?.message || 'missing row'}`);
         }
+        inventoryItemId = inv.id;
 
         const currentQty = Number(inv.quantity_on_hand) || 0;
         if (delta < 0 && currentQty + delta < 0) {
@@ -366,10 +480,11 @@ export default async function handler(req, res) {
       }
 
       const { error: movErr } = await supabase.from('inventory_movements').insert([{
-        variant_id: variantId,
-        movement_type: delta >= 0 ? (movementType || 'purchase_receipt') : (movementType || 'inventory_adjustment'),
+        inventory_item_id: inventoryItemId,
+        movement_type: delta >= 0 ? (movementType || 'purchase_receipt') : (movementType || 'manual_adjustment'),
         quantity_change: delta,
         quantity_after: updatedQty,
+        reference_id: orderId || 'MANUAL-ADJ',
         notes: notes || 'Admin inventory adjustment',
         created_at: new Date().toISOString(),
       }]);
@@ -380,11 +495,133 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, message: 'Stock updated.', newQuantity: updatedQty });
     }
 
+    if (action === 'get_inventory_movements') {
+      const { data: dbMovements, error: movErr } = await supabase
+        .from('inventory_movements')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (movErr) throw new Error(`Inventory movements fetch error: ${movErr.message}`);
+
+      const { data: invItems } = await supabase.from('inventory_items').select('id, variant_id');
+      const { data: dbVariants } = await supabase.from('product_variants').select('id, product_id, sku');
+      const { data: dbProducts } = await supabase.from('products').select('id, title');
+
+      const invMap = new Map((invItems || []).map((i) => [i.id, i.variant_id]));
+      const varMap = new Map((dbVariants || []).map((v) => [v.id, v]));
+      const prodMap = new Map((dbProducts || []).map((p) => [p.id, p.title]));
+
+      const movements = (dbMovements || []).map((m) => {
+        const vId = invMap.get(m.inventory_item_id) || m.inventory_item_id;
+        const vObj = varMap.get(vId);
+        return {
+          id: m.id,
+          variantId: vId,
+          productTitle: prodMap.get(vObj?.product_id) || 'Jewellery Design',
+          sku: vObj?.sku || 'RASS-SKU',
+          movementType: m.movement_type,
+          quantityChange: Number(m.quantity_change) || 0,
+          quantityAfter: Number(m.quantity_after) || 0,
+          referenceId: m.reference_id || 'MANUAL-ADJ',
+          notes: m.notes || '',
+          createdBy: m.created_by || 'admin',
+          createdAt: m.created_at,
+        };
+      });
+      return res.status(200).json({ success: true, movements });
+    }
+
+    if (action === 'update_low_stock_threshold') {
+      const { threshold } = req.body || {};
+      if (!variantId || threshold === undefined || Number(threshold) < 0) {
+        return res.status(400).json({ success: false, message: 'Invalid variantId or threshold.' });
+      }
+      const { error } = await supabase
+        .from('inventory_items')
+        .update({ low_stock_threshold: Number(threshold), updated_at: new Date().toISOString() })
+        .eq('variant_id', variantId);
+      if (error) throw new Error(`Threshold update error: ${error.message}`);
+      return res.status(200).json({ success: true, message: 'Low stock threshold updated.' });
+    }
+
     if (action === 'create_order') {
       const { order } = req.body || {};
       if (!order || !order.id) {
         return res.status(400).json({ success: false, message: 'Invalid order payload' });
       }
+      const snapshots = Array.isArray(order.itemSnapshots) ? order.itemSnapshots : [];
+      if (snapshots.length === 0) {
+        return res.status(400).json({ success: false, message: 'Order must contain at least one item.' });
+      }
+
+      const adminCreator = await verifyAdminUser(req, supabase);
+      const productIds = Array.from(new Set(snapshots.map((s) => s.productId).filter(Boolean)));
+      const { data: dbProducts, error: prodLookupErr } = await supabase
+        .from('products')
+        .select('id, title, base_price, status')
+        .in('id', productIds);
+      if (prodLookupErr) throw new Error(`Product catalog lookup failed: ${prodLookupErr.message}`);
+      const prodMap = new Map((dbProducts || []).map((p) => [p.id, p]));
+
+      const pricedLineItems = [];
+      let serverSubtotal = 0;
+      for (const s of snapshots) {
+        const qty = Number(s.quantity);
+        if (!Number.isInteger(qty) || qty <= 0) {
+          return res.status(400).json({ success: false, message: `Invalid quantity for product ${s.productId}.` });
+        }
+        const dbProd = prodMap.get(s.productId);
+        if (!dbProd) {
+          return res.status(400).json({ success: false, message: `Product "${s.productId}" not found in catalog.` });
+        }
+        if (!adminCreator && dbProd.status && dbProd.status !== 'published') {
+          return res.status(400).json({ success: false, message: `"${dbProd.title}" is currently unavailable.` });
+        }
+        const unitPrice = adminCreator && typeof s.unitPrice === 'number' && s.unitPrice >= 0
+          ? s.unitPrice
+          : Number(dbProd.base_price) || 0;
+        const lineSubtotal = unitPrice * qty;
+        serverSubtotal += lineSubtotal;
+        pricedLineItems.push({
+          order_id: order.id,
+          product_id_snapshot: dbProd.id,
+          variant_name_snapshot: s.variantName || 'Standard',
+          sku_snapshot: s.sku || 'SKU-STANDARD',
+          product_title_snapshot: dbProd.title || s.productTitle,
+          image_url_snapshot: s.imageUrl || null,
+          unit_price: unitPrice,
+          quantity: qty,
+          line_subtotal: lineSubtotal,
+          created_at: new Date().toISOString(),
+        });
+      }
+
+      // Server-side authoritative discount calculation
+      let serverDiscount = 0;
+      let serverCouponCode = null;
+      if (order.appliedCoupon && String(order.appliedCoupon).trim()) {
+        const cCheck = await validateCouponInDb(supabase, {
+          code: order.appliedCoupon,
+          subtotal: serverSubtotal,
+          customerEmail: order.email,
+        });
+        if (!cCheck.valid) {
+          return res.status(409).json({ success: false, message: cCheck.message });
+        }
+        serverDiscount = cCheck.discountAmount;
+        serverCouponCode = cCheck.coupon.code;
+      } else {
+        serverDiscount = serverSubtotal > 30000 ? Math.round(serverSubtotal * 0.1) : 0;
+      }
+      serverDiscount = Math.max(0, Math.min(serverDiscount, serverSubtotal));
+
+      const serverShipping = serverSubtotal >= 3999 ? 0 : 250;
+      const serverTax = 0;
+      const serverTotal = Math.max(0, serverSubtotal - serverDiscount + serverShipping + serverTax);
+
+      // Admin manual orders keep provided status; public checkout orders always start as pending/unfulfilled
+      const paymentStatus = adminCreator ? (order.paymentStatus || 'pending') : 'pending';
+      const fulfilmentStatus = adminCreator ? (order.fulfilmentStatus || 'unfulfilled') : 'unfulfilled';
 
       const { error: oErr } = await supabase.from('orders').upsert([{
         id: order.id,
@@ -396,46 +633,118 @@ export default async function handler(req, res) {
         shipping_state: order.state,
         shipping_pincode: order.pincode,
         shipping_country: order.country || 'India',
-        subtotal: order.subtotal || 0,
-        discount_amount: order.discount || 0,
-        shipping_fee: order.shippingFee || 0,
-        tax_amount: order.tax || 0,
-        total_amount: order.total || 0,
-        applied_coupon_code: order.appliedCoupon || null,
+        subtotal: serverSubtotal,
+        discount_amount: serverDiscount,
+        shipping_fee: serverShipping,
+        tax_amount: serverTax,
+        total_amount: serverTotal,
+        applied_coupon_code: serverCouponCode,
         payment_method: order.paymentMethod,
-        payment_status: order.paymentStatus || 'pending',
-        fulfilment_status: order.fulfilmentStatus || 'unfulfilled',
-        razorpay_order_id: order.razorpayOrderId || null,
-        razorpay_payment_id: order.razorpayPaymentId || null,
-        razorpay_signature: order.razorpaySignature || null,
+        payment_status: paymentStatus,
+        fulfilment_status: fulfilmentStatus,
+        razorpay_order_id: null,
+        razorpay_payment_id: null,
+        razorpay_signature: null,
         created_at: order.createdAt || new Date().toISOString(),
         updated_at: new Date().toISOString(),
       }]);
 
       if (oErr) throw new Error(`Order insertion error: ${oErr.message}`);
 
-      const snapshots = order.itemSnapshots || [];
-      if (snapshots.length > 0) {
-        const lineItems = snapshots.map((s) => ({
-          order_id: order.id,
-          product_id_snapshot: s.productId,
-          variant_name_snapshot: s.variantName || 'Standard',
-          sku_snapshot: s.sku || 'SKU-STANDARD',
-          product_title_snapshot: s.productTitle,
-          image_url_snapshot: s.imageUrl || null,
-          unit_price: s.unitPrice || 0,
-          quantity: s.quantity || 1,
-          line_subtotal: s.lineSubtotal || (s.unitPrice * s.quantity),
-          created_at: new Date().toISOString(),
-        }));
-        const { error: itemsErr } = await supabase.from('order_items').insert(lineItems);
-        if (itemsErr) {
-          await supabase.from('orders').delete().eq('id', order.id);
-          throw new Error(`Order items insertion error (rolled back): ${itemsErr.message}`);
-        }
+      const { error: itemsErr } = await supabase.from('order_items').insert(pricedLineItems);
+      if (itemsErr) {
+        await supabase.from('orders').delete().eq('id', order.id);
+        throw new Error(`Order items insertion error (rolled back): ${itemsErr.message}`);
       }
 
-      return res.status(200).json({ success: true, message: 'Order saved to cloud database.', id: order.id });
+      // Server-authoritative atomic inventory deduction for each ordered line item
+      const rollbackOrderAndStock = async () => {
+        for (const prev of deductedVariants) {
+          const { data: rbRes, error: rbErr } = await supabase.rpc('adjust_inventory_atomic', {
+            p_variant_id: prev.variantId,
+            p_delta: prev.quantity,
+            p_movement_type: 'order_restock',
+            p_reference_id: order.id,
+            p_notes: 'Rollback after order stock deduction failure',
+          });
+          if (rbErr || rbRes?.success === false) {
+            throw new Error(`Critical rollback failure on variant ${prev.variantId}: ${rbErr?.message || rbRes?.message}`);
+          }
+        }
+        const { error: delItemsErr } = await supabase.from('order_items').delete().eq('order_id', order.id);
+        if (delItemsErr) throw new Error(`Order items rollback delete failed: ${delItemsErr.message}`);
+        const { error: delOrdErr } = await supabase.from('orders').delete().eq('id', order.id);
+        if (delOrdErr) throw new Error(`Order rollback delete failed: ${delOrdErr.message}`);
+      };
+
+      const deductedVariants = [];
+      for (const item of pricedLineItems) {
+        let variantIdToDeduct = null;
+        if (item.sku_snapshot) {
+          const { data: vSku, error: skuErr } = await supabase
+            .from('product_variants')
+            .select('id')
+            .eq('sku', item.sku_snapshot)
+            .limit(1)
+            .maybeSingle();
+          if (skuErr) {
+            await rollbackOrderAndStock();
+            throw new Error(`Variant SKU lookup failed: ${skuErr.message}`);
+          }
+          if (vSku?.id) variantIdToDeduct = vSku.id;
+        }
+        if (!variantIdToDeduct) {
+          const { data: vProd, error: prodVarErr } = await supabase
+            .from('product_variants')
+            .select('id')
+            .eq('product_id', item.product_id_snapshot)
+            .limit(1)
+            .maybeSingle();
+          if (prodVarErr) {
+            await rollbackOrderAndStock();
+            throw new Error(`Variant lookup failed: ${prodVarErr.message}`);
+          }
+          if (vProd?.id) variantIdToDeduct = vProd.id;
+        }
+
+        if (!variantIdToDeduct) {
+          await rollbackOrderAndStock();
+          return res.status(409).json({
+            success: false,
+            message: `No active inventory variant found for "${item.product_title_snapshot}". Order aborted.`,
+          });
+        }
+
+        const { data: dedRes, error: dedErr } = await supabase.rpc('deduct_inventory_atomic', {
+          p_order_id: order.id,
+          p_variant_id: variantIdToDeduct,
+          p_quantity: item.quantity,
+        });
+        if (dedErr || (dedRes && dedRes.success === false)) {
+          await rollbackOrderAndStock();
+          return res.status(409).json({
+            success: false,
+            message: dedRes?.message || dedErr?.message || `Insufficient stock for ${item.product_title_snapshot}.`,
+          });
+        }
+        deductedVariants.push({ variantId: variantIdToDeduct, quantity: item.quantity });
+      }
+
+      const orderToken = createOrderAccessToken(order.id, order.email);
+      return res.status(200).json({
+        success: true,
+        message: 'Order repriced & saved to cloud database.',
+        id: order.id,
+        orderToken,
+        repriced: {
+          subtotal: serverSubtotal,
+          discount: serverDiscount,
+          shippingFee: serverShipping,
+          tax: serverTax,
+          total: serverTotal,
+          appliedCoupon: serverCouponCode,
+        },
+      });
     }
 
     if (action === 'get_orders') {
@@ -567,83 +876,12 @@ export default async function handler(req, res) {
 
     if (action === 'validate_coupon') {
       const { code, subtotal, customerEmail } = req.body || {};
-      const formatted = String(code || '').trim().toUpperCase();
-      if (!formatted) {
-        return res.status(200).json({ success: true, valid: false, message: 'Coupon code is required.', discountAmount: 0 });
+      try {
+        const result = await validateCouponInDb(supabase, { code, subtotal, customerEmail });
+        return res.status(200).json({ success: true, ...result });
+      } catch (valErr) {
+        return res.status(503).json({ success: false, valid: false, message: valErr.message, discountAmount: 0 });
       }
-
-      const { data: couponRow, error: fetchErr } = await supabase
-        .from('coupons')
-        .select('*')
-        .eq('code', formatted)
-        .maybeSingle();
-
-      if (fetchErr) throw new Error(fetchErr.message);
-      if (!couponRow) {
-        return res.status(200).json({ success: true, valid: false, message: 'Invalid coupon code.', discountAmount: 0 });
-      }
-      if (couponRow.is_active === false) {
-        return res.status(200).json({ success: true, valid: false, message: 'This coupon is currently inactive.', discountAmount: 0 });
-      }
-      const startsAt = couponRow.start_date ? Date.parse(couponRow.start_date) : 0;
-      if (startsAt && startsAt > Date.now()) {
-        return res.status(200).json({ success: true, valid: false, message: 'This coupon is not active yet.', discountAmount: 0 });
-      }
-      const exp = couponRow.expiry_date || couponRow.end_date;
-      if (exp && new Date(exp).getTime() < Date.now()) {
-        return res.status(200).json({ success: true, valid: false, message: 'This coupon has expired.', discountAmount: 0 });
-      }
-      const minOrder = Number(couponRow.min_order_value) || 0;
-      const orderSubtotal = Number(subtotal) || 0;
-      if (orderSubtotal < minOrder) {
-        return res.status(200).json({
-          success: true,
-          valid: false,
-          message: `Minimum order value of ₹${minOrder.toLocaleString('en-IN')} required.`,
-          discountAmount: 0,
-        });
-      }
-      const maxRedemptions = Number(couponRow.max_redemptions) || 0;
-      const redemptionCount = Number(couponRow.redemption_count ?? couponRow.current_redemptions) || 0;
-      if (maxRedemptions > 0 && redemptionCount >= maxRedemptions) {
-        return res.status(200).json({ success: true, valid: false, message: 'This coupon has reached its maximum redemptions limit.', discountAmount: 0 });
-      }
-
-      const maxPerCust = Number(couponRow.max_per_customer) || 1;
-      if (customerEmail && maxPerCust > 0) {
-        const { count: custCount } = await supabase
-          .from('coupon_redemptions')
-          .select('id', { count: 'exact', head: true })
-          .eq('coupon_id', couponRow.id)
-          .eq('customer_email', String(customerEmail).trim().toLowerCase());
-        if ((custCount || 0) >= maxPerCust) {
-          return res.status(200).json({
-            success: true,
-            valid: false,
-            message: 'You have already reached the redemption limit for this promotion.',
-            discountAmount: 0,
-          });
-        }
-      }
-
-      const dType = couponRow.discount_type || 'percentage';
-      const dVal = Number(couponRow.discount_value) || 0;
-      const cap = Number(couponRow.max_discount_cap) || 0;
-      let discountAmount = 0;
-      if (dType === 'percentage') {
-        discountAmount = Math.round((orderSubtotal * dVal) / 100);
-        if (cap > 0 && discountAmount > cap) discountAmount = cap;
-      } else {
-        discountAmount = Math.min(dVal, orderSubtotal);
-      }
-
-      return res.status(200).json({
-        success: true,
-        valid: true,
-        message: `Coupon "${couponRow.code}" applied successfully! You saved ₹${discountAmount.toLocaleString('en-IN')}`,
-        discountAmount,
-        coupon: couponRow,
-      });
     }
 
     if (action === 'save_coupon') {
@@ -713,9 +951,26 @@ export default async function handler(req, res) {
     }
 
     if (action === 'release_coupon') {
-      const { orderId } = req.body || {};
+      const { orderId, orderToken } = req.body || {};
       if (!orderId) {
         return res.status(400).json({ success: false, message: 'orderId is required.' });
+      }
+      const adminUser = await verifyAdminUser(req, supabase);
+      if (!adminUser) {
+        const { data: dbOrder, error: ordErr } = await supabase
+          .from('orders')
+          .select('id, customer_email, payment_status')
+          .eq('id', orderId)
+          .maybeSingle();
+        if (ordErr || !dbOrder) {
+          return res.status(403).json({ success: false, message: 'Unauthorized or order not found for coupon release.' });
+        }
+        if (dbOrder.payment_status === 'captured') {
+          return res.status(409).json({ success: false, message: 'Cannot release coupon on a paid order.' });
+        }
+        if (!verifyOrderAccessToken(orderId, dbOrder.customer_email, orderToken)) {
+          return res.status(403).json({ success: false, message: 'Order ownership verification failed for coupon release.' });
+        }
       }
       const { data: relRes, error: relErr } = await supabase.rpc('release_coupon_redemption_atomic', {
         p_order_id: orderId,
@@ -753,9 +1008,58 @@ export default async function handler(req, res) {
     if (action === 'delete_coupon') {
       const { couponId, code } = req.body || {};
       if (!couponId && !code) return res.status(400).json({ success: false, message: 'Missing couponId or code' });
-      const query = supabase.from('coupons').delete();
-      const { error } = couponId ? await query.eq('id', couponId) : await query.eq('code', String(code).toUpperCase());
-      if (error) throw new Error(error.message);
+
+      let targetId = couponId;
+      if (!targetId && code) {
+        const { data: row } = await supabase.from('coupons').select('id').eq('code', String(code).toUpperCase()).maybeSingle();
+        targetId = row?.id;
+      }
+
+      if (targetId && !UUID_REGEX.test(String(targetId)) && code) {
+        const { data: row } = await supabase.from('coupons').select('id').eq('code', String(code).toUpperCase()).maybeSingle();
+        if (row?.id) targetId = row.id;
+      }
+
+      if (targetId && UUID_REGEX.test(String(targetId))) {
+        const { count: redCount, error: redErr } = await supabase
+          .from('coupon_redemptions')
+          .select('id', { count: 'exact', head: true })
+          .eq('coupon_id', targetId);
+        if (redErr) throw new Error(`Redemption history check failed: ${redErr.message}`);
+        if ((redCount || 0) > 0) {
+          return res.status(409).json({
+            success: false,
+            message: 'Cannot permanently delete a coupon that already has customer redemptions. Deactivate it instead.',
+          });
+        }
+      }
+
+      let deletedRows = null;
+      let delError = null;
+      if (targetId && UUID_REGEX.test(String(targetId))) {
+        const resById = await supabase.from('coupons').delete().eq('id', targetId).select('id');
+        deletedRows = resById.data;
+        delError = resById.error;
+      } else if (code) {
+        const resByCode = await supabase.from('coupons').delete().eq('code', String(code).toUpperCase()).select('id');
+        deletedRows = resByCode.data;
+        delError = resByCode.error;
+      } else {
+        return res.status(400).json({ success: false, message: 'Invalid coupon identifier.' });
+      }
+
+      if (delError) {
+        if (delError.message?.toLowerCase().includes('violates foreign key')) {
+          return res.status(409).json({
+            success: false,
+            message: 'Cannot delete a coupon with existing redemptions. Deactivate it instead.',
+          });
+        }
+        throw new Error(delError.message);
+      }
+      if (!deletedRows || deletedRows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Coupon not found in database.' });
+      }
       return res.status(200).json({ success: true, message: 'Coupon deleted from cloud database.' });
     }
 

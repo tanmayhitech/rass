@@ -205,12 +205,15 @@ export class DatabaseDiagnosticsService {
       if (error) throw error;
       if (!data?.success) throw new Error(data?.message || 'Atomic reservation failed');
 
-      // Immediately release test reservation to maintain inventory balance
-      await supabase.rpc('release_inventory_atomic', {
+      // Immediately release test reservation & verify release succeeded
+      const { data: relData, error: relErr } = await supabase.rpc('release_inventory_atomic', {
         p_order_id: testOrderId,
         p_variant_id: 'var-jhumka-01-std',
         p_quantity: 1,
       });
+      if (relErr || relData?.success === false) {
+        throw new Error(`Test reservation release failed: ${relErr?.message || relData?.message || 'unknown error'}`);
+      }
 
       results.push({
         id: 'rpc-reserve',

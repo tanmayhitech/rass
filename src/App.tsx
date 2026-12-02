@@ -101,28 +101,49 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Cart State (Initialized with 1 item for immediate delight)
+  // Cart State (Cleared carts stay empty; no forced demo product seeding)
   const [cart, setCart] = useState<CartItem[]>(() => {
     const saved = localStorage.getItem('rass_cart');
-    if (saved) {
+    if (saved !== null) {
       try {
         const parsed = JSON.parse(saved);
+        if (!Array.isArray(parsed)) return [];
         const validItems = parsed.filter((item: CartItem) => {
           if (!item?.product?.id) return false;
           return PRODUCTS.some(p => p.id === item.product.id) || Boolean(storeService.getProductById(item.product.id));
         });
-        if (validItems.length > 0) {
-          return validItems.map((item: CartItem) => {
-            const canonical = storeService.getProductById(item.product.id) || PRODUCTS.find(p => p.id === item.product.id) || item.product;
-            return { ...item, product: canonical };
-          });
-        }
-      } catch (e) { /* fallback */ }
+        return validItems.map((item: CartItem) => {
+          const canonical = storeService.getProductById(item.product.id) || PRODUCTS.find(p => p.id === item.product.id) || item.product;
+          return { ...item, product: canonical };
+        });
+      } catch (e) {
+        return [];
+      }
     }
-    return [
-      { product: PRODUCTS[0], quantity: 1 }
-    ];
+    return [];
   });
+
+  // Shared Promotional Coupon State (persisted across Welcome Offer, CartView, CartDrawer, and CheckoutModal)
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(() => {
+    try {
+      const saved = localStorage.getItem('rass_applied_coupon');
+      return saved ? saved.trim().toUpperCase() : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (appliedCouponCode) {
+        localStorage.setItem('rass_applied_coupon', appliedCouponCode);
+      } else {
+        localStorage.removeItem('rass_applied_coupon');
+      }
+    } catch {
+      // ignore storage failure
+    }
+  }, [appliedCouponCode]);
 
   // Wishlist State
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
@@ -189,9 +210,10 @@ export const App: React.FC = () => {
   };
 
   const handleApplyWelcomeOfferAndShop = (code: string) => {
+    const clean = code.trim().toUpperCase();
     setIsWelcomeOfferOpen(false);
     sessionStorage.setItem('rass_welcome_offer_seen', 'true');
-    localStorage.setItem('rass_applied_coupon', code);
+    setAppliedCouponCode(clean);
     setSelectedCategory('all');
     setActivePage('shop');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -286,6 +308,7 @@ export const App: React.FC = () => {
     setOrders((prev) => [newOrder, ...prev]);
     setProducts(storeService.getProducts());
     setCart([]);
+    setAppliedCouponCode(null);
   };
 
   const handleToggleStock = (productId: string) => {
@@ -496,6 +519,8 @@ export const App: React.FC = () => {
               setActivePage('shop');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            appliedCoupon={appliedCouponCode}
+            onAppliedCouponChange={setAppliedCouponCode}
           />
         )}
       </main>
@@ -540,12 +565,17 @@ export const App: React.FC = () => {
         items={cart}
         onUpdateQuantity={handleUpdateCartQuantity}
         onRemoveItem={handleRemoveFromCart}
-        onCheckout={() => setIsCheckoutOpen(true)}
+        onCheckout={() => {
+          setIsCartOpen(false);
+          setIsCheckoutOpen(true);
+        }}
         onViewCart={() => {
           setIsCartOpen(false);
           setActivePage('cart');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        appliedCoupon={appliedCouponCode}
+        onAppliedCouponChange={setAppliedCouponCode}
       />
 
       <WishlistDrawer
@@ -569,6 +599,8 @@ export const App: React.FC = () => {
         onClose={() => setIsCheckoutOpen(false)}
         items={cart}
         onOrderComplete={handleOrderComplete}
+        initialCoupon={appliedCouponCode || undefined}
+        onAppliedCouponChange={setAppliedCouponCode}
       />
 
       <AboutModal

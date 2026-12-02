@@ -1193,36 +1193,53 @@ class StoreService {
         if (!result.success || !Array.isArray(result.products)) {
           throw new Error(result.message || 'Catalog sync returned invalid payload');
         }
-        if (result.products.length > 0) {
-          const remoteProducts = result.products as Product[];
-          const remoteVariants = (result.variants || []) as ProductVariant[];
+        const remoteProducts = result.products as Product[];
+        const remoteVariants = (result.variants || []) as ProductVariant[];
 
-          const validProducts = remoteProducts.filter(
-            (p) => !DEPRECATED_LEGACY_IDS.has(p.id) && !p.id.startsWith('rass-seed-')
-          );
+        const validProducts = remoteProducts.filter(
+          (p) => !DEPRECATED_LEGACY_IDS.has(p.id) && !p.id.startsWith('rass-seed-')
+        );
 
-          this.products = validProducts.map((p) => {
-            const canonical = PRODUCTS.find((cp) => cp.id === p.id);
-            if (canonical) {
-              return {
-                ...canonical,
-                ...p,
-                image: p.image && !p.image.includes('scarlet-bee-necklace') ? p.image : canonical.image,
-                cleanImage: p.cleanImage && !p.cleanImage.includes('scarlet-bee-necklace') ? p.cleanImage : canonical.cleanImage,
-                category: canonical.category,
-                categoryDisplay: canonical.categoryDisplay,
-              };
-            }
-            return p;
-          });
-
-          if (remoteVariants.length > 0) {
-            this.variants = remoteVariants;
+        this.products = validProducts.map((p) => {
+          const canonical = PRODUCTS.find((cp) => cp.id === p.id);
+          if (canonical) {
+            return {
+              ...canonical,
+              ...p,
+              isBestseller: p.isBestseller !== undefined ? Boolean(p.isBestseller) : Boolean(canonical.isBestseller),
+              isNew: p.isNew !== undefined ? Boolean(p.isNew) : Boolean(canonical.isNew),
+              image: p.image && !p.image.includes('scarlet-bee-necklace') ? p.image : canonical.image,
+              cleanImage: p.cleanImage && !p.cleanImage.includes('scarlet-bee-necklace') ? p.cleanImage : canonical.cleanImage,
+              category: canonical.category,
+              categoryDisplay: canonical.categoryDisplay,
+            };
           }
+          return p;
+        });
 
-          this.saveState();
-          this.notifyListeners();
+        this.variants = remoteVariants;
+
+        if (authService.isAuthenticated()) {
+          try {
+            const headers = await authService.getAuthHeaders();
+            const movResp = await fetch('/api/catalog', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ action: 'get_inventory_movements' }),
+            });
+            if (movResp.ok) {
+              const movJson = await movResp.json().catch(() => null);
+              if (movJson?.success && Array.isArray(movJson.movements)) {
+                this.movements = movJson.movements;
+              }
+            }
+          } catch {
+            // defer movement sync on transient failure
+          }
         }
+
+        this.saveState();
+        this.notifyListeners();
         return;
       }
     }
@@ -1377,6 +1394,43 @@ class StoreService {
     return this.products.find((p) => p.slug === slug);
   }
 
+  public async createProductAsync(data: {
+    name: string;
+    category: ProductCategory;
+    categoryDisplay: string;
+    price: number;
+    originalPrice?: number;
+    costPrice?: number;
+    image: string;
+    cleanImage?: string;
+    description: string;
+    details: string[];
+    metal: string;
+    gemstones: string;
+    dimensions?: string;
+    weight?: string;
+    sku: string;
+    initialStock?: number;
+    lowStockThreshold?: number;
+    status?: ProductStatus;
+    isBestseller?: boolean;
+    isNew?: boolean;
+  }): Promise<Product> {
+    let resolveCloud!: () => void;
+    let rejectCloud!: (err: Error) => void;
+    const cloudPromise = new Promise<void>((res, rej) => {
+      resolveCloud = res;
+      rejectCloud = rej;
+    });
+    const prod = this.createProduct({
+      ...data,
+      onSyncSuccess: () => resolveCloud(),
+      onSyncError: (msg) => rejectCloud(new Error(msg)),
+    });
+    await cloudPromise;
+    return prod;
+  }
+
   public createProduct(data: {
     name: string;
     category: ProductCategory;
@@ -1398,6 +1452,8 @@ class StoreService {
     status?: ProductStatus;
     isBestseller?: boolean;
     isNew?: boolean;
+    onSyncSuccess?: () => void;
+    onSyncError?: (msg: string) => void;
   }): Product {
     // Validate unique SKU
     const existingSku = this.variants.some((v) => v.sku.toUpperCase() === data.sku.trim().toUpperCase());
@@ -1492,22 +1548,39 @@ class StoreService {
               product: newProduct,
             }),
           });
-          if (apiResp.ok) {
+          const apiJson = await apiResp.json().catch(() => null);
+          if (apiResp.ok && apiJson?.success) {
             console.log('[StoreService] Product successfully synced to Supabase via serverless API');
             await broadcastCatalogChange();
+            data.onSyncSuccess?.();
             return;
           }
-        } catch (apiErr) {
-          console.warn('[StoreService] Serverless catalog sync error:', apiErr);
+          throw new Error(apiJson?.message || `HTTP ${apiResp.status}`);
+        } catch (apiErr: any) {
+          // Roll back local product/variant/initial movement so UI does not falsely show unsaved cloud product
+          this.products = this.products.filter((p) => p.id !== newId);
+          this.variants = this.variants.filter((v) => v.id !== variantId);
+          this.movements = this.movements.filter((m) => m.variantId !== variantId);
+          this.saveState();
+          this.notifyListeners();
+          const msg = apiErr?.message || 'Cloud product creation failed';
+          console.error('[StoreService] Cloud product creation failed & rolled back:', msg);
+          data.onSyncError?.(msg);
         }
       })();
+    } else {
+      data.onSyncSuccess?.();
     }
     this.notifyListeners();
 
     return newProduct;
   }
 
-  public updateProduct(id: string, updates: Partial<Product>): Product {
+  public updateProduct(
+    id: string,
+    updates: Partial<Product>,
+    callbacks?: { onSyncSuccess?: (updated: Product) => void; onSyncError?: (msg: string) => void }
+  ): Product {
     const index = this.products.findIndex((p) => p.id === id);
     if (index === -1) {
       throw new Error(`Product ${id} not found.`);
@@ -1544,43 +1617,61 @@ class StoreService {
           const json = await resp.json().catch(() => null);
           if (!resp.ok || !json?.success) throw new Error(json?.message || `HTTP ${resp.status}`);
           broadcastCatalogChange();
+          callbacks?.onSyncSuccess?.(updated);
         })
-        .catch((err) => {
-          console.warn('[StoreService] Cloud product update deferred:', err);
+        .catch((err: any) => {
+          // Restore previous local state when cloud update fails
+          const revertIdx = this.products.findIndex((p) => p.id === id);
+          if (revertIdx !== -1) {
+            this.products[revertIdx] = current;
+            this.saveState();
+            this.notifyListeners();
+          }
+          const msg = err?.message || 'Cloud product update failed';
+          console.error('[StoreService] Cloud product update failed & rolled back:', msg);
+          callbacks?.onSyncError?.(msg);
         });
+    } else {
+      callbacks?.onSyncSuccess?.(updated);
     }
 
     this.notifyListeners();
     return updated;
   }
 
-  public setProductStatus(id: string, status: ProductStatus): Product {
-    if (typeof window !== 'undefined' && window.location?.host) {
-      authService.getAuthHeaders().then((headers) =>
-        fetch('/api/catalog', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ action: 'update_status', productId: id, status }),
-        })
-      ).catch((err) => {
-        console.warn('[StoreService] Cloud status sync deferred:', err);
-      });
-    }
-
-    return this.updateProduct(id, {
-      status,
-      inStock: status === 'published' ? (this.getProductById(id)?.stockCount ?? 0) > 0 : false,
-    });
+  public setProductStatus(
+    id: string,
+    status: ProductStatus,
+    callbacks?: { onSyncSuccess?: (updated: Product) => void; onSyncError?: (msg: string) => void }
+  ): Product {
+    return this.updateProduct(
+      id,
+      {
+        status,
+        inStock: status === 'published' ? (this.getProductById(id)?.stockCount ?? 0) > 0 : false,
+      },
+      callbacks
+    );
   }
 
-  public archiveProduct(id: string): Product {
-    return this.updateProduct(id, {
-      status: 'archived',
-      inStock: false,
-    });
+  public archiveProduct(
+    id: string,
+    callbacks?: { onSyncSuccess?: (updated: Product) => void; onSyncError?: (msg: string) => void }
+  ): Product {
+    return this.updateProduct(
+      id,
+      {
+        status: 'archived',
+        inStock: false,
+      },
+      callbacks
+    );
   }
 
-  public deleteProductSafely(id: string): { success: boolean; message: string } {
+  public deleteProductSafely(
+    id: string,
+    callbacks?: { onSyncSuccess?: () => void; onSyncError?: (msg: string) => void }
+  ): { success: boolean; message: string } {
     // Check if historical orders reference this product
     let orders: Order[] = [];
     try {
@@ -1603,6 +1694,8 @@ class StoreService {
       );
     }
 
+    const prevProducts = [...this.products];
+    const prevVariants = [...this.variants];
     this.products = this.products.filter((p) => p.id !== id);
     this.variants = this.variants.filter((v) => v.productId !== id);
     this.saveState();
@@ -1620,10 +1713,20 @@ class StoreService {
           const json = await resp.json().catch(() => null);
           if (!resp.ok || !json?.success) throw new Error(json?.message || `HTTP ${resp.status}`);
           broadcastCatalogChange();
+          callbacks?.onSyncSuccess?.();
         })
-        .catch((err) => {
-          console.warn('[StoreService] Cloud delete sync deferred:', err);
+        .catch((err: any) => {
+          // Restore deleted product/variants locally when cloud deletion fails
+          this.products = prevProducts;
+          this.variants = prevVariants;
+          this.saveState();
+          this.notifyListeners();
+          const msg = err?.message || 'Cloud product deletion failed';
+          console.error('[StoreService] Cloud delete rejected & rolled back:', msg);
+          callbacks?.onSyncError?.(msg);
         });
+    } else {
+      callbacks?.onSyncSuccess?.();
     }
     this.notifyListeners();
 
@@ -1658,6 +1761,8 @@ class StoreService {
     notes: string;
     referenceId?: string;
     createdBy?: string;
+    skipCloud?: boolean;
+    onSyncSuccess?: (newQuantity: number) => void;
     onSyncError?: (message: string) => void;
   }): { variant: ProductVariant; movement: InventoryMovement } {
     const vIndex = this.variants.findIndex((v) => v.id === params.variantId);
@@ -1710,7 +1815,7 @@ class StoreService {
     this.saveState();
 
     // Sync stock adjustment to cloud; roll back local optimistic state if cloud rejects
-    if (typeof window !== 'undefined' && window.location?.host) {
+    if (!params.skipCloud && typeof window !== 'undefined' && window.location?.host) {
       authService.getAuthHeaders().then((headers) =>
         fetch('/api/catalog', {
           method: 'POST',
@@ -1726,12 +1831,12 @@ class StoreService {
         })
       )
         .then(async (resp) => {
-          if (resp.status === 404) return;
           const json = await resp.json().catch(() => null);
           if (!resp.ok || !json?.success) {
             throw new Error(json?.message || `HTTP ${resp.status}`);
           }
           broadcastCatalogChange();
+          params.onSyncSuccess?.(typeof json.newQuantity === 'number' ? json.newQuantity : newQuantity);
         })
         .catch((err: any) => {
           // Restore previous local state on cloud rejection
@@ -1781,12 +1886,52 @@ class StoreService {
     });
   }
 
-  public updateLowStockThreshold(variantId: string, threshold: number): ProductVariant {
+  public updateLowStockThreshold(
+    variantId: string,
+    threshold: number,
+    callbacks?: { onSyncSuccess?: () => void; onSyncError?: (msg: string) => void }
+  ): ProductVariant {
     if (threshold < 0) throw new Error('Threshold cannot be negative.');
     const variant = this.variants.find((v) => v.id === variantId);
     if (!variant) throw new Error('Variant not found.');
+    const prevThreshold = variant.lowStockThreshold;
+    const prod = this.products.find((p) => p.id === variant.productId);
+    const prevProdThreshold = prod?.lowStockThreshold;
+
     variant.lowStockThreshold = threshold;
+    if (prod) prod.lowStockThreshold = threshold;
     this.saveState();
+    this.notifyListeners();
+
+    if (typeof window !== 'undefined' && window.location?.host) {
+      authService.getAuthHeaders().then((headers) =>
+        fetch('/api/catalog', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ action: 'update_low_stock_threshold', variantId, threshold }),
+        })
+      )
+        .then(async (resp) => {
+          const json = await resp.json().catch(() => null);
+          if (!resp.ok || !json?.success) {
+            throw new Error(json?.message || `HTTP ${resp.status}`);
+          }
+          broadcastCatalogChange();
+          callbacks?.onSyncSuccess?.();
+        })
+        .catch((err: any) => {
+          variant.lowStockThreshold = prevThreshold;
+          if (prod && prevProdThreshold !== undefined) prod.lowStockThreshold = prevProdThreshold;
+          this.saveState();
+          this.notifyListeners();
+          const msg = err?.message || 'Cloud threshold update failed';
+          console.error('[StoreService] Threshold cloud sync failed & rolled back:', msg);
+          callbacks?.onSyncError?.(msg);
+        });
+    } else {
+      callbacks?.onSyncSuccess?.();
+    }
+
     return variant;
   }
 

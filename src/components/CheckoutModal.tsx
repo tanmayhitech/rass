@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   CheckCircle, 
@@ -33,6 +33,7 @@ interface CheckoutModalProps {
   items: CartItem[];
   onOrderComplete: (order: Order) => void;
   initialCoupon?: string;
+  onAppliedCouponChange?: (code: string | null) => void;
 }
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
@@ -41,25 +42,40 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   items,
   onOrderComplete,
   initialCoupon,
+  onAppliedCouponChange,
 }) => {
   const [formData, setFormData] = useState(() => {
     let savedPin = '400050';
     let savedCity = 'Mumbai';
     let savedState = 'Maharashtra';
+    let savedName = '';
+    let savedEmail = '';
+    let savedPhone = '';
+    let savedAddress = '';
     try {
       if (typeof window !== 'undefined') {
         savedPin = localStorage.getItem('rass_shipping_pincode') || '400050';
         savedCity = localStorage.getItem('rass_shipping_city') || 'Mumbai';
         savedState = localStorage.getItem('rass_shipping_state') || 'Maharashtra';
+        const profileRaw = localStorage.getItem('rass_customer_profile');
+        if (profileRaw) {
+          const p = JSON.parse(profileRaw);
+          savedName = p.name || '';
+          savedEmail = p.email || '';
+          savedPhone = p.phone || '';
+          savedAddress = p.address || '';
+        } else {
+          savedEmail = localStorage.getItem('rass_checkout_email') || '';
+        }
       }
     } catch {
       // ignore
     }
     return {
-      name: 'Ananya Sharma',
-      email: 'ananya.sharma@example.com',
-      phone: '+91 98765 43210',
-      address: 'Flat 402, Lotus Heritage, Linking Road, Bandra West',
+      name: savedName,
+      email: savedEmail,
+      phone: savedPhone,
+      address: savedAddress,
       city: savedCity,
       state: savedState,
       pincode: savedPin,
@@ -98,11 +114,27 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(initialCoupon || null);
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponMessage, setCouponMessage] = useState<{ text: string; isError: boolean } | null>(null);
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
+  const validationSeqRef = useRef(0);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
   const [showItemSummary, setShowItemSummary] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
+
+  // Reset completed order receipt whenever modal closes or reopens with a fresh cart
+  useEffect(() => {
+    if (!isOpen) {
+      setCompletedOrder(null);
+      setIsSubmitting(false);
+    }
+  }, [isOpen]);
+
+  const handleClose = () => {
+    setCompletedOrder(null);
+    setIsSubmitting(false);
+    onClose();
+  };
 
   const handleCopyToken = () => {
     if (completedOrder?.id) {
@@ -114,37 +146,71 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const subtotal = items.reduce((s, i) => s + i.product.price * i.quantity, 0);
 
-  // Apply initial coupon if provided
-  useEffect(() => {
-    if (initialCoupon) {
-      handleApplyCoupon(initialCoupon);
-    }
-  }, [initialCoupon, subtotal]);
-
   const handleApplyCoupon = async (codeToApply: string) => {
-    if (!codeToApply.trim()) return;
-    const res = await couponService.validateCouponLive({
-      code: codeToApply,
-      subtotal,
-      customerEmail: formData.email,
-    });
+    const cleaned = codeToApply.trim().toUpperCase();
+    if (!cleaned) return;
+    const reqId = ++validationSeqRef.current;
+    setIsApplyingCoupon(true);
+    try {
+      const res = await couponService.validateCouponLive({
+        code: cleaned,
+        subtotal,
+        customerEmail: formData.email || undefined,
+      });
+      if (reqId !== validationSeqRef.current) return;
 
-    if (res.valid) {
-      setAppliedCouponCode(res.coupon?.code || codeToApply.toUpperCase());
-      setCouponDiscount(res.discountAmount);
-      setCouponMessage({ text: res.message, isError: false });
-    } else {
-      setAppliedCouponCode(null);
-      setCouponDiscount(0);
-      setCouponMessage({ text: res.message, isError: true });
+      if (res.valid) {
+        const finalCode = res.coupon?.code || cleaned;
+        setAppliedCouponCode(finalCode);
+        setCouponInput(finalCode);
+        setCouponDiscount(res.discountAmount);
+        setCouponMessage({ text: res.message, isError: false });
+        onAppliedCouponChange?.(finalCode);
+      } else {
+        setAppliedCouponCode(null);
+        setCouponDiscount(0);
+        setCouponMessage({ text: res.message, isError: true });
+        onAppliedCouponChange?.(null);
+      }
+    } finally {
+      if (reqId === validationSeqRef.current) {
+        setIsApplyingCoupon(false);
+      }
     }
   };
 
+  // Sync incoming initialCoupon when modal opens or coupon prop changes
+  useEffect(() => {
+    if (!isOpen) return;
+    const normalizedInitial = (initialCoupon || '').trim().toUpperCase();
+    if (normalizedInitial && subtotal > 0) {
+      handleApplyCoupon(normalizedInitial);
+    } else if (!normalizedInitial && appliedCouponCode) {
+      setAppliedCouponCode(null);
+      setCouponDiscount(0);
+      setCouponInput('');
+      setCouponMessage(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialCoupon]);
+
+  // Re-validate active coupon whenever subtotal or customer email changes so discount never goes stale
+  useEffect(() => {
+    if (!isOpen || !appliedCouponCode || subtotal <= 0) return;
+    const timer = setTimeout(() => {
+      handleApplyCoupon(appliedCouponCode);
+    }, 150);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal, formData.email]);
+
   const handleRemoveCoupon = () => {
+    validationSeqRef.current += 1;
     setAppliedCouponCode(null);
     setCouponDiscount(0);
     setCouponInput('');
     setCouponMessage(null);
+    onAppliedCouponChange?.(null);
   };
 
   // Lock body scroll
@@ -167,7 +233,19 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const totalItemsCount = items.reduce((s, i) => s + i.quantity, 0);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const next = { ...formData, [e.target.name]: e.target.value };
+    setFormData(next);
+    try {
+      if (e.target.name === 'email') {
+        localStorage.setItem('rass_checkout_email', e.target.value.trim());
+      }
+      localStorage.setItem(
+        'rass_customer_profile',
+        JSON.stringify({ name: next.name, email: next.email, phone: next.phone, address: next.address })
+      );
+    } catch {
+      // ignore storage errors
+    }
   };
 
   const handlePincodeChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -253,6 +331,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
 
     // Re-validate applied coupon against live cloud state right before payment/order creation
+    let effectiveDiscount = discount;
+    let effectiveCoupon = appliedCouponCode || undefined;
     if (appliedCouponCode) {
       const liveCouponCheck = await couponService.validateCouponLive({
         code: appliedCouponCode,
@@ -263,13 +343,20 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         setAppliedCouponCode(null);
         setCouponDiscount(0);
         setCouponMessage({ text: liveCouponCheck.message, isError: true });
+        onAppliedCouponChange?.(null);
         alert(`Coupon "${appliedCouponCode}" is no longer valid: ${liveCouponCheck.message}`);
         setIsSubmitting(false);
         return;
       }
+      // Always synchronize displayed discount with fresh server calculation before creating order
+      setCouponDiscount(liveCouponCheck.discountAmount);
+      effectiveDiscount = liveCouponCheck.discountAmount;
+      effectiveCoupon = liveCouponCheck.coupon?.code || appliedCouponCode;
     }
 
-    // 1. Create authoritative pending order in database awaiting payment
+    const effectiveTotal = Math.max(0, subtotal - effectiveDiscount + shipping);
+
+    // 1. Create authoritative repriced pending order in database (with atomic stock deduction)
     let pendingOrder: Order;
     try {
       pendingOrder = await orderService.createPendingOrder({
@@ -283,12 +370,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         country: 'India',
         items: [...items],
         subtotal,
-        discount,
+        discount: effectiveDiscount,
         shippingFee: shipping,
         tax: 0,
-        total,
+        total: effectiveTotal,
         paymentMethod: 'Razorpay Secure (UPI, Cards, NetBanking)',
-        appliedCoupon: appliedCouponCode || undefined,
+        appliedCoupon: effectiveCoupon,
       });
     } catch (err: any) {
       alert(`Could not initialize order: ${err.message}`);
@@ -296,18 +383,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
-    // 2. Reserve coupon atomically BEFORE charging customer
-    if (appliedCouponCode) {
-      const couponObj = couponService.getCouponByCode(appliedCouponCode);
+    // 2. Reserve coupon atomically BEFORE charging customer (using authoritative server-repriced discount)
+    if (pendingOrder.appliedCoupon) {
+      const couponObj = couponService.getCouponByCode(pendingOrder.appliedCoupon);
       if (!couponObj) {
         await paymentService.recordPaymentFailure({
           orderId: pendingOrder.id,
           errorCode: 'COUPON_NOT_FOUND',
-          errorDescription: `Coupon ${appliedCouponCode} unavailable`,
+          errorDescription: `Coupon ${pendingOrder.appliedCoupon} unavailable`,
         });
         setAppliedCouponCode(null);
         setCouponDiscount(0);
-        alert(`Coupon "${appliedCouponCode}" is no longer available. Please review your order total and try again.`);
+        alert(`Coupon "${pendingOrder.appliedCoupon}" is no longer available. Please review your order total and try again.`);
         setIsSubmitting(false);
         return;
       }
@@ -315,7 +402,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         couponId: couponObj.id,
         orderId: pendingOrder.id,
         customerEmail: formData.email,
-        discountApplied: discount,
+        discountApplied: pendingOrder.discount,
       });
       if (!reserveRes.success) {
         await paymentService.recordPaymentFailure({
@@ -326,7 +413,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         setAppliedCouponCode(null);
         setCouponDiscount(0);
         setCouponMessage({ text: reserveRes.message || 'Coupon could not be reserved.', isError: true });
-        alert(`Coupon "${appliedCouponCode}" could not be applied: ${reserveRes.message || 'Limit reached or unavailable.'}`);
+        alert(`Coupon "${pendingOrder.appliedCoupon}" could not be applied: ${reserveRes.message || 'Limit reached or unavailable.'}`);
         setIsSubmitting(false);
         return;
       }
@@ -345,9 +432,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         errorCode: 'RAZORPAY_ORDER_CREATE_FAILED',
         errorDescription: err.message,
       });
-      if (appliedCouponCode) {
-        await couponService.releaseCouponReservation(pendingOrder.id);
-      }
       alert(`Could not initialize secure payment session: ${err.message}`);
       setIsSubmitting(false);
       return;
@@ -446,7 +530,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       {/* Backdrop */}
       <div 
         className="fixed inset-0 bg-[#292624]/60 backdrop-blur-xs transition-opacity duration-300" 
-        onClick={onClose} 
+        onClick={handleClose} 
       />
 
       <div className="min-h-full flex items-center justify-center p-3 sm:p-6 lg:p-8">
@@ -469,7 +553,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </div>
 
             <button
-              onClick={onClose}
+              onClick={handleClose}
               className="w-8 h-8 rounded-full border border-[#E7E0DA] hover:border-[#A783A2] hover:bg-[#FAF8F5] text-[#77716F] hover:text-[#292624] flex items-center justify-center transition-all"
               aria-label="Close checkout"
             >
@@ -659,7 +743,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={handleClose}
                   className="px-8 py-3 rounded-full bg-[#A783A2] hover:bg-[#966F91] text-white text-[12px] font-semibold tracking-[0.14em] uppercase transition-all shadow-md active:scale-98 cursor-pointer"
                 >
                   Continue Shopping
@@ -740,9 +824,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       type="text"
                       name="name"
                       required
+                      placeholder="Enter your full name"
                       value={formData.name}
                       onChange={handleInputChange}
-                      className="w-full h-11 sm:h-10 px-3.5 rounded-[8px] border border-[#E7E0DA] bg-white text-xs sm:text-[13px] text-[#292624] focus:outline-none focus:border-[#A783A2]"
+                      className="w-full h-11 sm:h-10 px-3.5 rounded-[8px] border border-[#E7E0DA] bg-white text-xs sm:text-[13px] text-[#292624] placeholder:text-[#A8A19C] focus:outline-none focus:border-[#A783A2]"
                     />
                   </div>
 
@@ -752,9 +837,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       type="email"
                       name="email"
                       required
+                      placeholder="you@example.com"
                       value={formData.email}
                       onChange={handleInputChange}
-                      className="w-full h-11 sm:h-10 px-3.5 rounded-[8px] border border-[#E7E0DA] bg-white text-xs sm:text-[13px] text-[#292624] focus:outline-none focus:border-[#A783A2]"
+                      className="w-full h-11 sm:h-10 px-3.5 rounded-[8px] border border-[#E7E0DA] bg-white text-xs sm:text-[13px] text-[#292624] placeholder:text-[#A8A19C] focus:outline-none focus:border-[#A783A2]"
                     />
                   </div>
 
@@ -764,9 +850,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       type="tel"
                       name="phone"
                       required
+                      placeholder="+91 98765 43210"
                       value={formData.phone}
                       onChange={handleInputChange}
-                      className="w-full h-11 sm:h-10 px-3.5 rounded-[8px] border border-[#E7E0DA] bg-white text-xs sm:text-[13px] text-[#292624] focus:outline-none focus:border-[#A783A2]"
+                      className="w-full h-11 sm:h-10 px-3.5 rounded-[8px] border border-[#E7E0DA] bg-white text-xs sm:text-[13px] text-[#292624] placeholder:text-[#A8A19C] focus:outline-none focus:border-[#A783A2]"
                     />
                   </div>
 
@@ -811,9 +898,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       type="text"
                       name="address"
                       required
+                      placeholder="House / Flat No., Building, Street"
                       value={formData.address}
                       onChange={handleInputChange}
-                      className="w-full h-11 sm:h-10 px-3.5 rounded-[8px] border border-[#E7E0DA] bg-white text-xs sm:text-[13px] text-[#292624] focus:outline-none focus:border-[#A783A2]"
+                      className="w-full h-11 sm:h-10 px-3.5 rounded-[8px] border border-[#E7E0DA] bg-white text-xs sm:text-[13px] text-[#292624] placeholder:text-[#A8A19C] focus:outline-none focus:border-[#A783A2]"
                     />
                   </div>
 
@@ -923,10 +1011,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     />
                     <button
                       type="button"
+                      disabled={isApplyingCoupon || !couponInput.trim()}
                       onClick={() => handleApplyCoupon(couponInput)}
-                      className="px-4 py-2 rounded-lg bg-[#292624] text-white text-xs font-semibold hover:bg-black uppercase tracking-wider cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-[#292624] disabled:opacity-40 text-white text-xs font-semibold hover:bg-black uppercase tracking-wider cursor-pointer"
                     >
-                      Apply
+                      {isApplyingCoupon ? 'Checking...' : 'Apply'}
                     </button>
                   </div>
                 )}

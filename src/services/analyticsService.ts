@@ -41,13 +41,13 @@ export class AnalyticsService {
       const orderDiscounts = order.discount;
       const orderNet = merchandiseGross - orderDiscounts;
 
-      if (isToday) {
-        grossSalesToday += merchandiseGross;
-        netSalesToday += orderNet;
-      }
-
       if (isPaid) {
+        if (isToday) {
+          grossSalesToday += merchandiseGross;
+          netSalesToday += orderNet;
+        }
         paidRevenueTotal += order.total;
+        totalDiscounts += orderDiscounts;
       } else {
         pendingPayments += order.total;
       }
@@ -58,13 +58,11 @@ export class AnalyticsService {
           codCollectionsTotal += order.total;
         }
       }
-
-      totalDiscounts += orderDiscounts;
     }
 
-    // Process refunds
-    const cancelledOrders = orders.filter((o) => o.status === 'Cancelled' || o.paymentStatus === 'refunded');
-    for (const c of cancelledOrders) {
+    // Process actual confirmed refunds only (not unpaid cancellations)
+    const refundedOrders = orders.filter((o) => o.paymentStatus === 'refunded');
+    for (const c of refundedOrders) {
       totalRefunds += c.total;
     }
 
@@ -98,7 +96,7 @@ export class AnalyticsService {
   public static getProductPerformance(sortBy: 'units' | 'netRevenue' | 'velocity' | 'stockoutRisk' = 'velocity'): ProductPerformance[] {
     const products = storeService.getProducts(true);
     const orders = orderService.getOrders();
-    const validOrders = orders.filter((o) => o.status !== 'Cancelled' && o.paymentStatus !== 'failed');
+    const validOrders = orders.filter((o) => o.status !== 'Cancelled' && o.paymentStatus === 'captured');
 
     const performanceMap = new Map<string, ProductPerformance>();
 

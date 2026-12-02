@@ -107,54 +107,46 @@ class CouponService {
     });
   }
 
-  private syncCouponToCloud(coupon: Coupon) {
-    if (typeof window === 'undefined' || !window.location?.host) return;
-    authService.getAuthHeaders().then((headers) =>
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ action: 'save_coupon', coupon }),
-      })
-    )
-      .then(async (resp) => {
-        if (resp.status === 404) return;
-        const json = await resp.json().catch(() => null);
-        if (!resp.ok || !json?.success) {
-          throw new Error(json?.message || `HTTP ${resp.status}`);
-        }
-        if (json.coupon?.id && json.coupon.id !== coupon.id) {
-          const idx = this.coupons.findIndex((c) => c.id === coupon.id || c.code === coupon.code);
-          if (idx !== -1) {
-            this.coupons[idx] = { ...this.coupons[idx], id: json.coupon.id };
-            this.saveState();
-            this.notifyListeners();
-          }
-        }
-        const { broadcastCouponChange } = await import('./realtimeSync');
-        await broadcastCouponChange();
-      })
-      .catch((err) => console.error('[CouponService] Cloud coupon save failed:', err));
+  private async syncCouponToCloud(coupon: Coupon): Promise<Coupon> {
+    if (typeof window === 'undefined' || !window.location?.host) return coupon;
+    const headers = await authService.getAuthHeaders();
+    const resp = await fetch('/api/catalog', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ action: 'save_coupon', coupon }),
+    });
+    const json = await resp.json().catch(() => null);
+    if (!resp.ok || !json?.success) {
+      throw new Error(json?.message || `HTTP ${resp.status}`);
+    }
+    const savedCoupon: Coupon = json.coupon?.id
+      ? { ...coupon, id: json.coupon.id }
+      : coupon;
+    const idx = this.coupons.findIndex((c) => c.id === coupon.id || c.code === coupon.code);
+    if (idx !== -1) {
+      this.coupons[idx] = savedCoupon;
+      this.saveState();
+      this.notifyListeners();
+    }
+    const { broadcastCouponChange } = await import('./realtimeSync');
+    await broadcastCouponChange().catch(() => {});
+    return savedCoupon;
   }
 
-  private deleteCouponFromCloud(couponId: string, code: string) {
+  private async deleteCouponFromCloud(couponId: string, code: string): Promise<void> {
     if (typeof window === 'undefined' || !window.location?.host) return;
-    authService.getAuthHeaders().then((headers) =>
-      fetch('/api/catalog', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ action: 'delete_coupon', couponId, code }),
-      })
-    )
-      .then(async (resp) => {
-        if (resp.status === 404) return;
-        const json = await resp.json().catch(() => null);
-        if (!resp.ok || !json?.success) {
-          throw new Error(json?.message || `HTTP ${resp.status}`);
-        }
-        const { broadcastCouponChange } = await import('./realtimeSync');
-        await broadcastCouponChange();
-      })
-      .catch((err) => console.error('[CouponService] Cloud coupon delete failed:', err));
+    const headers = await authService.getAuthHeaders();
+    const resp = await fetch('/api/catalog', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ action: 'delete_coupon', couponId, code }),
+    });
+    const json = await resp.json().catch(() => null);
+    if (!resp.ok || !json?.success) {
+      throw new Error(json?.message || `HTTP ${resp.status}`);
+    }
+    const { broadcastCouponChange } = await import('./realtimeSync');
+    await broadcastCouponChange().catch(() => {});
   }
 
   private loadState() {
@@ -319,7 +311,34 @@ class CouponService {
     return this.coupons;
   }
 
-  public createCoupon(data: {
+  public async createCouponAsync(data: {
+    code: string;
+    discountType: 'percentage' | 'fixed_amount';
+    discountValue: number;
+    minOrderValue?: number;
+    maxDiscountCap?: number;
+    expiryDate?: string;
+    maxRedemptions?: number;
+    maxPerCustomer?: number;
+    isActive?: boolean;
+    categoryRestrictions?: ProductCategory[];
+  }): Promise<Coupon> {
+    const newCoupon = this.buildCouponObject(data);
+    try {
+      const saved = await this.syncCouponToCloud(newCoupon);
+      if (!this.coupons.some((c) => c.code === saved.code)) {
+        this.coupons.unshift(saved);
+      }
+      this.saveState();
+      this.notifyListeners();
+      return saved;
+    } catch (err) {
+      await this.syncWithSupabase().catch(() => {});
+      throw err;
+    }
+  }
+
+  private buildCouponObject(data: {
     code: string;
     discountType: 'percentage' | 'fixed_amount';
     discountValue: number;
@@ -347,7 +366,7 @@ class CouponService {
       throw new Error('Percentage discount cannot exceed 100%.');
     }
 
-    const newCoupon: Coupon = {
+    return {
       id: `coup-${Date.now().toString(36)}`,
       code: formattedCode,
       discountType: data.discountType,
@@ -363,12 +382,28 @@ class CouponService {
       categoryRestrictions: data.categoryRestrictions,
       createdAt: new Date().toISOString(),
     };
+  }
 
+  public createCoupon(data: {
+    code: string;
+    discountType: 'percentage' | 'fixed_amount';
+    discountValue: number;
+    minOrderValue?: number;
+    maxDiscountCap?: number;
+    expiryDate?: string;
+    maxRedemptions?: number;
+    maxPerCustomer?: number;
+    isActive?: boolean;
+    categoryRestrictions?: ProductCategory[];
+  }): Coupon {
+    const newCoupon = this.buildCouponObject(data);
     this.coupons.unshift(newCoupon);
     this.saveState();
     this.notifyListeners();
-    this.syncCouponToCloud(newCoupon);
-
+    this.syncCouponToCloud(newCoupon).catch((err) => {
+      console.error('[CouponService] Cloud coupon save failed; reconciling with cloud:', err);
+      this.syncWithSupabase().catch(() => {});
+    });
     return newCoupon;
   }
 
@@ -386,8 +421,23 @@ class CouponService {
     this.coupons[index] = { ...this.coupons[index], ...updates };
     this.saveState();
     this.notifyListeners();
-    this.syncCouponToCloud(this.coupons[index]);
+    this.syncCouponToCloud(this.coupons[index]).catch((err) => {
+      console.error('[CouponService] Cloud coupon update failed; reconciling:', err);
+      this.syncWithSupabase().catch(() => {});
+    });
     return this.coupons[index];
+  }
+
+  public async toggleCouponActiveAsync(id: string): Promise<Coupon> {
+    const coupon = this.coupons.find((c) => c.id === id);
+    if (!coupon) throw new Error(`Coupon ${id} not found.`);
+    const nextCoupon = { ...coupon, isActive: !coupon.isActive };
+    const saved = await this.syncCouponToCloud(nextCoupon);
+    coupon.id = saved.id;
+    coupon.isActive = saved.isActive;
+    this.saveState();
+    this.notifyListeners();
+    return coupon;
   }
 
   public toggleCouponActive(id: string): Coupon {
@@ -396,8 +446,20 @@ class CouponService {
     coupon.isActive = !coupon.isActive;
     this.saveState();
     this.notifyListeners();
-    this.syncCouponToCloud(coupon);
+    this.syncCouponToCloud(coupon).catch((err) => {
+      console.error('[CouponService] Cloud coupon toggle failed; reconciling:', err);
+      this.syncWithSupabase().catch(() => {});
+    });
     return coupon;
+  }
+
+  public async deleteCouponAsync(id: string): Promise<void> {
+    const target = this.coupons.find((c) => c.id === id);
+    if (!target) throw new Error(`Coupon ${id} not found.`);
+    await this.deleteCouponFromCloud(target.id, target.code);
+    this.coupons = this.coupons.filter((c) => c.id !== id);
+    this.saveState();
+    this.notifyListeners();
   }
 
   public deleteCoupon(id: string): void {
@@ -406,7 +468,10 @@ class CouponService {
     this.saveState();
     this.notifyListeners();
     if (target) {
-      this.deleteCouponFromCloud(target.id, target.code);
+      this.deleteCouponFromCloud(target.id, target.code).catch((err) => {
+        console.error('[CouponService] Cloud coupon delete failed; reconciling:', err);
+        this.syncWithSupabase().catch(() => {});
+      });
     }
   }
 
@@ -632,25 +697,43 @@ class CouponService {
     return { success: true };
   }
 
-  public async releaseCouponReservation(orderId: string): Promise<void> {
-    this.redemptions = this.redemptions.filter((r) => r.orderId !== orderId);
-    this.saveState();
-    this.notifyListeners();
+  public async releaseCouponReservation(
+    orderId: string,
+    orderToken?: string
+  ): Promise<{ success: boolean; message?: string }> {
     if (typeof window !== 'undefined' && window.location?.host) {
       try {
-        await fetch('/api/catalog', {
+        const headers = authService.isAuthenticated()
+          ? await authService.getAuthHeaders()
+          : { 'Content-Type': 'application/json' };
+        const resp = await fetch('/api/catalog', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'release_coupon', orderId }),
+          headers,
+          body: JSON.stringify({ action: 'release_coupon', orderId, orderToken }),
         });
+        const json = await resp.json().catch(() => null);
+        if (!resp.ok || !json?.success) {
+          const msg = json?.message || `Coupon release failed (HTTP ${resp.status})`;
+          console.error('[CouponService] Server coupon release rejected:', msg);
+          return { success: false, message: msg };
+        }
+        this.redemptions = this.redemptions.filter((r) => r.orderId !== orderId);
+        this.saveState();
         await this.syncWithSupabase().catch(() => {});
+        this.notifyListeners();
         import('./realtimeSync')
           .then(({ broadcastCouponChange }) => broadcastCouponChange())
           .catch(() => {});
-      } catch (err) {
-        console.warn('[CouponService] Coupon release deferred:', err);
+        return { success: true };
+      } catch (err: any) {
+        console.error('[CouponService] Coupon release failed:', err);
+        return { success: false, message: err?.message || 'Coupon release request failed' };
       }
     }
+    this.redemptions = this.redemptions.filter((r) => r.orderId !== orderId);
+    this.saveState();
+    this.notifyListeners();
+    return { success: true };
   }
 
   public getRedemptions(couponId?: string): CouponRedemption[] {

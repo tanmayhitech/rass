@@ -204,3 +204,125 @@ BEGIN
     );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION fail_payment_and_release_atomic(
+    p_order_id TEXT,
+    p_reason TEXT DEFAULT 'Payment failed or abandoned'
+)
+RETURNS JSONB AS $$
+DECLARE
+    v_order orders%ROWTYPE;
+    v_already_restocked BOOLEAN := FALSE;
+    v_item RECORD;
+    v_variant_id TEXT;
+    v_inv inventory_items%ROWTYPE;
+    v_new_qty INT;
+    v_restored INT := 0;
+    v_coupon_id UUID;
+    v_coupons_released INT := 0;
+BEGIN
+    SELECT * INTO v_order
+    FROM orders
+    WHERE id = p_order_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'status', 404, 'message', 'Order not found.');
+    END IF;
+
+    IF v_order.payment_status = 'captured' THEN
+        RETURN jsonb_build_object('success', false, 'status', 409, 'message', 'Cannot fail an already captured order.');
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1 FROM inventory_movements
+        WHERE reference_id = p_order_id
+          AND movement_type = 'order_restock'
+    ) INTO v_already_restocked;
+
+    IF NOT v_already_restocked THEN
+        FOR v_item IN
+            SELECT product_id_snapshot, sku_snapshot, quantity
+            FROM order_items
+            WHERE order_id = p_order_id
+        LOOP
+            IF COALESCE(v_item.quantity, 0) <= 0 THEN
+                CONTINUE;
+            END IF;
+
+            v_variant_id := NULL;
+            IF v_item.sku_snapshot IS NOT NULL THEN
+                SELECT id INTO v_variant_id
+                FROM product_variants
+                WHERE sku = v_item.sku_snapshot
+                LIMIT 1;
+            END IF;
+            IF v_variant_id IS NULL AND v_item.product_id_snapshot IS NOT NULL THEN
+                SELECT id INTO v_variant_id
+                FROM product_variants
+                WHERE product_id = v_item.product_id_snapshot
+                LIMIT 1;
+            END IF;
+
+            IF v_variant_id IS NOT NULL THEN
+                SELECT * INTO v_inv
+                FROM inventory_items
+                WHERE variant_id = v_variant_id
+                FOR UPDATE;
+
+                IF FOUND THEN
+                    v_new_qty := COALESCE(v_inv.quantity_on_hand, 0) + v_item.quantity;
+                    UPDATE inventory_items
+                    SET quantity_on_hand = v_new_qty,
+                        updated_at = NOW()
+                    WHERE id = v_inv.id;
+
+                    INSERT INTO inventory_movements (
+                        inventory_item_id,
+                        movement_type,
+                        quantity_change,
+                        quantity_after,
+                        reference_id,
+                        notes
+                    ) VALUES (
+                        v_inv.id,
+                        'order_restock',
+                        v_item.quantity,
+                        v_new_qty,
+                        p_order_id,
+                        'Auto-restocked after payment failure/cancellation: ' || COALESCE(p_reason, 'Incomplete payment')
+                    );
+                    v_restored := v_restored + 1;
+                END IF;
+            END IF;
+        END LOOP;
+    END IF;
+
+    FOR v_coupon_id IN
+        DELETE FROM coupon_redemptions
+        WHERE order_id = p_order_id
+        RETURNING coupon_id
+    LOOP
+        UPDATE coupons
+        SET redemption_count = GREATEST(0, COALESCE(redemption_count, 0) - 1),
+            updated_at = NOW()
+        WHERE id = v_coupon_id;
+        v_coupons_released := v_coupons_released + 1;
+    END LOOP;
+
+    UPDATE orders
+    SET payment_status = 'failed',
+        fulfilment_status = 'unfulfilled',
+        admin_notes = 'Payment Failed: ' || COALESCE(p_reason, 'Transaction aborted'),
+        updated_at = NOW()
+    WHERE id = p_order_id;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'restocked', v_restored > 0,
+        'alreadyRestocked', v_already_restocked,
+        'restoredCount', v_restored,
+        'couponsReleased', v_coupons_released
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
