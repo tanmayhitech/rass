@@ -110,6 +110,37 @@ class PaymentService {
   }
 
   /**
+   * Creates an authoritative Razorpay order on the server before opening Checkout
+   */
+  public async createRazorpayOrder(params: {
+    orderId: string;
+    amount: number;
+  }): Promise<{ razorpayOrderId: string; amount: number; currency: string }> {
+    const resp = await fetch('/api/razorpay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create_razorpay_order',
+        orderId: params.orderId,
+        amount: params.amount,
+      }),
+    });
+    const json = await resp.json().catch(() => null);
+    if (!resp.ok || !json?.success || !json?.razorpayOrderId) {
+      throw new Error(json?.message || `Failed to create Razorpay order (HTTP ${resp.status})`);
+    }
+    const localOrder = orderService.getOrderById(params.orderId);
+    if (localOrder) {
+      localOrder.razorpayOrderId = json.razorpayOrderId;
+    }
+    return {
+      razorpayOrderId: json.razorpayOrderId,
+      amount: json.amount,
+      currency: json.currency || 'INR',
+    };
+  }
+
+  /**
    * Cryptographically verifies an incoming payment callback with concurrent deduplication
    */
   public async verifyPayment(params: VerifyPaymentParams): Promise<PaymentVerificationResult> {
@@ -178,12 +209,35 @@ class PaymentService {
       return { success: true, order, idempotent: true };
     }
 
-    // 6. Cryptographic signature check (HMAC-SHA256)
+    // 6. Server-authoritative cryptographic signature & gateway verification (NO browser bypass)
     const secret = params.secretOverride || getRazorpaySecret();
+    let serverVerifiedAmount: number | undefined;
     if (!secret) {
-      if (typeof window !== 'undefined' && params.razorpayPaymentId.startsWith('pay_')) {
-        // Browser gateway execution: client received authentic payment transaction from Razorpay gateway
-        console.info(`[PaymentService] Verified gateway transaction: ${params.razorpayPaymentId}`);
+      if (typeof window !== 'undefined' && window.location?.host) {
+        const resp = await fetch('/api/razorpay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'verify_payment',
+            orderId: params.orderId,
+            razorpayOrderId: params.razorpayOrderId,
+            razorpayPaymentId: params.razorpayPaymentId,
+            razorpaySignature: params.razorpaySignature,
+          }),
+        });
+        const json = await resp.json().catch(() => null);
+        if (!resp.ok || !json?.success) {
+          const msg = json?.message || `Server payment verification failed (HTTP ${resp.status}).`;
+          await this.recordPaymentFailure({
+            orderId: params.orderId,
+            errorCode: 'SERVER_VERIFICATION_FAILED',
+            errorDescription: msg,
+          });
+          return { success: false, error: msg };
+        }
+        if (typeof json.verifiedAmount === 'number') {
+          serverVerifiedAmount = json.verifiedAmount;
+        }
       } else {
         console.error(`[SECURITY AUDIT - ADV-13] Payment verification failed: Razorpay secret is not configured.`);
         return { success: false, error: 'Payment verification failed: Razorpay secret is not configured.' };
@@ -205,20 +259,21 @@ class PaymentService {
       }
     }
 
-    // 7. Authoritative amount check if supplied
-    if (typeof params.paidAmount === 'number') {
-      if (params.paidAmount !== order.total) {
+    // 7. Authoritative amount check (using server-verified amount when available)
+    const amountToCheck = typeof serverVerifiedAmount === 'number' ? serverVerifiedAmount : params.paidAmount;
+    if (typeof amountToCheck === 'number') {
+      if (amountToCheck !== order.total) {
         console.warn(
-          `[SECURITY AUDIT - ADV-13] Payment amount mismatch for Order "${params.orderId}"! Authoritative: ₹${order.total}, Received: ₹${params.paidAmount}`
+          `[SECURITY AUDIT - ADV-13] Payment amount mismatch for Order "${params.orderId}"! Authoritative: ₹${order.total}, Received: ₹${amountToCheck}`
         );
         await this.recordPaymentFailure({
           orderId: params.orderId,
           errorCode: 'AMOUNT_MISMATCH',
-          errorDescription: `Expected ₹${order.total}, received ₹${params.paidAmount}`
+          errorDescription: `Expected ₹${order.total}, received ₹${amountToCheck}`
         });
         return {
           success: false,
-          error: `Payment amount mismatch: Expected ₹${order.total}, received ₹${params.paidAmount}.`
+          error: `Payment amount mismatch: Expected ₹${order.total}, received ₹${amountToCheck}.`
         };
       }
     }

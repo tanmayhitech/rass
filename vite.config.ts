@@ -7,11 +7,45 @@ export default defineConfig(({ mode }) => {
   const resendApiKey = env.RESEND_API_KEY || env.VITE_RESEND_API_KEY || '';
   const supabaseUrl = env.VITE_SUPABASE_URL || 'https://ukgjkmjhhxtaedxyhaeu.supabase.co';
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || '';
+  if (env.RAZORPAY_KEY_ID && !process.env.RAZORPAY_KEY_ID) process.env.RAZORPAY_KEY_ID = env.RAZORPAY_KEY_ID;
+  if (env.VITE_RAZORPAY_KEY_ID && !process.env.VITE_RAZORPAY_KEY_ID) process.env.VITE_RAZORPAY_KEY_ID = env.VITE_RAZORPAY_KEY_ID;
+  if (env.RAZORPAY_KEY_SECRET && !process.env.RAZORPAY_KEY_SECRET) process.env.RAZORPAY_KEY_SECRET = env.RAZORPAY_KEY_SECRET;
+  if (supabaseUrl && !process.env.VITE_SUPABASE_URL) process.env.VITE_SUPABASE_URL = supabaseUrl;
+  if (serviceKey && !process.env.SUPABASE_SERVICE_ROLE_KEY) process.env.SUPABASE_SERVICE_ROLE_KEY = serviceKey;
 
   const supabaseDevMiddleware = {
     name: 'supabase-dev-middleware',
     configureServer(server: any) {
       server.middlewares.use(async (req: any, res: any, next: any) => {
+        if (req.url === '/api/razorpay' && req.method === 'POST') {
+          let body = '';
+          req.on('data', (chunk: any) => { body += chunk; });
+          req.on('end', async () => {
+            try {
+              req.body = body ? JSON.parse(body) : {};
+              const wrappedRes = {
+                status(code: number) {
+                  res.statusCode = code;
+                  return this;
+                },
+                json(payload: any) {
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify(payload));
+                },
+                end() {
+                  res.end();
+                },
+              };
+              const { default: razorpayHandler } = await import('./api/razorpay.js');
+              await razorpayHandler(req, wrappedRes);
+            } catch (e: any) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, message: e.message }));
+            }
+          });
+          return;
+        }
         if (req.url === '/api/upload' && req.method === 'POST') {
           let body = '';
           req.on('data', (chunk: any) => { body += chunk; });
