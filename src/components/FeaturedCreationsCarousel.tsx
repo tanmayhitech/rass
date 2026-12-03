@@ -80,33 +80,47 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
   }, [products, newlyAddedProducts]);
 
   const displayProducts = activeTab === 'bestsellers' ? bestsellerProducts : newlyAddedProducts;
+  const visibleProducts = displayProducts.slice(0, 18);
 
-  if (displayProducts.length === 0) return null;
-
-  // Auto-scroll loop: automatically advances cards to the left every 3.4 seconds
+  // Clean up any pending resume timeout on unmount
   useEffect(() => {
-    if (isPaused || isDragging) return;
+    return () => {
+      if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
+    };
+  }, []);
+
+  // Auto-scroll loop: reliably advances carousel cards one slot at a time and wraps cleanly
+  useEffect(() => {
+    if (visibleProducts.length <= 1 || isPaused || isDragging) return;
 
     const interval = setInterval(() => {
-      if (!scrollRef.current) return;
-      const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-      
-      // If at or near the end, loop back smoothly to the beginning
-      if (scrollLeft + clientWidth >= scrollWidth - 25) {
-        scrollRef.current.scrollTo({ left: 0, behavior: 'smooth' });
-      } else {
-        const firstCard = scrollRef.current.firstElementChild as HTMLElement | null;
-        const scrollDistance = firstCard 
-          ? firstCard.offsetWidth + (window.innerWidth >= 640 ? 24 : 16) 
-          : clientWidth / 3;
+      const container = scrollRef.current;
+      if (!container) return;
 
-        scrollRef.current.scrollBy({ left: scrollDistance, behavior: 'smooth' });
+      const { scrollLeft, scrollWidth, clientWidth } = container;
+      if (scrollWidth <= clientWidth + 8) return;
+
+      const cards = Array.from(container.children) as HTMLElement[];
+      if (cards.length === 0) return;
+
+      // If at or near the horizontal end, loop smoothly back to the first card
+      if (scrollLeft + clientWidth >= scrollWidth - 20) {
+        container.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        // Find the next card whose offsetLeft is meaningfully ahead of scrollLeft
+        const nextCard = cards.find((card) => card.offsetLeft > scrollLeft + 24);
+        const fallbackStep = cards[0].offsetWidth + (window.innerWidth >= 640 ? 24 : 16);
+        const targetLeft = nextCard
+          ? Math.min(nextCard.offsetLeft, scrollWidth - clientWidth)
+          : Math.min(scrollLeft + fallbackStep, scrollWidth - clientWidth);
+
+        container.scrollTo({ left: targetLeft, behavior: 'smooth' });
       }
       setScrollCycle((c) => c + 1);
-    }, 3400);
+    }, 2800);
 
     return () => clearInterval(interval);
-  }, [isPaused, isDragging, activeTab, displayProducts.length]);
+  }, [isPaused, isDragging, activeTab, visibleProducts.length]);
 
   const handleUserInteractionStart = () => {
     if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
@@ -193,13 +207,11 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
     return width * 0.85;
   };
 
+  if (displayProducts.length === 0) return null;
+
   return (
     <section 
       className="w-full max-w-[1280px] mx-auto px-3 xs:px-4 sm:px-8 lg:px-12 pt-14 xs:pt-16 sm:pt-20 lg:pt-24 pb-12 sm:pb-20"
-      onMouseEnter={handleUserInteractionStart}
-      onMouseLeave={handleUserInteractionEnd}
-      onTouchStart={handleUserInteractionStart}
-      onTouchEnd={handleUserInteractionEnd}
     >
       {/* Symmetrically Centered Luxury Minimal Editorial Header */}
       <div className="text-center max-w-3xl mx-auto mb-9 sm:mb-14 px-2 sm:px-4">
@@ -269,7 +281,13 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
       </div>
 
       {/* Carousel Container */}
-      <div className="relative group/carousel">
+      <div
+        className="relative group/carousel"
+        onMouseEnter={handleUserInteractionStart}
+        onMouseLeave={handleUserInteractionEnd}
+        onTouchStart={handleUserInteractionStart}
+        onTouchEnd={handleUserInteractionEnd}
+      >
         {/* Floating Left Carousel Arrow (Desktop Only - Smooth Slide & Reveal on Hover) */}
         {canScrollLeft && (
           <button
@@ -300,13 +318,12 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUpOrLeave}
-          onTouchStart={() => setHasInteracted(true)}
-          className={`flex gap-4 sm:gap-6 overflow-x-auto no-scrollbar scroll-smooth pb-4 px-1 animate-fadeIn cursor-grab active:cursor-grabbing ${
+          className={`flex gap-4 sm:gap-6 overflow-x-auto no-scrollbar pb-4 px-1 cursor-grab active:cursor-grabbing ${
             isDragging ? 'select-none pointer-events-auto' : ''
           }`}
-          style={{ scrollSnapType: hasInteracted && !isDragging ? 'x proximity' : 'none' }}
+          style={{ scrollSnapType: hasInteracted && isPaused && !isDragging ? 'x proximity' : 'none' }}
         >
-          {displayProducts.slice(0, 18).map((product, idx) => (
+          {visibleProducts.map((product, idx) => (
             <div
               key={product.id}
               className="w-[82vw] sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] shrink-0"

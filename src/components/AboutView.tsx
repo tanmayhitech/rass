@@ -90,46 +90,82 @@ export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreSho
 
       </div>
 
-      {/* 2. MAIN STORY SECTION: EDITORIAL PORTRAIT & FOUNDER'S STORY */}
+      {/* 2. MAIN STORY SECTION: EDITORIAL PORTRAIT, FOUNDER NOTE & BRAND STORY */}
       <div className="max-w-[1240px] mx-auto px-4 sm:px-8 lg:px-12 pt-4 pb-10 sm:pt-8 sm:pb-16 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           
-          {/* Left Column: Clean Unobstructed Portrait + Editorial Caption Below (Sticky on Desktop) */}
-          <div className="lg:col-span-5 lg:sticky lg:top-28">
-            <div className="mx-auto max-w-[440px]">
-              {/* Pure Unobstructed Portrait Frame (Zero overlaid badges/stickers) */}
-              <div className="rounded-tl-[110px] sm:rounded-tl-[135px] rounded-tr-2xl rounded-b-2xl overflow-hidden shadow-[0_18px_48px_-12px_rgba(36,33,30,0.14)] border border-[#E7E0DA] bg-white group">
-                <img
-                  src="/images/founder-photo-real.webp?v=2"
-                  alt="Ridhima — Founder & Creative Director of Rass by Ridhima"
-                  className="w-full aspect-[4/4.3] object-cover object-center group-hover:scale-[1.03] transition-transform duration-700 ease-out block"
-                  onError={(e) => {
-                    if (!e.currentTarget.src.includes('.jpeg')) {
-                      e.currentTarget.src = '/images/founder-photo-real.jpeg?v=2';
-                    }
-                  }}
-                />
-              </div>
+          {/* Left Column: Clean Unobstructed Portrait, Caption & Founder Note Below */}
+          <div className="lg:col-span-5">
+            <div className="mx-auto max-w-[440px] space-y-6">
+              <div>
+                {/* Pure Unobstructed Portrait Frame (Zero overlaid badges/stickers) */}
+                <div className="rounded-tl-[110px] sm:rounded-tl-[135px] rounded-tr-2xl rounded-b-2xl overflow-hidden shadow-[0_18px_48px_-12px_rgba(36,33,30,0.14)] border border-[#E7E0DA] bg-white group">
+                  <img
+                    src="/images/founder-photo-real.webp?v=2"
+                    alt="Ridhima — Founder & Creative Director of Rass by Ridhima"
+                    className="w-full aspect-[4/4.3] object-cover object-center group-hover:scale-[1.03] transition-transform duration-700 ease-out block"
+                    onError={(e) => {
+                      if (!e.currentTarget.src.includes('.jpeg')) {
+                        e.currentTarget.src = '/images/founder-photo-real.jpeg?v=2';
+                      }
+                    }}
+                  />
+                </div>
 
-              {/* Clean Editorial Portrait Caption Below Image */}
-              <div className="mt-4 pt-3.5 border-t border-[#E7E0DA] flex items-center justify-between gap-4 px-1">
-                <div>
-                  <span className="font-cormorant text-[20px] sm:text-[22px] text-[#24211E] font-medium block leading-tight">
-                    Ridhima
-                  </span>
-                  <span className="text-[11px] uppercase tracking-[0.18em] text-[#8E6D87] font-semibold mt-0.5 block">
-                    Founder &amp; Head of Design
+                {/* Clean Editorial Portrait Caption Below Image */}
+                <div className="mt-4 pt-3.5 border-t border-[#E7E0DA] flex items-center justify-between gap-4 px-1">
+                  <div>
+                    <span className="font-cormorant text-[20px] sm:text-[22px] text-[#24211E] font-medium block leading-tight">
+                      Ridhima
+                    </span>
+                    <span className="text-[11px] uppercase tracking-[0.18em] text-[#8E6D87] font-semibold mt-0.5 block">
+                      Founder &amp; Head of Design
+                    </span>
+                  </div>
+                  <span className="text-[10.5px] uppercase tracking-[0.16em] text-[#7A716A] font-medium text-right">
+                    Hyderabad · Est. 2024
                   </span>
                 </div>
-                <span className="text-[10.5px] uppercase tracking-[0.16em] text-[#7A716A] font-medium text-right">
-                  Hyderabad · Est. 2024
-                </span>
+              </div>
+
+              {/* Founder Ridhima's Stationery Letter (Positioned directly beneath the portrait) */}
+              <div className="p-5 sm:p-6 bg-white rounded-2xl border border-[#E7E0DA] relative shadow-subtle overflow-hidden">
+                {/* Subtle Lotus Emblem Watermark */}
+                <div className="absolute -right-6 -bottom-6 pointer-events-none opacity-10 select-none">
+                  <img
+                    src="/elements/Mauve Layered Lotus Emblem.png"
+                    alt=""
+                    className="w-32 h-32 object-contain"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between mb-3 text-[#8B5E86]">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#8E6D87]">The Founder Note</span>
+                  <span className="text-[#B49A6C] text-xs">✦</span>
+                </div>
+
+                <div className="space-y-3 text-[13px] sm:text-[13.5px] text-[#5C5652] leading-[1.7] font-sans relative z-10">
+                  <p>
+                    Rass by Ridhima was born out of Ridhima’s love for jewellery and her belief that the right piece can make a woman feel beautiful, confident and effortlessly elegant. She wanted to create a brand that brings together traditional Indian craftsmanship, contemporary designs and everyday wearability.
+                  </p>
+                  <p>
+                    Her personal philosophy is simple: Jewellery is not just an accessory; it is an expression of who you are. Through Rass by Ridhima, she hopes to make every woman feel that a little piece of jewellery can carry a lot of beauty, personality and emotion.
+                  </p>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between pt-3.5 border-t border-[#E7E0DA]">
+                  <div>
+                    <span className="font-cormorant text-[18px] text-[#24211E] font-medium block leading-none">— Ridhima</span>
+                    <span className="text-[11px] text-[#8C827A] font-sans mt-1 block">Founder, Rass by Ridhima</span>
+                  </div>
+                  <span className="text-xs text-[#8E6D87] font-serif italic">Crafted with love ♡</span>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Editorial Brand Story & Founder Note */}
-          <div className="lg:col-span-7 space-y-6 lg:pt-1">
+          {/* Right Column: Editorial Brand Story (Sticky alongside Portrait + Founder Note on Desktop) */}
+          <div className="lg:col-span-7 lg:sticky lg:top-28 space-y-6 lg:pt-2">
             <div>
               <div className="flex items-center gap-3 mb-2.5">
                 <span className="text-[10.5px] font-semibold uppercase tracking-[0.26em] text-[#8E6D87]">Our Story</span>
@@ -157,40 +193,6 @@ export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreSho
               <p className="text-[#24211E] font-medium">
                 A reflection of my passion, my creativity and my love for all things beautiful.
               </p>
-            </div>
-
-            {/* Founder Ridhima's Stationery Letter */}
-            <div className="p-6 sm:p-8 bg-white rounded-2xl border border-[#E7E0DA] relative shadow-subtle overflow-hidden">
-              {/* Subtle Lotus Emblem Watermark */}
-              <div className="absolute -right-6 -bottom-6 pointer-events-none opacity-10 select-none">
-                <img
-                  src="/elements/Mauve Layered Lotus Emblem.png"
-                  alt=""
-                  className="w-36 h-36 object-contain"
-                />
-              </div>
-
-              <div className="flex items-center justify-between mb-3.5 text-[#8B5E86]">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#8E6D87]">The Founder Note</span>
-                <span className="text-[#B49A6C] text-xs">✦</span>
-              </div>
-
-              <div className="space-y-3.5 text-[13.5px] sm:text-[14.5px] text-[#5C5652] leading-[1.75] font-sans relative z-10">
-                <p>
-                  Rass by Ridhima was born out of Ridhima’s love for jewellery and her belief that the right piece can make a woman feel beautiful, confident and effortlessly elegant. She wanted to create a brand that brings together traditional Indian craftsmanship, contemporary designs and everyday wearability.
-                </p>
-                <p>
-                  Her personal philosophy is simple: Jewellery is not just an accessory; it is an expression of who you are. Through Rass by Ridhima, she hopes to make every woman feel that a little piece of jewellery can carry a lot of beauty, personality and emotion.
-                </p>
-              </div>
-
-              <div className="mt-5 flex items-center justify-between pt-4 border-t border-[#E7E0DA]">
-                <div>
-                  <span className="font-cormorant text-[19px] text-[#24211E] font-medium block leading-none">— Ridhima</span>
-                  <span className="text-[11px] text-[#8C827A] font-sans mt-1 block">Founder, Rass by Ridhima</span>
-                </div>
-                <span className="text-xs text-[#8E6D87] font-serif italic">Crafted with love ♡</span>
-              </div>
             </div>
 
             {/* Direct CTA */}

@@ -43,17 +43,32 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   // Interactive Zoom States (Laptop & Mobile)
   const [isDesktopZoomed, setIsDesktopZoomed] = useState(false);
+  const [desktopScale, setDesktopScale] = useState(1);
+  const [isDesktopPinching, setIsDesktopPinching] = useState(false);
   const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
   const [mobileScale, setMobileScale] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [pinchOrigin, setPinchOrigin] = useState({ x: 50, y: 50 });
   const [isTouchInteracting, setIsTouchInteracting] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const lastTapRef = useRef<number>(0);
   const panStartRef = useRef<{ x: number; y: number } | null>(null);
-  const pinchStartRef = useRef<{ dist: number; scale: number; panX: number; panY: number } | null>(null);
+  const pinchStartRef = useRef<{
+    dist: number;
+    scale: number;
+    midX: number;
+    midY: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
+  const wasPinchingRef = useRef(false);
+  const isDesktopHoldRef = useRef(false);
+  const wheelResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const imageContainerRef = useRef<HTMLDivElement>(null);
 
-  const isMobileZoomed = mobileScale > 1.05;
+  const isMobileZoomed = mobileScale > 1.02;
+  const activeDesktopScale = isDesktopZoomed ? 2.35 : desktopScale;
+  const isAnyDesktopZoom = activeDesktopScale > 1.02;
 
   // Derived ordered gallery entries with meaningful per-image alt text
   const galleryEntries = React.useMemo(() => {
@@ -125,9 +140,23 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const resetMobileZoom = () => {
     setMobileScale(1);
     setPanOffset({ x: 0, y: 0 });
+    setPinchOrigin({ x: 50, y: 50 });
     setIsTouchInteracting(false);
     panStartRef.current = null;
     pinchStartRef.current = null;
+    wasPinchingRef.current = false;
+  };
+
+  const resetDesktopZoom = () => {
+    if (wheelResetTimerRef.current) {
+      clearTimeout(wheelResetTimerRef.current);
+      wheelResetTimerRef.current = null;
+    }
+    isDesktopHoldRef.current = false;
+    setIsDesktopPinching(false);
+    setIsDesktopZoomed(false);
+    setDesktopScale(1);
+    setZoomPos({ x: 50, y: 50 });
   };
 
   // Reset quantity, variant, zoom, and accordion state when new product opens
@@ -139,50 +168,120 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         (product?.variants || []).find((v) => v.isActive !== false);
       setSelectedVariantId(firstAvailVariant?.id);
       setActiveAccordion(null);
-      setIsDesktopZoomed(false);
-      setMobileScale(1);
-      setPanOffset({ x: 0, y: 0 });
-      setIsTouchInteracting(false);
-      setZoomPos({ x: 50, y: 50 });
+      resetDesktopZoom();
+      resetMobileZoom();
       setSelectedImageIndex(0);
     }
   }, [isOpen, product?.id]);
 
-  // Desktop Mouse Move for Precision Lens Zoom when activated
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isDesktopZoomed || !imageContainerRef.current) return;
-    const rect = imageContainerRef.current.getBoundingClientRect();
-    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-    setZoomPos({ x, y });
-  };
+  // Attach non-passive wheel listener on the image container so trackpad pinch-to-zoom zooms cleanly without scrolling/zooming the page
+  useEffect(() => {
+    const el = imageContainerRef.current;
+    if (!el || !isOpen) return;
 
-  const toggleDesktopZoom = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    // Only handle desktop click-zoom on md+ viewports; mobile uses double-tap, pinch, and zoom button
-    if (typeof window !== 'undefined' && window.innerWidth < 768) return;
+    const handleWheelPinch = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+
+      const rect = el.getBoundingClientRect();
+      const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+      const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+      setZoomPos({ x, y });
+      setIsDesktopPinching(true);
+      setDesktopScale((prev) => {
+        const base = isDesktopZoomed ? 2.35 : prev;
+        return Math.max(1, Math.min(3.5, base * Math.exp(-e.deltaY * 0.014)));
+      });
+      if (isDesktopZoomed) setIsDesktopZoomed(false);
+
+      if (wheelResetTimerRef.current) clearTimeout(wheelResetTimerRef.current);
+      wheelResetTimerRef.current = setTimeout(() => {
+        setIsDesktopPinching(false);
+        setDesktopScale(1);
+        setIsDesktopZoomed(false);
+      }, 220);
+    };
+
+    el.addEventListener('wheel', handleWheelPinch, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', handleWheelPinch);
+      if (wheelResetTimerRef.current) clearTimeout(wheelResetTimerRef.current);
+    };
+  }, [isOpen, isDesktopZoomed]);
+
+  const updateDesktopZoomPoint = (clientX: number, clientY: number) => {
     if (!imageContainerRef.current) return;
     const rect = imageContainerRef.current.getBoundingClientRect();
-    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    const x = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
     setZoomPos({ x, y });
-    setIsDesktopZoomed((prev) => !prev);
   };
 
-  // Mobile Pinch-to-Zoom, Double-Tap-at-Point, and Bounded 1-Finger Pan
+  // Desktop Press-and-Hold Zoom + Trackpad Move (auto-returns to 1x on finger/mouse release)
+  const handleDesktopPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    if (typeof window !== 'undefined' && window.innerWidth < 768) return;
+    e.preventDefault();
+    isDesktopHoldRef.current = true;
+    updateDesktopZoomPoint(e.clientX, e.clientY);
+    setIsDesktopZoomed(true);
+  };
+
+  const handleDesktopPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
+    if (!isDesktopZoomed && desktopScale <= 1.02) return;
+    updateDesktopZoomPoint(e.clientX, e.clientY);
+  };
+
+  const handleDesktopPointerRelease = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
+    if (isDesktopHoldRef.current) {
+      isDesktopHoldRef.current = false;
+      setIsDesktopZoomed(false);
+      setDesktopScale(1);
+    }
+  };
+
+  const toggleDesktopZoomButton = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    isDesktopHoldRef.current = false;
+    setIsDesktopPinching(false);
+    setDesktopScale(1);
+    setIsDesktopZoomed((prev) => !prev);
+    if (!isDesktopZoomed) {
+      setZoomPos({ x: 50, y: 50 });
+    }
+  };
+
+  // Mobile Pinch-to-Zoom (springs cleanly back to 1x as soon as fingers lift), plus Double-Tap & Zoom Button
   const getTouchDistance = (t1: React.Touch, t2: React.Touch) => {
     const dx = t1.clientX - t2.clientX;
     const dy = t1.clientY - t2.clientY;
     return Math.hypot(dx, dy);
   };
 
+  const getTouchMidpoint = (t1: React.Touch, t2: React.Touch) => ({
+    x: (t1.clientX + t2.clientX) / 2,
+    y: (t1.clientY + t2.clientY) / 2,
+  });
+
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
+    if (e.touches.length === 2 && imageContainerRef.current) {
+      e.preventDefault();
+      wasPinchingRef.current = true;
       setIsTouchInteracting(true);
       panStartRef.current = null;
+      const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
+      const rect = imageContainerRef.current.getBoundingClientRect();
+      setPinchOrigin({
+        x: Math.max(0, Math.min(100, ((mid.x - rect.left) / rect.width) * 100)),
+        y: Math.max(0, Math.min(100, ((mid.y - rect.top) / rect.height) * 100)),
+      });
       pinchStartRef.current = {
         dist: getTouchDistance(e.touches[0], e.touches[1]),
         scale: mobileScale,
+        midX: mid.x,
+        midY: mid.y,
         panX: panOffset.x,
         panY: panOffset.y,
       };
@@ -196,6 +295,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       lastTapRef.current = now;
 
       if (isDoubleTap && imageContainerRef.current) {
+        wasPinchingRef.current = false;
         setIsTouchInteracting(false);
         panStartRef.current = null;
         if (mobileScale > 1.05) {
@@ -206,6 +306,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           const dx = touch.clientX - rect.left - rect.width / 2;
           const dy = touch.clientY - rect.top - rect.height / 2;
           const focusedPan = clampMobilePan(-(targetScale - 1) * dx, -(targetScale - 1) * dy, targetScale);
+          setPinchOrigin({ x: 50, y: 50 });
           setMobileScale(targetScale);
           setPanOffset(focusedPan);
         }
@@ -224,11 +325,19 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (e.touches.length === 2 && pinchStartRef.current) {
+      e.preventDefault();
       const newDist = getTouchDistance(e.touches[0], e.touches[1]);
+      const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
       const ratio = newDist / Math.max(1, pinchStartRef.current.dist);
       const nextScale = Math.max(1, Math.min(3.5, pinchStartRef.current.scale * ratio));
       setMobileScale(nextScale);
-      setPanOffset(clampMobilePan(pinchStartRef.current.panX, pinchStartRef.current.panY, nextScale));
+      setPanOffset(
+        clampMobilePan(
+          pinchStartRef.current.panX + (mid.x - pinchStartRef.current.midX),
+          pinchStartRef.current.panY + (mid.y - pinchStartRef.current.midY),
+          nextScale
+        )
+      );
       return;
     }
 
@@ -246,6 +355,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (e.touches.length < 2) {
       pinchStartRef.current = null;
+      // Pinch-to-zoom release: return smoothly to normal as soon as fingers lift
+      if (wasPinchingRef.current) {
+        resetMobileZoom();
+        return;
+      }
     }
     if (e.touches.length === 0) {
       setIsTouchInteracting(false);
@@ -264,7 +378,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   const toggleMobileZoom = (e: React.MouseEvent) => {
     e.stopPropagation();
+    wasPinchingRef.current = false;
     setIsTouchInteracting(false);
+    setPinchOrigin({ x: 50, y: 50 });
     if (isMobileZoomed) {
       resetMobileZoom();
     } else {
@@ -419,39 +535,44 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             {/* Interactive Image Container (Uncropped native portrait on mobile, full-bleed on desktop) */}
             <div 
               ref={imageContainerRef}
-              onMouseMove={handleMouseMove}
-              onMouseLeave={() => {
-                if (!isDesktopZoomed) setZoomPos({ x: 50, y: 50 });
-              }}
-              onClick={toggleDesktopZoom}
+              onPointerDown={handleDesktopPointerDown}
+              onPointerMove={handleDesktopPointerMove}
+              onPointerUp={handleDesktopPointerRelease}
+              onPointerCancel={handleDesktopPointerRelease}
+              onMouseLeave={handleDesktopPointerRelease}
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
+              onTouchCancel={() => {
+                if (wasPinchingRef.current) resetMobileZoom();
+              }}
+              onDragStart={(e) => e.preventDefault()}
               className={`relative w-full md:h-full overflow-hidden select-none group ${
-                isMobileZoomed ? 'touch-none' : 'touch-pan-y md:touch-auto'
+                isMobileZoomed ? 'touch-none' : 'touch-pan-y md:touch-none'
               } ${
-                isDesktopZoomed ? 'cursor-zoom-out' : 'md:cursor-zoom-in'
+                isAnyDesktopZoom ? 'cursor-zoom-out' : 'md:cursor-zoom-in'
               }`}
             >
               <img
                 src={getOptimizedImageUrl(activeImage)}
                 alt={activeEntry?.altText || product.name}
+                draggable={false}
                 style={{
-                  transformOrigin: isDesktopZoomed
+                  transformOrigin: isAnyDesktopZoom
                     ? `${zoomPos.x}% ${zoomPos.y}%`
-                    : 'center center',
-                  transform: isDesktopZoomed
-                    ? 'scale(2.35)'
+                    : `${pinchOrigin.x}% ${pinchOrigin.y}%`,
+                  transform: isAnyDesktopZoom
+                    ? `scale(${activeDesktopScale})`
                     : isMobileZoomed
                     ? `translate(${panOffset.x}px, ${panOffset.y}px) scale(${mobileScale})`
                     : 'scale(1)',
-                  transition: isTouchInteracting
+                  transition: isTouchInteracting || isDesktopPinching
                     ? 'none'
                     : isDesktopZoomed
-                    ? 'transform 0.14s ease-out'
-                    : 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
+                    ? 'transform 0.16s cubic-bezier(0.22, 1, 0.36, 1)'
+                    : 'transform 0.32s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
-                className="w-full h-auto md:h-full block md:object-cover md:object-center will-change-transform"
+                className="w-full h-auto md:h-full block md:object-cover md:object-center will-change-transform pointer-events-none"
                 loading="eager"
                 {...({ fetchpriority: 'high' } as any)}
                 decoding="async"
@@ -460,14 +581,18 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
               {/* Multi-Image Angle Switcher Thumbnails (Zero text overlay) */}
               {galleryEntries.length > 1 && (
-                <div className="absolute bottom-4 left-4 z-20 flex items-center gap-2">
+                <div
+                  className="absolute bottom-4 left-4 z-20 flex items-center gap-2"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                >
                   {galleryEntries.map((entry, idx) => (
                     <button
                       key={entry.url}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedImageIndex(idx);
-                        setIsDesktopZoomed(false);
+                        resetDesktopZoom();
                         resetMobileZoom();
                       }}
                       className={`w-11 h-11 rounded-lg overflow-hidden border-2 transition-all duration-200 bg-white shadow-xs cursor-pointer ${
@@ -488,17 +613,20 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               )}
 
               {/* Desktop & Mobile Icon-Only Zoom Toggle (Zero text overlay) */}
-              <div className="hidden md:block absolute bottom-4 right-4 z-20">
+              <div
+                className="hidden md:block absolute bottom-4 right-4 z-20"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
                 <button
-                  onClick={toggleDesktopZoom}
+                  onClick={toggleDesktopZoomButton}
                   className={`w-9 h-9 rounded-full flex items-center justify-center shadow-sm backdrop-blur-md transition-all cursor-pointer ${
-                    isDesktopZoomed
+                    isAnyDesktopZoom
                       ? 'bg-[#24211E] text-white'
                       : 'bg-white/85 hover:bg-white text-[#292624] border border-[#E7E0DA]/80 opacity-80 group-hover:opacity-100'
                   }`}
-                  aria-label={isDesktopZoomed ? 'Exit zoom' : 'Inspect details'}
+                  aria-label={isAnyDesktopZoom ? 'Exit zoom' : 'Inspect details'}
                 >
-                  {isDesktopZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
+                  {isAnyDesktopZoom ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
                 </button>
               </div>
 
@@ -810,7 +938,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         onBuyNow(product, Math.min(quantity, maxAvailableQty), selectedVariant);
                         onClose();
                       }}
-                      className="group/buy w-full h-12 rounded-full text-[11.5px] font-semibold tracking-[0.2em] uppercase transition-all duration-300 flex items-center justify-center gap-2 hover-sheen bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] hover:from-[#171513] hover:via-[#24211E] hover:to-[#171513] text-[#FAF8F5] shadow-[0_6px_20px_rgba(36,33,30,0.22)] hover:shadow-[0_10px_28px_rgba(36,33,30,0.32)] cursor-pointer active:scale-[0.99]"
+                      className="group/buy w-full h-12 rounded-full text-[11.5px] font-semibold tracking-[0.2em] uppercase transition-all duration-300 flex items-center justify-center gap-2 hover-sheen bg-black hover:bg-[#141414] text-white shadow-[0_6px_20px_rgba(0,0,0,0.24)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.99]"
                     >
                       <span>Buy Now</span>
                       <ArrowRight className="w-3.5 h-3.5 text-[#E7C697] group-hover/buy:translate-x-1 transition-transform duration-300" />
@@ -942,7 +1070,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                     onBuyNow(product, Math.min(quantity, maxAvailableQty), selectedVariant);
                     onClose();
                   }}
-                  className="flex-[1.2] h-12 rounded-full text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 bg-gradient-to-r from-[#24211E] via-[#342E2A] to-[#24211E] text-[#FAF8F5] shadow-sm active:scale-95"
+                  className="flex-[1.2] h-12 rounded-full text-[11px] font-semibold tracking-[0.12em] uppercase transition-all flex items-center justify-center gap-1.5 bg-black hover:bg-[#141414] text-white shadow-sm active:scale-95"
                 >
                   <span>Buy Now</span>
                   <ArrowRight className="w-3.5 h-3.5 text-[#E7C697]" />
