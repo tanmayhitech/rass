@@ -1861,7 +1861,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* ----------------------------------------------------------------- */}
           {/* TAB: OVERVIEW — CLEAN STORE OPERATIONS PORTAL */}
           {/* ----------------------------------------------------------------- */}
-          {activeTab === 'overview' && metrics && (
+          {activeTab === 'overview' && (() => {
+            const safeMetrics: AnalyticsSummary = metrics ?? {
+              grossSalesToday: 0,
+              netSalesToday: 0,
+              paidRevenueTotal: 0,
+              codOrdersCount: 0,
+              codCollectionsTotal: 0,
+              totalOrdersCount: orders.length,
+              averageOrderValue: 0,
+              totalRefunds: 0,
+              totalDiscounts: 0,
+              pendingPayments: 0,
+              lowStockVariantsCount: stockValuation.lowStockSKUs,
+            };
+            return (
             <div className="space-y-6 font-sans">
 
               {/* 1. Store Overview Card */}
@@ -1929,10 +1943,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block ${
                       isDark ? 'text-white' : 'text-[#1E1B18]'
                     }`}>
-                      ₹{metrics.netSalesToday.toLocaleString('en-IN')}
+                      ₹{safeMetrics.netSalesToday.toLocaleString('en-IN')}
                     </span>
                     <span className={`text-xs mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Gross sales: ₹{metrics.grossSalesToday.toLocaleString('en-IN')}
+                      Gross sales: ₹{safeMetrics.grossSalesToday.toLocaleString('en-IN')}
                     </span>
                   </div>
                 </div>
@@ -1957,7 +1971,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block ${
                       isDark ? 'text-white' : 'text-[#1E1B18]'
                     }`}>
-                      ₹{metrics.paidRevenueTotal.toLocaleString('en-IN')}
+                      ₹{safeMetrics.paidRevenueTotal.toLocaleString('en-IN')}
                     </span>
                     <span className={`text-xs mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
                       Across all {orders.length} orders
@@ -1985,10 +1999,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block ${
                       isDark ? 'text-white' : 'text-[#1E1B18]'
                     }`}>
-                      {metrics.totalOrdersCount} <span className={`text-sm font-normal ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>orders</span>
+                      {safeMetrics.totalOrdersCount} <span className={`text-sm font-normal ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>orders</span>
                     </span>
                     <span className={`text-xs mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Avg. order: ₹{metrics.averageOrderValue.toLocaleString('en-IN')}
+                      Avg. order: ₹{safeMetrics.averageOrderValue.toLocaleString('en-IN')}
                     </span>
                   </div>
                 </div>
@@ -2336,7 +2350,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* ----------------------------------------------------------------- */}
           {(activeTab === 'products' || (activeTab as string) === 'inventory') && (

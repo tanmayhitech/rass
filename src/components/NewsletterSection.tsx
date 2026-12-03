@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { emailService } from '../services/emailService';
 
 export const NewsletterSection: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -17,22 +16,26 @@ export const NewsletterSection: React.FC = () => {
     }
 
     setStatus('loading');
+    setErrorMessage('');
     const subscriberEmail = email.trim();
     if (typeof window !== 'undefined' && window.location?.host) {
       try {
-        await fetch('/api/catalog', {
+        const resp = await fetch('/api/catalog', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'subscribe_newsletter', email: subscriberEmail, source: 'footer' }),
         });
-      } catch (err) {
-        console.warn('[Newsletter] Failed to persist subscriber:', err);
+        const json = await resp.json().catch(() => null);
+        if (!resp.ok || !json?.success) {
+          setStatus('error');
+          setErrorMessage(json?.message || 'Unable to subscribe right now. Please try again shortly.');
+          return;
+        }
+      } catch (err: any) {
+        setStatus('error');
+        setErrorMessage(err?.message || 'Unable to connect right now. Please try again shortly.');
+        return;
       }
-    }
-    try {
-      await emailService.sendNewsletterWelcomeEmail(subscriberEmail);
-    } catch (err) {
-      console.warn('[Newsletter] Failed to dispatch welcome email via Resend:', err);
     }
 
     setStatus('success');

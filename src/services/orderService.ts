@@ -545,12 +545,8 @@ class OrderService {
     this.orders.unshift(newOrder);
     this.saveOrders();
 
-    // Only dispatch confirmation email if payment is captured or is COD
-    if (paymentStatus === 'captured' || isCOD) {
-      emailService.sendOrderConfirmationEmail(newOrder).catch((err) => {
-        console.warn('[OrderService] Resend order confirmation email dispatch failed:', err);
-      });
-    }
+    // Only dispatch confirmation email if payment is captured or is COD (after cloud orderToken exists)
+    const dispatchConfirmationAfterSync = paymentStatus === 'captured' || isCOD;
 
     const addPendingSync = (id: string) => {
       try {
@@ -595,6 +591,11 @@ class OrderService {
         newOrder.appliedCoupon = apiJson.repriced.appliedCoupon || undefined;
       }
       this.saveCustomerOrderBookmark(newOrder, apiJson.orderToken);
+      if (dispatchConfirmationAfterSync) {
+        emailService.sendOrderConfirmationEmail(newOrder, apiJson.orderToken).catch((err) => {
+          console.warn('[OrderService] Resend order confirmation email dispatch failed:', err);
+        });
+      }
       // Mirror confirmed server stock deduction locally without firing unauthenticated /api/catalog adjust_stock
       for (const item of verifiedItems) {
         const variants = storeService.getVariants(item.product.id);
@@ -712,29 +713,12 @@ class OrderService {
     this.saveOrders();
     this.saveCustomerOrderBookmark(order);
 
-    // Dispatch order confirmation email now that payment is captured
-    emailService.sendOrderConfirmationEmail(order).catch((err) => {
+    // Dispatch order confirmation email with signed order token verification
+    emailService.sendOrderConfirmationEmail(order, this.getOrderToken(order.id)).catch((err) => {
       console.warn('[OrderService] Resend order confirmation email dispatch failed:', err);
     });
 
     broadcastOrderChange();
-
-    if (isSupabaseConfigured) {
-      try {
-        await supabase
-          .from('orders')
-          .update({
-            payment_status: 'captured',
-            fulfilment_status: 'processing',
-            razorpay_payment_id: params.razorpayPaymentId,
-            razorpay_signature: params.razorpaySignature,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', params.orderId);
-      } catch (err) {
-        console.warn('Failed to update Supabase order payment status:', err);
-      }
-    }
 
     return order;
   }

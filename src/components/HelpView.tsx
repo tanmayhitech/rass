@@ -21,7 +21,6 @@ import {
   Video
 } from 'lucide-react';
 import { SectionDivider } from './SectionDivider';
-import { emailService } from '../services/emailService';
 import { inquiryService } from '../services/inquiryService';
 
 export type HelpTab = 'shipping' | 'returns' | 'faqs' | 'payment' | 'terms';
@@ -68,16 +67,6 @@ export const HelpView: React.FC<HelpViewProps> = ({ onBackToHome, onExploreShop,
       subject: submission.subject,
       message: submission.message,
       source: 'help_view'
-    });
-
-    emailService.sendInquiryNotificationEmail({
-      name: submission.name,
-      email: submission.email,
-      phone: submission.phone,
-      subject: submission.subject,
-      message: submission.message,
-    }).catch((err) => {
-      console.warn('[HelpView] Failed to dispatch inquiry notification via Resend:', err);
     });
 
     setTimeout(() => {

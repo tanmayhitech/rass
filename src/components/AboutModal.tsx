@@ -21,7 +21,6 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { InfoSection } from '../types';
-import { emailService } from '../services/emailService';
 import { inquiryService } from '../services/inquiryService';
 
 interface AboutModalProps {
@@ -95,16 +94,6 @@ export const AboutModal: React.FC<AboutModalProps> = ({
       subject: submission.subject,
       message: submission.message,
       source: 'about_modal'
-    });
-
-    emailService.sendInquiryNotificationEmail({
-      name: submission.name,
-      email: submission.email,
-      phone: submission.phone,
-      subject: submission.subject,
-      message: submission.message,
-    }).catch((err) => {
-      console.warn('[AboutModal] Failed to dispatch inquiry notification via Resend:', err);
     });
 
     setTimeout(() => {

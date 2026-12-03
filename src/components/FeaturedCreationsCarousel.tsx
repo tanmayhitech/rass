@@ -222,11 +222,11 @@ export const FeaturedCreationsCarousel: React.FC<FeaturedCreationsCarouselProps>
           )}
         </h2>
 
-        {/* Subtitle with Balanced Measure & Airy Vertical Rhythm */}
-        <p className="font-sans text-[13.5px] sm:text-[15.5px] text-[#635C58] mt-3.5 sm:mt-4 font-normal leading-[1.7] max-w-[330px] sm:max-w-lg mx-auto text-balance transition-all duration-300">
+        {/* Subtitle with Balanced Measure & Airy 3-Line Rhythm */}
+        <p className="font-sans text-[13.5px] sm:text-[15.5px] text-[#635C58] mt-3.5 sm:mt-4 font-normal leading-[1.7] max-w-[310px] sm:max-w-[430px] mx-auto transition-all duration-300">
           {activeTab === 'new'
             ? 'Handcrafted hasalis, coin drop chokers, and silver malas curated from heritage artisan clusters in Rajasthan and Bengal.'
-            : 'Our most coveted statement hasalis, chokers, and everyday earrings adored by patrons.'}
+            : 'Our most coveted statement hasalis, royal bridal chokers, temple jhumkas, and everyday heirloom earrings adored by patrons.'}
         </p>
 
         {/* Minimal Luxury Capsule Switcher with Animated Sliding Pill */}
