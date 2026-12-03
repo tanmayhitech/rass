@@ -29,6 +29,48 @@ const ADMIN_ONLY_ACTIONS = new Set([
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function isTestPayEnabled() {
+  return (
+    process.env.ALLOW_TESTPAY === 'true' &&
+    process.env.VERCEL_ENV !== 'production' &&
+    process.env.NODE_ENV !== 'production'
+  );
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function dispatchServerResendEmail({ to, subject, html }) {
+  const resendApiKey = process.env.RESEND_API_KEY;
+  if (!resendApiKey) return { sent: false, reason: 'RESEND_API_KEY not configured' };
+  const from = process.env.RESEND_FROM_EMAIL || 'Rass by Riddhima <onboarding@resend.dev>';
+  const rawList = Array.isArray(to) ? to : [to];
+  const isSandbox = from.includes('onboarding@resend.dev');
+  const finalTo = isSandbox ? ['rassbyridhima1@gmail.com'] : rawList;
+  const finalSubject = isSandbox && !rawList.every((r) => String(r).toLowerCase() === 'rassbyridhima1@gmail.com')
+    ? `[For ${rawList.join(', ')}] ${subject}`
+    : subject;
+  try {
+    const resp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${resendApiKey}`,
+      },
+      body: JSON.stringify({ from, to: finalTo, subject: finalSubject, html }),
+    });
+    return { sent: resp.ok };
+  } catch (err) {
+    return { sent: false, reason: err?.message || 'Resend dispatch error' };
+  }
+}
+
 function slugifyProductTitle(text, fallback = 'product') {
   const clean = String(text || '')
     .toLowerCase()
@@ -199,6 +241,9 @@ async function validateCouponInDb(supabase, { code, subtotal, customerEmail }) {
   const cap = Number(couponRow.max_discount_cap) || 0;
   let discountAmount = 0;
   if (couponRow.code === 'TESTPAY') {
+    if (!isTestPayEnabled()) {
+      return { valid: false, message: 'This test coupon is disabled in production.', discountAmount: 0 };
+    }
     discountAmount = orderSubtotal > 1 ? orderSubtotal - 1 : 0;
   } else if (dType === 'percentage') {
     discountAmount = Math.round((orderSubtotal * dVal) / 100);
@@ -249,13 +294,16 @@ export default async function handler(req, res) {
       }
       const { data: remoteProducts, error: pErr } = await prodQuery;
       if (pErr) throw new Error(pErr.message);
+      const allowedProductIds = new Set((remoteProducts || []).map((p) => p.id));
 
-      const { data: remoteImages, error: imgErr } = await supabase
+      let imgQuery = supabase
         .from('product_images')
         .select('*')
         .order('is_primary', { ascending: false })
         .order('display_order', { ascending: true });
+      const { data: remoteImagesRaw, error: imgErr } = await imgQuery;
       if (imgErr) throw new Error(`Product images fetch error: ${imgErr.message}`);
+      const remoteImages = (remoteImagesRaw || []).filter((img) => isAdminCaller || allowedProductIds.has(img.product_id));
       const imageMap = new Map();
       const galleryMap = new Map();
       const seenGalleryUrlByProduct = new Map();
@@ -283,8 +331,11 @@ export default async function handler(req, res) {
         }
       }
 
-      const { data: remoteVariants, error: varErr } = await supabase.from('product_variants').select('*');
+      const { data: remoteVariantsRaw, error: varErr } = await supabase.from('product_variants').select('*');
       if (varErr) throw new Error(`Variants fetch error: ${varErr.message}`);
+      const remoteVariants = (remoteVariantsRaw || []).filter(
+        (v) => isAdminCaller || (allowedProductIds.has(v.product_id) && v.is_active !== false)
+      );
       const { data: remoteInventory, error: invErr } = await supabase.from('inventory_items').select('*');
       if (invErr) throw new Error(`Inventory fetch error: ${invErr.message}`);
 
@@ -970,7 +1021,10 @@ export default async function handler(req, res) {
       }
       serverDiscount = Math.max(0, Math.min(serverDiscount, serverSubtotal));
 
-      const serverShipping = serverCouponCode === 'TESTPAY' || serverSubtotal >= 3999 ? 0 : 250;
+      const serverShipping =
+        (serverCouponCode === 'TESTPAY' && isTestPayEnabled()) || serverSubtotal >= 3999
+          ? 0
+          : 250;
       const serverTax = 0;
       const serverTotal = Math.max(0, serverSubtotal - serverDiscount + serverShipping + serverTax);
 
@@ -1269,9 +1323,31 @@ export default async function handler(req, res) {
     }
 
     if (action === 'get_coupons') {
-      const { data: coupons, error } = await supabase.from('coupons').select('*').order('created_at', { ascending: false });
+      const adminUser = await verifyAdminUser(req, supabase);
+      if (adminUser) {
+        const { data: coupons, error } = await supabase
+          .from('coupons')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) throw new Error(error.message);
+        return res.status(200).json({ success: true, coupons });
+      }
+
+      // Public storefront callers receive ONLY currently usable promotions with minimal display fields
+      const nowMs = Date.now();
+      const { data: activeRows, error } = await supabase
+        .from('coupons')
+        .select('code, discount_type, discount_value, min_order_value, max_discount_cap, start_date, expiry_date')
+        .eq('is_active', true)
+        .neq('code', 'TESTPAY')
+        .order('created_at', { ascending: false });
       if (error) throw new Error(error.message);
-      return res.status(200).json({ success: true, coupons });
+      const usableCoupons = (activeRows || []).filter((c) => {
+        const startsAt = c.start_date ? Date.parse(c.start_date) : 0;
+        const expiresAt = c.expiry_date ? Date.parse(c.expiry_date) : 0;
+        return (!startsAt || startsAt <= nowMs) && (!expiresAt || expiresAt > nowMs);
+      });
+      return res.status(200).json({ success: true, coupons: usableCoupons });
     }
 
     if (action === 'get_coupon_redemptions') {
@@ -1440,46 +1516,92 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, message: 'Campaign configuration synced.' });
     }
 
-    const readJsonBucketList = async (fileName) => {
-      const pub = supabase.storage.from('product-images').getPublicUrl(fileName).data.publicUrl;
-      const resp = await fetch(`${pub}?t=${Date.now()}`);
-      if (!resp.ok) return [];
-      const parsed = await resp.json().catch(() => []);
-      return Array.isArray(parsed) ? parsed : [];
-    };
-    const writeJsonBucketList = async (fileName, list) => {
-      const buffer = Buffer.from(JSON.stringify(list, null, 2));
-      const { error } = await supabase.storage.from('product-images').upload(fileName, buffer, {
-        contentType: 'application/json',
-        upsert: true,
-      });
-      if (error) throw new Error(`Failed saving ${fileName}: ${error.message}`);
-    };
-
     if (action === 'submit_inquiry') {
       const { inquiry } = req.body || {};
-      if (!inquiry || !inquiry.email || !inquiry.message) {
-        return res.status(400).json({ success: false, message: 'Email and message are required.' });
+      const cleanEmail = String(inquiry?.email || '').trim().toLowerCase().slice(0, 160);
+      const cleanMessage = String(inquiry?.message || '').trim().slice(0, 4000);
+      if (!inquiry || !cleanEmail || !cleanEmail.includes('@') || !cleanMessage) {
+        return res.status(400).json({ success: false, message: 'Valid email and message are required.' });
       }
-      const current = await readJsonBucketList('customer-inquiries.json');
       const entry = {
-        id: inquiry.id || `INQ-${Date.now().toString(36).toUpperCase()}`,
-        name: String(inquiry.name || 'Patron').slice(0, 120),
-        email: String(inquiry.email).trim().toLowerCase().slice(0, 160),
-        phone: String(inquiry.phone || '').slice(0, 40),
-        subject: String(inquiry.subject || 'General Inquiry').slice(0, 160),
-        message: String(inquiry.message).slice(0, 4000),
-        createdAt: inquiry.createdAt || new Date().toISOString(),
+        id: String(inquiry.id || `INQ-${Date.now().toString(36).toUpperCase()}`).slice(0, 64),
+        name: String(inquiry.name || 'Patron').trim().slice(0, 120),
+        email: cleanEmail,
+        phone: String(inquiry.phone || '').trim().slice(0, 40),
+        subject: String(inquiry.subject || 'General Inquiry').trim().slice(0, 160),
+        message: cleanMessage,
+        created_at: inquiry.createdAt || new Date().toISOString(),
         status: 'unread',
-        source: inquiry.source || 'contact_form',
+        source: String(inquiry.source || 'contact_form').slice(0, 40),
       };
-      const updated = [entry, ...current.filter((i) => i.id !== entry.id)].slice(0, 500);
-      await writeJsonBucketList('customer-inquiries.json', updated);
-      return res.status(200).json({ success: true, inquiry: entry });
+
+      const { error: insErr } = await supabase.from('customer_inquiries').insert([entry]);
+      if (insErr) {
+        return res.status(503).json({
+          success: false,
+          message: `Unable to save inquiry right now: ${insErr.message}`,
+        });
+      }
+
+      // Fixed server-rendered notifications (no unauthenticated client HTML)
+      await Promise.allSettled([
+        dispatchServerResendEmail({
+          to: 'Rassbyridhima@gmail.com',
+          subject: `New Customer Inquiry: ${entry.subject} from ${entry.name}`,
+          html: `<div style="font-family:sans-serif;padding:24px;color:#292624;">
+            <h2>New Customer Inquiry</h2>
+            <p><strong>Name:</strong> ${escapeHtml(entry.name)}</p>
+            <p><strong>Email:</strong> ${escapeHtml(entry.email)}</p>
+            <p><strong>Phone:</strong> ${escapeHtml(entry.phone || 'Not provided')}</p>
+            <p><strong>Subject:</strong> ${escapeHtml(entry.subject)}</p>
+            <p><strong>Message:</strong><br/>${escapeHtml(entry.message).replace(/\n/g, '<br/>')}</p>
+          </div>`,
+        }),
+        dispatchServerResendEmail({
+          to: entry.email,
+          subject: 'We received your message — Rass by Riddhima',
+          html: `<div style="font-family:sans-serif;padding:24px;color:#292624;">
+            <h2>We Received Your Message</h2>
+            <p>Hi ${escapeHtml(entry.name)}, thank you for contacting Rass by Riddhima. Our concierge will respond within 24 working hours.</p>
+            <p><strong>Subject:</strong> ${escapeHtml(entry.subject)}</p>
+          </div>`,
+        }),
+      ]);
+
+      return res.status(200).json({
+        success: true,
+        inquiry: {
+          id: entry.id,
+          name: entry.name,
+          email: entry.email,
+          phone: entry.phone,
+          subject: entry.subject,
+          message: entry.message,
+          createdAt: entry.created_at,
+          status: entry.status,
+          source: entry.source,
+        },
+      });
     }
 
     if (action === 'get_inquiries') {
-      const inquiries = await readJsonBucketList('customer-inquiries.json');
+      const { data: rows, error } = await supabase
+        .from('customer_inquiries')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (error) throw new Error(`Inquiries fetch failed: ${error.message}`);
+      const inquiries = (rows || []).map((r) => ({
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        phone: r.phone || '',
+        subject: r.subject,
+        message: r.message,
+        createdAt: r.created_at,
+        status: r.status,
+        source: r.source,
+      }));
       return res.status(200).json({ success: true, inquiries });
     }
 
@@ -1488,40 +1610,69 @@ export default async function handler(req, res) {
       if (!inquiryId || !['unread', 'read', 'replied'].includes(nextStatus)) {
         return res.status(400).json({ success: false, message: 'Invalid inquiry update.' });
       }
-      const current = await readJsonBucketList('customer-inquiries.json');
-      const updated = current.map((i) => (i.id === inquiryId ? { ...i, status: nextStatus } : i));
-      await writeJsonBucketList('customer-inquiries.json', updated);
+      const { error } = await supabase
+        .from('customer_inquiries')
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
+        .eq('id', inquiryId);
+      if (error) throw new Error(`Inquiry update failed: ${error.message}`);
       return res.status(200).json({ success: true });
     }
 
     if (action === 'delete_inquiry') {
       const { inquiryId } = req.body || {};
       if (!inquiryId) return res.status(400).json({ success: false, message: 'Missing inquiryId.' });
-      const current = await readJsonBucketList('customer-inquiries.json');
-      await writeJsonBucketList('customer-inquiries.json', current.filter((i) => i.id !== inquiryId));
+      const { error } = await supabase.from('customer_inquiries').delete().eq('id', inquiryId);
+      if (error) throw new Error(`Inquiry delete failed: ${error.message}`);
       return res.status(200).json({ success: true });
     }
 
     if (action === 'subscribe_newsletter') {
       const { email, source } = req.body || {};
-      const cleanEmail = String(email || '').trim().toLowerCase();
-      if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      const cleanEmail = String(email || '').trim().toLowerCase().slice(0, 160);
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         return res.status(400).json({ success: false, message: 'Valid email is required.' });
       }
-      const current = await readJsonBucketList('newsletter-subscribers.json');
-      if (!current.some((s) => s.email === cleanEmail)) {
-        current.unshift({
-          email: cleanEmail,
-          source: String(source || 'footer').slice(0, 40),
-          subscribedAt: new Date().toISOString(),
+      const { error: subErr } = await supabase
+        .from('newsletter_subscribers')
+        .upsert(
+          [{
+            email: cleanEmail,
+            source: String(source || 'footer').slice(0, 40),
+          }],
+          { onConflict: 'email', ignoreDuplicates: true }
+        );
+      if (subErr) {
+        return res.status(503).json({
+          success: false,
+          message: `Unable to subscribe right now: ${subErr.message}`,
         });
-        await writeJsonBucketList('newsletter-subscribers.json', current.slice(0, 5000));
       }
+
+      // Send fixed server-authored welcome email cleanly (never trusts client HTML)
+      await dispatchServerResendEmail({
+        to: cleanEmail,
+        subject: 'Welcome to Rass by Riddhima — Enjoy 10% Off Your First Order',
+        html: `<div style="font-family:Georgia,serif;padding:28px;background:#FAF8F5;color:#292624;text-align:center;">
+          <h2 style="margin-bottom:10px;">Welcome to Rass by Riddhima</h2>
+          <p style="font-family:sans-serif;font-size:14px;color:#5C5652;">Thank you for joining our community. Use code <strong>WELCOME10</strong> at checkout for 10% off your first order above ₹15,000.</p>
+        </div>`,
+      });
+
       return res.status(200).json({ success: true });
     }
 
     if (action === 'get_newsletter_subscribers') {
-      const subscribers = await readJsonBucketList('newsletter-subscribers.json');
+      const { data: rows, error } = await supabase
+        .from('newsletter_subscribers')
+        .select('email, source, subscribed_at')
+        .order('subscribed_at', { ascending: false })
+        .limit(5000);
+      if (error) throw new Error(`Subscribers fetch failed: ${error.message}`);
+      const subscribers = (rows || []).map((r) => ({
+        email: r.email,
+        source: r.source,
+        subscribedAt: r.subscribed_at,
+      }));
       return res.status(200).json({ success: true, subscribers });
     }
 

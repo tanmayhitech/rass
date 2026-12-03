@@ -14,6 +14,8 @@ export interface SendEmailParams {
   html: string;
   from?: string;
   orderId?: string;
+  orderToken?: string;
+  emailType?: 'order_confirmation';
 }
 
 class EmailService {
@@ -44,6 +46,8 @@ class EmailService {
       subject: targetSubject,
       html: params.html,
       ...(params.orderId ? { orderId: params.orderId } : {}),
+      ...(params.orderToken ? { orderToken: params.orderToken } : {}),
+      ...(params.emailType ? { emailType: params.emailType } : {}),
     };
 
     try {
@@ -215,7 +219,7 @@ class EmailService {
   // 4. ORDER CREATION / CHECKOUT CONFIRMATION
   // =========================================================================
 
-  public async sendOrderConfirmationEmail(order: Order): Promise<EmailSendResult> {
+  public async sendOrderConfirmationEmail(order: Order, orderToken?: string): Promise<EmailSendResult> {
     if (!order.email) return { success: false, error: 'No customer email' };
 
     const html = this.wrapTemplate(`
@@ -254,6 +258,8 @@ class EmailService {
       subject: `Order Confirmation #${order.id} — Rass by Riddhima`,
       html,
       orderId: order.id,
+      orderToken,
+      emailType: 'order_confirmation',
     });
   }
 

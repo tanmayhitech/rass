@@ -206,11 +206,11 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
               <User className="w-5 h-5 stroke-[1.65]" />
             </button>
 
-            {/* Track Order Icon (Desktop/Tablet) */}
+            {/* Track Order Icon (Desktop — available in mobile drawer) */}
             {onOpenTrackOrder && (
               <button
                 onClick={onOpenTrackOrder}
-                className="p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-[#292624] hover:text-[#A783A2] hover:bg-[#FAF8F5] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 cursor-pointer"
+                className="hidden md:flex p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] items-center justify-center text-[#292624] hover:text-[#A783A2] hover:bg-[#FAF8F5] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 cursor-pointer"
                 aria-label="Track Order"
                 title="Track Order"
               >
@@ -218,10 +218,10 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
               </button>
             )}
 
-            {/* Wishlist Icon with subtle badge */}
+            {/* Wishlist Icon with subtle badge (Desktop — available in mobile drawer) */}
             <button
               onClick={onOpenWishlist}
-              className="p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-[#292624] hover:text-[#A783A2] hover:bg-[#FAF8F5] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 relative cursor-pointer"
+              className="hidden md:flex p-1.5 sm:p-2 md:p-2.5 min-w-[38px] sm:min-w-[44px] min-h-[38px] sm:min-h-[44px] items-center justify-center text-[#292624] hover:text-[#A783A2] hover:bg-[#FAF8F5] rounded-full transition-colors duration-200 focus:outline-none outline-none border-none ring-0 relative cursor-pointer"
               aria-label={`Wishlist, ${wishlistCount} saved items`}
               title="Wishlist"
             >

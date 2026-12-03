@@ -35,10 +35,11 @@ export class AnalyticsService {
       const orderDate = new Date(order.createdAt || order.date);
       const isToday = orderDate >= todayStart;
       const isPaid = order.paymentStatus === 'captured';
-      const isCOD = order.paymentMethod.toLowerCase().includes('cod');
+      const isCOD = String(order.paymentMethod || '').toLowerCase().includes('cod');
 
-      const merchandiseGross = order.subtotal;
-      const orderDiscounts = order.discount;
+      const merchandiseGross = Number(order.subtotal) || 0;
+      const orderDiscounts = Number(order.discount) || 0;
+      const orderTotal = Number(order.total) || 0;
       const orderNet = merchandiseGross - orderDiscounts;
 
       if (isPaid) {
@@ -46,16 +47,16 @@ export class AnalyticsService {
           grossSalesToday += merchandiseGross;
           netSalesToday += orderNet;
         }
-        paidRevenueTotal += order.total;
+        paidRevenueTotal += orderTotal;
         totalDiscounts += orderDiscounts;
       } else {
-        pendingPayments += order.total;
+        pendingPayments += orderTotal;
       }
 
       if (isCOD) {
         codOrdersCount += 1;
         if (order.status === 'Delivered') {
-          codCollectionsTotal += order.total;
+          codCollectionsTotal += orderTotal;
         }
       }
     }

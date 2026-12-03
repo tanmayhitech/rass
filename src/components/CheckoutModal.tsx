@@ -380,7 +380,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       }
     }
 
-    const effectiveShipping = effectiveCoupon === 'TESTPAY' || subtotal >= 3999 ? 0 : 250;
+    const effectiveShipping = subtotal >= 3999 ? 0 : 250;
     const effectiveTotal = Math.max(0, subtotal - effectiveDiscount + effectiveShipping);
 
     // 1. Create authoritative repriced pending order in database (with atomic stock deduction)

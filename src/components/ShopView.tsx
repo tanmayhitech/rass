@@ -160,6 +160,31 @@ export const ShopView: React.FC<ShopViewProps> = ({
     [priceTiers, priceTier, priceTierCounts]
   );
 
+  const gemstoneCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      all: products.length,
+      emerald: 0,
+      pearl: 0,
+      amethyst: 0,
+      jade: 0,
+      tourmaline: 0,
+    };
+    products.forEach((p) => {
+      const gem = (p.gemstones || '').toLowerCase();
+      if (gem.includes('emerald')) counts.emerald++;
+      if (gem.includes('pearl')) counts.pearl++;
+      if (gem.includes('amethyst')) counts.amethyst++;
+      if (gem.includes('jade') || gem.includes('quartz')) counts.jade++;
+      if (gem.includes('tourmaline')) counts.tourmaline++;
+    });
+    return counts;
+  }, [products]);
+
+  const visibleGemstoneOptions = useMemo(
+    () => gemstoneOptions.filter((g) => g.id === 'all' || g.id === selectedGemstone || (gemstoneCounts[g.id] || 0) > 0),
+    [gemstoneOptions, selectedGemstone, gemstoneCounts]
+  );
+
   // Active filters count
   const activeFiltersCount = useMemo(() => {
     let count = 0;
@@ -316,44 +341,53 @@ export const ShopView: React.FC<ShopViewProps> = ({
 
       <hr className="border-[#E7E0DA]" />
 
-      {/* SECTION 3: SIGNATURE GEMSTONES */}
-      <div>
-        <div className="flex items-center justify-between mb-2.5">
-          <span className="text-[10.5px] font-semibold tracking-[0.22em] text-[#5C5856] uppercase">
-            Gemstones & Pearls
-          </span>
-          {selectedGemstone !== 'all' && (
-            <button
-              onClick={() => setSelectedGemstone('all')}
-              className="text-[10px] text-[#A783A2] hover:underline tracking-wider uppercase font-medium"
-            >
-              Reset
-            </button>
-          )}
-        </div>
-
-        <div className="space-y-1">
-          {gemstoneOptions.map((gem) => {
-            const isActive = selectedGemstone === gem.id;
-            return (
+      {/* SECTION 3: SIGNATURE GEMSTONES (only shown if populated) */}
+      {visibleGemstoneOptions.length > 1 && (
+        <div>
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-[10.5px] font-semibold tracking-[0.22em] text-[#5C5856] uppercase">
+              Gemstones &amp; Pearls
+            </span>
+            {selectedGemstone !== 'all' && (
               <button
-                key={gem.id}
-                onClick={() => setSelectedGemstone(gem.id)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[12.5px] text-left transition-all ${
-                  isActive
-                    ? 'bg-[#F3EEF3] text-[#7A4B75] font-medium'
-                    : 'text-[#4A4543] hover:bg-[#FAF8F5] hover:text-[#A783A2]'
-                }`}
+                onClick={() => setSelectedGemstone('all')}
+                className="text-[10px] text-[#A783A2] hover:underline tracking-wider uppercase font-medium"
               >
-                <span>{gem.label}</span>
-                {isActive && <Check className="w-3.5 h-3.5 text-[#A783A2]" />}
+                Reset
               </button>
-            );
-          })}
-        </div>
-      </div>
+            )}
+          </div>
 
-      <hr className="border-[#E7E0DA]" />
+          <div className="space-y-1">
+            {visibleGemstoneOptions.map((gem) => {
+              const isActive = selectedGemstone === gem.id;
+              const count = gemstoneCounts[gem.id] || 0;
+              return (
+                <button
+                  key={gem.id}
+                  onClick={() => setSelectedGemstone(gem.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[12.5px] text-left transition-all ${
+                    isActive
+                      ? 'bg-[#F3EEF3] text-[#7A4B75] font-medium'
+                      : 'text-[#4A4543] hover:bg-[#FAF8F5] hover:text-[#A783A2]'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {isActive && <Check className="w-3.5 h-3.5 text-[#A783A2] shrink-0" />}
+                    <span>{gem.label}</span>
+                  </span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                    isActive ? 'bg-[#A783A2]/20 text-[#7A4B75]' : 'bg-[#F0EBE6] text-[#78726E]'
+                  }`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <hr className="border-[#E7E0DA] mt-5" />
+        </div>
+      )}
 
       {/* SECTION 4: CURATED HIGHLIGHTS */}
       <div>

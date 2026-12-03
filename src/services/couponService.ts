@@ -247,10 +247,14 @@ class CouponService {
         ).catch(() => null)
       : Promise.resolve(null);
 
+    const couponHeaders = authService.isAuthenticated()
+      ? await authService.getAuthHeaders()
+      : { 'Content-Type': 'application/json' };
+
     const [resp, campResp, redResp] = await Promise.all([
       fetch('/api/catalog', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: couponHeaders,
         body: JSON.stringify({ action: 'get_coupons' }),
       }),
       fetch('/api/catalog', {
@@ -540,9 +544,7 @@ class CouponService {
 
     // Calculate discount
     let discountAmount = 0;
-    if (coupon.code === 'TESTPAY') {
-      discountAmount = params.subtotal > 1 ? params.subtotal - 1 : 0;
-    } else if (coupon.discountType === 'percentage') {
+    if (coupon.discountType === 'percentage') {
       discountAmount = Math.round((params.subtotal * coupon.discountValue) / 100);
       if (coupon.maxDiscountCap && discountAmount > coupon.maxDiscountCap) {
         discountAmount = coupon.maxDiscountCap;

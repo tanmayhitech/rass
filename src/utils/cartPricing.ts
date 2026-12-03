@@ -98,7 +98,7 @@ export function computeCartSummary(params: {
   const rawDiscount = cleanCoupon ? Number(params.couponDiscount) || 0 : tierDiscount;
   const discount = Math.max(0, Math.min(rawDiscount, subtotal));
   const shippingFee =
-    cleanCoupon === 'TESTPAY' || subtotal >= FREE_SHIPPING_THRESHOLD
+    subtotal >= FREE_SHIPPING_THRESHOLD
       ? 0
       : (typeof params.shippingOverride === 'number' && params.shippingOverride >= 0
           ? params.shippingOverride

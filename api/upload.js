@@ -13,6 +13,34 @@ const ALLOWED_TYPES = new Map([
   ['image/gif', 'gif'],
 ]);
 
+/**
+ * Inspect actual binary magic bytes so raw base64 payloads or spoofed MIME types are verified.
+ */
+function detectImageFromMagicBytes(buf) {
+  if (!buf || buf.length < 12) return null;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { contentType: 'image/png', ext: 'png' };
+  }
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { contentType: 'image/jpeg', ext: 'jpeg' };
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { contentType: 'image/webp', ext: 'webp' };
+  }
+  // GIF: GIF87a or GIF89a
+  const hdr6 = buf.subarray(0, 6).toString('ascii');
+  if (hdr6 === 'GIF87a' || hdr6 === 'GIF89a') {
+    return { contentType: 'image/gif', ext: 'gif' };
+  }
+  return null;
+}
+
 const supabase = createClient(supabaseUrl, serviceKey);
 
 export default async function handler(req, res) {
@@ -64,8 +92,8 @@ export default async function handler(req, res) {
     }
 
     let buffer;
-    let contentType = 'image/webp';
-    let ext = 'webp';
+    let contentType;
+    let ext;
 
     if (image.startsWith('data:')) {
       const match = image.match(/^data:([^;]+);base64,(.+)$/);
@@ -88,6 +116,16 @@ export default async function handler(req, res) {
         message: `Image exceeds maximum upload size of ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
       });
     }
+
+    const detected = detectImageFromMagicBytes(buffer);
+    if (!detected) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or unsupported image binary (must be PNG, JPEG, WebP, or GIF).',
+      });
+    }
+    contentType = detected.contentType;
+    ext = detected.ext;
 
     const safeFolder = String(folder).replace(/[^a-zA-Z0-9_-]/g, '') || 'uploads';
     const uniqueId = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
