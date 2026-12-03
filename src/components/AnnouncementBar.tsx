@@ -81,15 +81,15 @@ export const AnnouncementBar: React.FC<AnnouncementBarProps> = ({ onPromoClick }
     <aside
       aria-label="Promotional Announcements"
       onClick={onPromoClick}
-      className="bg-[#EFE6EE] hover:bg-[#E7DBE6] text-[#463042] text-[10.5px] sm:text-[11px] font-medium tracking-[0.14em] uppercase select-none relative z-40 overflow-hidden cursor-pointer transition-colors duration-300 border-b border-[#DFD1DD]"
+      className="bg-[#A783A2] hover:bg-[#997594] text-[#FAF8F5] text-[10.5px] sm:text-[11px] font-medium tracking-[0.14em] uppercase select-none relative z-40 overflow-hidden cursor-pointer transition-colors duration-300 border-b border-[#94708F]/45"
       title="Click to explore festive offers"
     >
       {/* Moving Marquee Container */}
       <div className="h-[38px] sm:h-[42px] flex items-center relative overflow-hidden">
         
         {/* Subtle gradient vignettes on edges for smooth entry/exit */}
-        <div className="absolute left-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-r from-[#EFE6EE] to-transparent z-10 pointer-events-none" />
-        <div className="absolute right-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-l from-[#EFE6EE] to-transparent z-10 pointer-events-none" />
+        <div className="absolute left-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-r from-[#A783A2] to-transparent z-10 pointer-events-none" />
+        <div className="absolute right-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-l from-[#A783A2] to-transparent z-10 pointer-events-none" />
 
         {/* Infinite Moving Track */}
         <div className="animate-marquee flex items-center">
@@ -102,22 +102,22 @@ export const AnnouncementBar: React.FC<AnnouncementBarProps> = ({ onPromoClick }
                 className="flex items-center space-x-3 px-6 sm:px-8 py-1 whitespace-nowrap"
               >
                 {item.icon === 'sparkle' ? (
-                  <SparkleSymbol className="w-2.5 h-2.5 text-[#8E6D87]" />
+                  <SparkleSymbol className="w-2.5 h-2.5 text-white/95" />
                 ) : (
-                  <LotusSymbol className="w-3.5 h-3.5 text-[#8E6D87]" />
+                  <LotusSymbol className="w-3.5 h-3.5 text-white/95" />
                 )}
                 
                 <span
                   className={
                     item.highlight
-                      ? 'font-bold text-[#342131] tracking-[0.18em]'
-                      : 'text-[#4B3647] tracking-[0.14em]'
+                      ? 'font-bold text-white tracking-[0.18em]'
+                      : 'text-[#FAF8F5] tracking-[0.14em]'
                   }
                 >
                   {item.text}
                 </span>
 
-                <span className="text-[#8E6D87]/55 text-[10px] pl-3">✦</span>
+                <span className="text-white/55 text-[10px] pl-3">✦</span>
               </div>
             ))}
           </div>
@@ -130,22 +130,22 @@ export const AnnouncementBar: React.FC<AnnouncementBarProps> = ({ onPromoClick }
                 className="flex items-center space-x-3 px-6 sm:px-8 py-1 whitespace-nowrap"
               >
                 {item.icon === 'sparkle' ? (
-                  <SparkleSymbol className="w-2.5 h-2.5 text-[#8E6D87]" />
+                  <SparkleSymbol className="w-2.5 h-2.5 text-white/95" />
                 ) : (
-                  <LotusSymbol className="w-3.5 h-3.5 text-[#8E6D87]" />
+                  <LotusSymbol className="w-3.5 h-3.5 text-white/95" />
                 )}
                 
                 <span
                   className={
                     item.highlight
-                      ? 'font-bold text-[#342131] tracking-[0.18em]'
-                      : 'text-[#4B3647] tracking-[0.14em]'
+                      ? 'font-bold text-white tracking-[0.18em]'
+                      : 'text-[#FAF8F5] tracking-[0.14em]'
                   }
                 >
                   {item.text}
                 </span>
 
-                <span className="text-[#8E6D87]/55 text-[10px] pl-3">✦</span>
+                <span className="text-white/55 text-[10px] pl-3">✦</span>
               </div>
             ))}
           </div>
