@@ -1295,7 +1295,18 @@ class StoreService {
           return p;
         });
 
-        this.variants = remoteVariants;
+        const remoteProductIds = new Set(this.products.map((p) => p.id));
+        const missingCanonicalProducts = INITIAL_PRODUCTS.filter((p) => !remoteProductIds.has(p.id));
+        if (missingCanonicalProducts.length > 0) {
+          this.products = [...this.products, ...missingCanonicalProducts];
+        }
+
+        const remoteVariantIds = new Set(remoteVariants.map((v) => v.id));
+        const missingCanonicalProductIds = new Set(missingCanonicalProducts.map((p) => p.id));
+        const missingCanonicalVariants = INITIAL_VARIANTS.filter(
+          (v) => missingCanonicalProductIds.has(v.productId) && !remoteVariantIds.has(v.id)
+        );
+        this.variants = [...remoteVariants, ...missingCanonicalVariants];
 
         if (authService.isAuthenticated()) {
           try {
