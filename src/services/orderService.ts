@@ -56,6 +56,7 @@ export interface CreateOrderParams {
   paymentMethod: string;
   paymentStatus?: PaymentStatus;
   appliedCoupon?: string;
+  isAdminManualOrder?: boolean;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   razorpaySignature?: string;
@@ -415,51 +416,62 @@ class OrderService {
     // 2. Authoritative Subtotal Calculation (Sum of authoritative line subtotals)
     const verifiedSubtotal = itemSnapshots.reduce((sum, snap) => sum + snap.lineSubtotal, 0);
 
-    // 3. Authoritative Discount Validation & Calculation
+    // 3. Authoritative Discount & Commercial Terms Calculation
     let verifiedDiscount = 0;
     let verifiedCouponCode: string | undefined = undefined;
+    let verifiedShippingFee = 0;
+    const isVerifiedAdminManual = Boolean(params.isAdminManualOrder && authService.isAuthenticated());
 
-    if (params.appliedCoupon && params.appliedCoupon.trim()) {
-      const code = params.appliedCoupon.trim();
-      const existingCoupon = couponService.getCouponByCode(code);
-      if (existingCoupon) {
-        const couponValidation = couponService.validateCoupon({
-          code,
-          subtotal: verifiedSubtotal,
-          customerEmail: params.email,
-        });
+    if (isVerifiedAdminManual) {
+      verifiedDiscount = Math.min(verifiedSubtotal, Math.max(0, Math.round(Number(params.discount) || 0)));
+      verifiedCouponCode = verifiedDiscount > 0 ? 'CONCIERGE-PRIVILEGE' : undefined;
+      verifiedShippingFee =
+        typeof params.shippingFee === 'number' && params.shippingFee >= 0
+          ? Math.round(params.shippingFee)
+          : (verifiedSubtotal >= 3999 ? 0 : 250);
+    } else {
+      if (params.appliedCoupon && params.appliedCoupon.trim()) {
+        const code = params.appliedCoupon.trim();
+        const existingCoupon = couponService.getCouponByCode(code);
+        if (existingCoupon) {
+          const couponValidation = couponService.validateCoupon({
+            code,
+            subtotal: verifiedSubtotal,
+            customerEmail: params.email,
+          });
 
-        if (couponValidation.valid) {
-          verifiedDiscount = couponValidation.discountAmount;
-          verifiedCouponCode = existingCoupon.code;
+          if (couponValidation.valid) {
+            verifiedDiscount = couponValidation.discountAmount;
+            verifiedCouponCode = existingCoupon.code;
+          } else {
+            console.warn(
+              `[SECURITY ENFORCEMENT - ADV-07/08] Invalid or ineligible coupon "${params.appliedCoupon}" discarded: ${couponValidation.message}`
+            );
+            verifiedDiscount = 0;
+            verifiedCouponCode = undefined;
+          }
         } else {
           console.warn(
-            `[SECURITY ENFORCEMENT - ADV-07/08] Invalid or ineligible coupon "${params.appliedCoupon}" discarded: ${couponValidation.message}`
+            `[SECURITY ENFORCEMENT] Unknown coupon "${params.appliedCoupon}" rejected rather than trusting client discount.`
           );
           verifiedDiscount = 0;
           verifiedCouponCode = undefined;
         }
-      } else {
-        console.warn(
-          `[SECURITY ENFORCEMENT] Unknown coupon "${params.appliedCoupon}" rejected rather than trusting client discount.`
-        );
-        verifiedDiscount = 0;
-        verifiedCouponCode = undefined;
       }
-    }
 
-    const pricingSummary = computeCartSummary({
-      items: verifiedItems,
-      activeCoupon: verifiedCouponCode,
-      couponDiscount: verifiedCouponCode ? verifiedDiscount : undefined,
-      shippingOverride: params.shippingFee,
-    });
-    verifiedDiscount = pricingSummary.discount;
-    const verifiedShippingFee = pricingSummary.shippingFee;
+      const pricingSummary = computeCartSummary({
+        items: verifiedItems,
+        activeCoupon: verifiedCouponCode,
+        couponDiscount: verifiedCouponCode ? verifiedDiscount : undefined,
+        shippingOverride: params.shippingFee,
+      });
+      verifiedDiscount = pricingSummary.discount;
+      verifiedShippingFee = pricingSummary.shippingFee;
+    }
 
     // 5. Authoritative Net Total Calculation
     const verifiedTax = typeof params.tax === 'number' && params.tax >= 0 ? params.tax : 0;
-    const verifiedTotal = Math.max(0, pricingSummary.total + verifiedTax);
+    const verifiedTotal = Math.max(0, verifiedSubtotal - verifiedDiscount + verifiedShippingFee + verifiedTax);
 
     // Offline / non-browser stock deduction happens locally; online browser deducts atomically in server create_order
     const isBrowserOnline = typeof window !== 'undefined' && Boolean(window.location?.host);
@@ -805,20 +817,21 @@ class OrderService {
     const index = this.orders.findIndex((o) => o.id === orderId);
     if (index === -1) throw new Error(`Order ${orderId} not found.`);
 
-    const order = this.orders[index];
-    order.status = status;
-    if (fulfilmentStatus) {
-      order.fulfilmentStatus = fulfilmentStatus;
-    } else {
-      if (status === 'Delivered') order.fulfilmentStatus = 'delivered';
-      else if (status === 'Shipped') order.fulfilmentStatus = 'shipped';
-      else if (status === 'Cancelled') order.fulfilmentStatus = 'cancelled';
-      else order.fulfilmentStatus = 'processing';
-    }
-    order.updatedAt = new Date().toISOString();
-
-    this.orders[index] = order;
-    this.saveOrders();
+    const prevOrder = { ...this.orders[index] };
+    const updatedOrder: Order = {
+      ...prevOrder,
+      status,
+      fulfilmentStatus: fulfilmentStatus
+        ? fulfilmentStatus
+        : status === 'Delivered'
+          ? 'delivered'
+          : status === 'Shipped'
+            ? 'shipped'
+            : status === 'Cancelled'
+              ? 'cancelled'
+              : 'processing',
+      updatedAt: new Date().toISOString(),
+    };
 
     if (typeof window !== 'undefined' && window.location?.host) {
       const headers = await authService.getAuthHeaders();
@@ -828,7 +841,7 @@ class OrderService {
         body: JSON.stringify({
           action: 'sync_order',
           orderId,
-          updates: { fulfilmentStatus: order.fulfilmentStatus }
+          updates: { fulfilmentStatus: updatedOrder.fulfilmentStatus }
         }),
       });
       if (!syncResp.ok && syncResp.status !== 404) {
@@ -837,15 +850,19 @@ class OrderService {
       }
     }
 
+    this.orders[index] = updatedOrder;
+    this.saveOrders();
+    this.notifyListeners();
+
     // Await status update email dispatch via Resend
     let emailResult: EmailSendResult = { success: false, error: 'Not dispatched' };
     try {
-      emailResult = await emailService.sendOrderStatusUpdateEmail(order);
+      emailResult = await emailService.sendOrderStatusUpdateEmail(updatedOrder);
     } catch (err: any) {
       emailResult = { success: false, error: err.message };
     }
 
-    return Object.assign(order, { emailResult });
+    return Object.assign(updatedOrder, { emailResult });
   }
 
   public async updateTracking(params: {
@@ -854,17 +871,19 @@ class OrderService {
     awbNumber: string;
     trackingUrl?: string;
   }): Promise<Order & { emailResult?: EmailSendResult }> {
-    const order = this.getOrderById(params.orderId);
-    if (!order) throw new Error(`Order ${params.orderId} not found.`);
+    const index = this.orders.findIndex((o) => o.id === params.orderId);
+    if (index === -1) throw new Error(`Order ${params.orderId} not found.`);
 
-    order.courierPartner = params.courierPartner;
-    order.awbNumber = params.awbNumber;
-    order.trackingUrl = params.trackingUrl || `https://track.shiprocket.in/${params.awbNumber}`;
-    order.status = 'Shipped';
-    order.fulfilmentStatus = 'shipped';
-    order.updatedAt = new Date().toISOString();
-
-    this.saveOrders();
+    const prevOrder = { ...this.orders[index] };
+    const updatedOrder: Order = {
+      ...prevOrder,
+      courierPartner: params.courierPartner,
+      awbNumber: params.awbNumber,
+      trackingUrl: params.trackingUrl || `https://track.shiprocket.in/${params.awbNumber}`,
+      status: 'Shipped',
+      fulfilmentStatus: 'shipped',
+      updatedAt: new Date().toISOString(),
+    };
 
     if (typeof window !== 'undefined' && window.location?.host) {
       const headers = await authService.getAuthHeaders();
@@ -888,72 +907,45 @@ class OrderService {
       broadcastOrderChange();
     }
 
+    this.orders[index] = updatedOrder;
+    this.saveOrders();
+    this.notifyListeners();
+
     // Await tracking update email dispatch via Resend
     let emailResult: EmailSendResult = { success: false, error: 'Not dispatched' };
     try {
-      emailResult = await emailService.sendOrderTrackingUpdateEmail(order);
+      emailResult = await emailService.sendOrderTrackingUpdateEmail(updatedOrder);
     } catch (err: any) {
       emailResult = { success: false, error: err.message };
     }
 
-    return Object.assign(order, { emailResult });
+    return Object.assign(updatedOrder, { emailResult });
   }
 
   public async cancelOrder(orderId: string, reason: string): Promise<Order & { emailResult?: EmailSendResult }> {
-    const order = this.getOrderById(orderId);
-    if (!order) throw new Error(`Order ${orderId} not found.`);
+    const index = this.orders.findIndex((o) => o.id === orderId);
+    if (index === -1) throw new Error(`Order ${orderId} not found.`);
+    const order = this.orders[index];
 
     if (order.fulfilmentStatus === 'cancelled') {
       throw new Error('Order is already cancelled.');
     }
 
-    // Atomic restock of items (only if not already restocked by failed payment)
-    const alreadyRestocked =
-      order.paymentStatus === 'failed' ||
-      storeService.getInventoryMovements().some(
-        (m) => m.referenceId === order.id && m.movementType === 'order_restock'
-      );
-
-    if (!alreadyRestocked) {
-      const snapshots = order.itemSnapshots || [];
-      for (const snap of snapshots) {
-        const variants = storeService.getVariants(snap.productId);
-        const targetVariant = variants[0];
-        if (targetVariant) {
-          storeService.adjustStock({
-            variantId: targetVariant.id,
-            quantityChange: snap.quantity,
-            movementType: 'order_restock',
-            referenceId: order.id,
-            notes: `Restocked upon cancellation of ${order.id}: ${reason}`,
-            createdBy: 'admin',
-          });
-        }
+    const resolveRestockVariant = (snap: OrderItemSnapshot) => {
+      const productVariants = storeService.getVariants(snap.productId);
+      if (snap.variantId) {
+        const byId = productVariants.find((v) => v.id === snap.variantId);
+        if (byId) return byId;
       }
-    }
-
-    order.status = 'Cancelled';
-    order.fulfilmentStatus = 'cancelled';
-    // Keep paymentStatus as-is until Razorpay refund is confirmed
-    order.adminNotes = order.paymentStatus === 'captured'
-      ? `Cancelled: ${reason} (refund pending confirmation)`
-      : `Cancelled: ${reason}`;
-    order.updatedAt = new Date().toISOString();
-
-    this.saveOrders();
-
-    // Release coupon reservation if unpaid order is cancelled
-    if (order.appliedCoupon && order.paymentStatus !== 'captured') {
-      try {
-        const { couponService } = await import('./couponService');
-        const rel = await couponService.releaseCouponReservation(order.id, this.getOrderToken(order.id));
-        if (!rel.success) {
-          console.warn('[OrderService] Coupon release warning on cancellation:', rel.message);
-        }
-      } catch (err) {
-        console.warn('[OrderService] Coupon release error on cancellation:', err);
+      if (snap.sku) {
+        const bySku = productVariants.find((v) => v.sku.toUpperCase() === snap.sku.toUpperCase());
+        if (bySku) return bySku;
       }
-    }
+      return productVariants[0];
+    };
+
+    let usedServerAtomicCancel = false;
+    let serverAdminNotes: string | undefined = undefined;
 
     if (typeof window !== 'undefined' && window.location?.host) {
       const headers = await authService.getAuthHeaders();
@@ -961,29 +953,93 @@ class OrderService {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          action: 'sync_order',
+          action: 'cancel_order',
           orderId,
-          updates: {
-            fulfilmentStatus: 'cancelled',
-            adminNotes: order.adminNotes,
-          }
+          reason,
         }),
       });
-      if (!cancelResp.ok && cancelResp.status !== 404) {
-        const errJson = await cancelResp.json().catch(() => null);
-        throw new Error(errJson?.message || `Cloud cancel sync failed (HTTP ${cancelResp.status})`);
+      const cancelJson = await cancelResp.json().catch(() => null);
+      if (cancelResp.status !== 404) {
+        if (!cancelResp.ok || !cancelJson?.success) {
+          throw new Error(cancelJson?.message || `Cloud cancel failed (HTTP ${cancelResp.status})`);
+        }
+        usedServerAtomicCancel = true;
+        serverAdminNotes = cancelJson.adminNotes;
       }
+    }
+
+    if (!usedServerAtomicCancel) {
+      // Offline / local fallback: variant-accurate restock + coupon release
+      const alreadyRestocked =
+        order.paymentStatus === 'failed' ||
+        storeService.getInventoryMovements().some(
+          (m) => m.referenceId === order.id && m.movementType === 'order_restock'
+        );
+
+      if (!alreadyRestocked) {
+        const snapshots = order.itemSnapshots || [];
+        for (const snap of snapshots) {
+          const targetVariant = resolveRestockVariant(snap);
+          if (targetVariant) {
+            storeService.adjustStock({
+              variantId: targetVariant.id,
+              quantityChange: snap.quantity,
+              movementType: 'order_restock',
+              referenceId: order.id,
+              notes: `Restocked upon cancellation of ${order.id}: ${reason}`,
+              createdBy: 'admin',
+              skipCloud: typeof window !== 'undefined' && Boolean(window.location?.host),
+            });
+          }
+        }
+      }
+
+      if (order.appliedCoupon && order.paymentStatus !== 'captured') {
+        try {
+          const { couponService } = await import('./couponService');
+          const rel = await couponService.releaseCouponReservation(order.id, this.getOrderToken(order.id));
+          if (!rel.success) {
+            console.warn('[OrderService] Coupon release warning on cancellation:', rel.message);
+          }
+        } catch (err) {
+          console.warn('[OrderService] Coupon release error on cancellation:', err);
+        }
+      }
+    }
+
+    const updatedOrder: Order = {
+      ...order,
+      status: 'Cancelled',
+      fulfilmentStatus: 'cancelled',
+      adminNotes:
+        serverAdminNotes ||
+        (order.paymentStatus === 'captured'
+          ? `Cancelled: ${reason} (refund pending confirmation)`
+          : `Cancelled: ${reason}`),
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.orders[index] = updatedOrder;
+    this.saveOrders();
+    this.notifyListeners();
+
+    if (usedServerAtomicCancel) {
+      storeService.syncWithSupabase().catch(() => {});
+      import('./couponService')
+        .then(({ couponService }) => couponService.syncWithSupabase())
+        .catch(() => {});
+      broadcastOrderChange();
     }
 
     // Await cancellation notice via Resend
     let emailResult: EmailSendResult = { success: false, error: 'Not dispatched' };
     try {
-      emailResult = await emailService.sendOrderCancellationEmail(order, reason);
+      emailResult = await emailService.sendOrderCancellationEmail(updatedOrder, reason);
     } catch (err: any) {
       emailResult = { success: false, error: err.message };
     }
 
-    return Object.assign(order, { emailResult });
+    return Object.assign(updatedOrder, { emailResult });
   }
 
   /**

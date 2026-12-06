@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
 import { 
   ArrowLeft, 
@@ -195,11 +195,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     state: 'Telangana',
     pincode: '',
     productId: '',
+    variantId: '',
     quantity: 1,
     discountAmount: 0,
     paymentMethod: 'Prepaid UPI / Bank Transfer',
     paymentStatus: 'captured' as 'captured' | 'pending',
   });
+
+  const resolveDefaultVariantId = (prodId: string) => {
+    if (!prodId) return '';
+    const pVariants = storeService.getVariants(prodId).filter((v) => v.isActive !== false);
+    return (pVariants.find((v) => v.stockQuantity > 0) || pVariants[0])?.id || '';
+  };
+
+  const handleOpenManualOrderModal = () => {
+    const defaultProd = products.find((p) => (p.stockCount ?? 0) > 0) || products[0];
+    const defaultId = defaultProd?.id || '';
+    setManualOrderForm((prev) => ({
+      ...prev,
+      productId: defaultId,
+      variantId: resolveDefaultVariantId(defaultId),
+    }));
+    setIsManualOrderModalOpen(true);
+  };
 
   const [isNewProductModalOpen, setIsNewProductModalOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
@@ -223,10 +241,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Toast feedback
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const notificationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const perfSortByRef = useRef<'netRevenue' | 'units'>(perfSortBy);
+  perfSortByRef.current = perfSortBy;
 
   const showNotification = (message: string, type: 'success' | 'error' = 'success') => {
+    if (notificationTimerRef.current) clearTimeout(notificationTimerRef.current);
     setNotification({ message, type });
-    setTimeout(() => setNotification(null), 3500);
+    notificationTimerRef.current = setTimeout(() => {
+      setNotification(null);
+      notificationTimerRef.current = null;
+    }, 3500);
   };
 
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
@@ -240,7 +265,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setFestiveCampaign(couponService.getFestiveCampaign());
     setMovements(storeService.getInventoryMovements());
     setMetrics(AnalyticsService.getDashboardMetrics());
-    setPerformance(AnalyticsService.getProductPerformance(perfSortBy));
+    setPerformance(AnalyticsService.getProductPerformance(perfSortByRef.current));
     setCategoryPerf(AnalyticsService.getCategoryPerformance());
   };
 
@@ -765,11 +790,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         if (finalUrl.startsWith('data:')) {
           showNotification(`Uploading photo ${i + 1} of ${baseGallery.length} to Cloud Storage...`, 'success');
           const uploadRes = await uploadImageToCloud(finalUrl, `${newProductForm.sku || 'product'}-${i + 1}`, 'products');
-          if (uploadRes.success && uploadRes.publicUrl) {
-            finalUrl = uploadRes.publicUrl;
-            finalClean = uploadRes.publicUrl;
-            uploadedInSave.push(uploadRes.publicUrl);
+          if (!uploadRes.success || !uploadRes.publicUrl) {
+            throw new Error(
+              uploadRes.error || `Cloud image upload failed for photo ${i + 1}. Please retry or use a valid image URL.`
+            );
           }
+          finalUrl = uploadRes.publicUrl;
+          finalClean = uploadRes.publicUrl;
+          uploadedInSave.push(uploadRes.publicUrl);
         }
         uploadedGallery.push({
           ...g,
@@ -995,7 +1023,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         quantityChange: step,
         movementType: step > 0 ? 'purchase_receipt' : 'manual_adjustment',
         notes: step > 0 ? 'Quick stock increment (+1)' : 'Quick stock decrement (-1)',
-        createdBy: 'admin@rassbyriddhima.com',
+        createdBy: currentUser?.email || 'admin@rassbyriddhima.com',
         onSyncSuccess: (qty) => showNotification(`Stock for ${variant.sku} synced: ${qty} units`),
         onSyncError: (msg) => showNotification(`Stock update reverted: ${msg}`, 'error'),
       });
@@ -1016,7 +1044,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         quantityChange: units,
         movementType: units >= 0 ? 'purchase_receipt' : 'manual_adjustment',
         notes: quickAdjustReason || 'Batch restock',
-        createdBy: 'admin@rassbyriddhima.com',
+        createdBy: currentUser?.email || 'admin@rassbyriddhima.com',
         onSyncSuccess: (qty) => showNotification(`Updated ${targetVariant.sku}: ${qty} units`),
         onSyncError: (msg) => showNotification(`Stock update reverted: ${msg}`, 'error'),
       });
@@ -1188,8 +1216,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         return;
       }
 
+      const activeProdVariants = storeService
+        .getVariants(selectedProduct.id)
+        .filter((v) => v.isActive !== false);
+      const selectedVariant =
+        (manualOrderForm.variantId
+          ? activeProdVariants.find((v) => v.id === manualOrderForm.variantId)
+          : undefined) || activeProdVariants[0];
+
       const qty = Math.max(1, Number(manualOrderForm.quantity) || 1);
-      const lineTotal = selectedProduct.price * qty;
+      const availableUnits = selectedVariant
+        ? selectedVariant.stockQuantity
+        : (selectedProduct.stockCount ?? 0);
+      if (qty > availableUnits) {
+        showNotification(
+          `Insufficient stock for "${selectedProduct.name}"${selectedVariant ? ` (${selectedVariant.variantName})` : ''}: only ${availableUnits} unit(s) available.`,
+          'error'
+        );
+        return;
+      }
+
+      const unitPrice =
+        selectedVariant && typeof selectedVariant.priceOverride === 'number' && selectedVariant.priceOverride >= 0
+          ? selectedVariant.priceOverride
+          : selectedProduct.price;
+      const lineTotal = unitPrice * qty;
       const discount = Math.min(lineTotal, Math.max(0, Number(manualOrderForm.discountAmount) || 0));
       const grandTotal = Math.max(0, lineTotal - discount);
 
@@ -1204,7 +1255,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         state: manualOrderForm.state.trim() || 'Telangana',
         pincode: manualOrderForm.pincode.trim() || '500034',
         country: 'India',
-        items: [{ product: selectedProduct, quantity: qty } as any],
+        items: [
+          {
+            product: selectedProduct,
+            quantity: qty,
+            variantId: selectedVariant?.id,
+            selectedSize: selectedVariant?.variantName,
+          },
+        ],
         subtotal: lineTotal,
         discount,
         shippingFee: 0,
@@ -1212,6 +1270,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         paymentMethod: manualOrderForm.paymentMethod,
         paymentStatus: manualOrderForm.paymentStatus,
         appliedCoupon: discount > 0 ? 'CONCIERGE-PRIVILEGE' : undefined,
+        isAdminManualOrder: true,
       });
 
       showNotification(`Order #${newOrder.id} successfully created for ${newOrder.customerName}`);
@@ -1225,6 +1284,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         state: 'Telangana',
         pincode: '',
         productId: '',
+        variantId: '',
         quantity: 1,
         discountAmount: 0,
         paymentMethod: 'Prepaid UPI / Bank Transfer',
@@ -1782,10 +1842,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {activeTab === 'overview' && (
               <button
-                onClick={() => {
-                  setManualOrderForm(prev => ({ ...prev, productId: products[0]?.id || '' }));
-                  setIsManualOrderModalOpen(true);
-                }}
+                onClick={handleOpenManualOrderModal}
                 className={`inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-sm ${
                   isDark
                     ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
@@ -2891,10 +2948,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               }`}>
                 <div className="flex items-center space-x-3 w-full sm:w-auto">
                   <button
-                    onClick={() => {
-                      setManualOrderForm(prev => ({ ...prev, productId: products[0]?.id || '' }));
-                      setIsManualOrderModalOpen(true);
-                    }}
+                    onClick={handleOpenManualOrderModal}
                     className={`inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs shrink-0 ${
                       isDark 
                         ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110' 
@@ -6030,7 +6084,14 @@ Tracking Number: ${o.awbNumber}` : '') +
                     <label className="block font-semibold text-white mb-1">Piece Selection</label>
                     <select
                       value={manualOrderForm.productId}
-                      onChange={(e) => setManualOrderForm({ ...manualOrderForm, productId: e.target.value })}
+                      onChange={(e) => {
+                        const nextProdId = e.target.value;
+                        setManualOrderForm({
+                          ...manualOrderForm,
+                          productId: nextProdId,
+                          variantId: resolveDefaultVariantId(nextProdId),
+                        });
+                      }}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 cursor-pointer"
                     >
                       {products.map((p) => (
@@ -6052,31 +6113,65 @@ Tracking Number: ${o.awbNumber}` : '') +
                   </div>
                 </div>
 
-                {/* Visual Confirmation Card for Selected Piece */}
+                {/* Variant / Size Selector & Visual Confirmation Card */}
                 {(() => {
                   const selectedPiece = products.find(p => p.id === manualOrderForm.productId) || products[0];
                   if (!selectedPiece) return null;
+                  const pieceVariants = storeService
+                    .getVariants(selectedPiece.id)
+                    .filter((v) => v.isActive !== false);
+                  const activeVar =
+                    (manualOrderForm.variantId
+                      ? pieceVariants.find((v) => v.id === manualOrderForm.variantId)
+                      : undefined) || pieceVariants[0];
+                  const effectivePrice =
+                    activeVar && typeof activeVar.priceOverride === 'number' && activeVar.priceOverride >= 0
+                      ? activeVar.priceOverride
+                      : selectedPiece.price;
+                  const effectiveStock = activeVar ? activeVar.stockQuantity : (selectedPiece.stockCount ?? 0);
+
                   return (
-                    <div className="flex items-center space-x-3 p-3 rounded-xl bg-[#181716] border border-white/[0.1]">
-                      <img
-                        src={getOptimizedImageUrl(selectedPiece.image)}
-                        alt={selectedPiece.name}
-                        className="w-12 h-12 rounded-lg object-cover bg-[#141312] border border-white/[0.1] shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <span className="font-semibold text-xs text-white block truncate">
-                          {selectedPiece.name}
-                        </span>
-                        <span className="text-[10.5px] text-stone-400 block truncate">
-                          {selectedPiece.categoryDisplay} • SKU: {selectedPiece.sku}
-                        </span>
-                        <div className="flex items-center space-x-2 pt-0.5">
-                          <span className="font-mono font-bold text-xs text-white">
-                            ₹{selectedPiece.price.toLocaleString('en-IN')}
+                    <div className="space-y-3">
+                      {pieceVariants.length > 0 && (
+                        <div>
+                          <label className="block font-semibold text-white mb-1">
+                            Variant / Size Selection
+                          </label>
+                          <select
+                            value={activeVar?.id || ''}
+                            onChange={(e) => setManualOrderForm({ ...manualOrderForm, variantId: e.target.value })}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#141312] text-xs text-white focus:outline-none focus:border-[#C5A880] focus:ring-2 focus:ring-[#C5A880]/20 cursor-pointer"
+                          >
+                            {pieceVariants.map((v) => (
+                              <option key={v.id} value={v.id}>
+                                {v.variantName} • SKU: {v.sku} — {v.stockQuantity} in stock
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      <div className="flex items-center space-x-3 p-3 rounded-xl bg-[#181716] border border-white/[0.1]">
+                        <img
+                          src={getOptimizedImageUrl(selectedPiece.image)}
+                          alt={selectedPiece.name}
+                          className="w-12 h-12 rounded-lg object-cover bg-[#141312] border border-white/[0.1] shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <span className="font-semibold text-xs text-white block truncate">
+                            {selectedPiece.name}
                           </span>
-                          <span className="text-[10px] text-stone-400">
-                            (Stock: {selectedPiece.stockCount} units available)
+                          <span className="text-[10.5px] text-stone-400 block truncate">
+                            {selectedPiece.categoryDisplay} • SKU: {activeVar?.sku || selectedPiece.sku}
                           </span>
+                          <div className="flex items-center space-x-2 pt-0.5">
+                            <span className="font-mono font-bold text-xs text-white">
+                              ₹{effectivePrice.toLocaleString('en-IN')}
+                            </span>
+                            <span className={`text-[10px] ${effectiveStock <= 0 ? 'text-rose-400 font-semibold' : 'text-stone-400'}`}>
+                              (Stock: {effectiveStock} units available)
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -6125,7 +6220,15 @@ Tracking Number: ${o.awbNumber}` : '') +
               {/* Matte Charcoal Summary Box */}
               {(() => {
                 const prod = products.find(p => p.id === manualOrderForm.productId) || products[0];
-                const price = prod?.price || 0;
+                const pieceVariants = prod ? storeService.getVariants(prod.id).filter((v) => v.isActive !== false) : [];
+                const activeVar =
+                  (manualOrderForm.variantId
+                    ? pieceVariants.find((v) => v.id === manualOrderForm.variantId)
+                    : undefined) || pieceVariants[0];
+                const price =
+                  activeVar && typeof activeVar.priceOverride === 'number' && activeVar.priceOverride >= 0
+                    ? activeVar.priceOverride
+                    : (prod?.price || 0);
                 const sub = price * (manualOrderForm.quantity || 1);
                 const disc = Math.min(sub, Number(manualOrderForm.discountAmount || 0));
                 const total = Math.max(0, sub - disc);
@@ -6136,7 +6239,7 @@ Tracking Number: ${o.awbNumber}` : '') +
                         Commercial Total Breakdown
                       </span>
                       <span className="font-medium text-xs text-stone-200">
-                        {prod?.name || 'Selected Piece'} (x{manualOrderForm.quantity || 1})
+                        {prod?.name || 'Selected Piece'}{activeVar?.variantName && activeVar.variantName !== 'Standard' ? ` • ${activeVar.variantName}` : ''} (x{manualOrderForm.quantity || 1})
                       </span>
                     </div>
                     <div className="text-right">

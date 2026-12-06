@@ -16,6 +16,7 @@ const ADMIN_ONLY_ACTIONS = new Set([
   'update_low_stock_threshold',
   'get_orders',
   'sync_order',
+  'cancel_order',
   'delete_order',
   'save_coupon',
   'delete_coupon',
@@ -26,6 +27,40 @@ const ADMIN_ONLY_ACTIONS = new Set([
   'delete_inquiry',
   'get_newsletter_subscribers',
 ]);
+
+const CANONICAL_CATEGORY_NAMES = {
+  rings: 'Rings',
+  earrings: 'Earrings',
+  jhumka: 'Dome Jhumka',
+  'kangan-sets': 'Kangan Sets',
+  kangna: 'Kangna',
+  necklaces: 'Necklaces',
+  bracelets: 'Bracelets',
+  western: 'Western Jewellery',
+  tribal: 'Tribal Jewellery',
+  kadas: 'Kadas',
+  accessories: 'Earpins & Bugadi',
+  toran: 'Toran',
+};
+
+async function ensureCategoryExists(supabase, categoryId) {
+  const cleanCat = String(categoryId || '').trim().toLowerCase();
+  if (!cleanCat) return;
+  const label = CANONICAL_CATEGORY_NAMES[cleanCat] || cleanCat.charAt(0).toUpperCase() + cleanCat.slice(1);
+  try {
+    await supabase.from('categories').upsert(
+      {
+        id: cleanCat,
+        name: label,
+        slug: cleanCat,
+        is_active: true,
+      },
+      { onConflict: 'id', ignoreDuplicates: true }
+    );
+  } catch {
+    // Non-blocking best-effort category ensure
+  }
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -277,10 +312,11 @@ export default async function handler(req, res) {
 
   try {
     const { action, product, productId, variantId, quantityChange, notes, status } = req.body || {};
+    let authenticatedAdmin = null;
 
     if (ADMIN_ONLY_ACTIONS.has(action)) {
-      const adminUser = await requireAdmin(req, res, supabase);
-      if (!adminUser) return;
+      authenticatedAdmin = await requireAdmin(req, res, supabase);
+      if (!authenticatedAdmin) return;
     }
 
     if (action === 'get_catalog') {
@@ -463,7 +499,10 @@ export default async function handler(req, res) {
       if (product.costPrice !== undefined) {
         dbUpdates.cost_price = Number(product.costPrice) || Math.round((Number(product.price) || 0) * 0.45);
       }
-      if (product.category) dbUpdates.category_id = product.category;
+      if (product.category) {
+        dbUpdates.category_id = product.category;
+        await ensureCategoryExists(supabase, product.category);
+      }
       if (product.isBestseller !== undefined) dbUpdates.is_bestseller = Boolean(product.isBestseller);
       if (product.isNew !== undefined) dbUpdates.is_new = Boolean(product.isNew);
       if (product.seoTitle !== undefined) dbUpdates.seo_title = String(product.seoTitle || '').trim() || null;
@@ -519,6 +558,7 @@ export default async function handler(req, res) {
       const sku = (product.sku || `RASS-SKU-${pId}`).trim().toUpperCase();
       const baseSlug = slugifyProductTitle(product.slug || trimmedTitle, pId);
       const imageRows = buildNormalizedImageRows({ ...product, name: trimmedTitle, title: trimmedTitle });
+      await ensureCategoryExists(supabase, product.category || 'western');
 
       const productPayload = {
         id: pId,
@@ -670,18 +710,39 @@ export default async function handler(req, res) {
         return res.status(400).json({ success: false, message: 'Missing productId or status.' });
       }
 
-      const { error } = await supabase.from('products').update({
-        status,
-        updated_at: new Date().toISOString(),
-      }).eq('id', productId);
+      const { data: updatedProd, error } = await supabase
+        .from('products')
+        .update({
+          status,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', productId)
+        .select('id')
+        .maybeSingle();
 
       if (error) throw new Error(`Status update error: ${error.message}`);
+      if (!updatedProd) {
+        return res.status(404).json({ success: false, message: 'Product not found in cloud database.' });
+      }
       return res.status(200).json({ success: true, message: 'Product status updated.' });
     }
 
     if (action === 'delete_product') {
       if (!productId) {
         return res.status(400).json({ success: false, message: 'Missing productId.' });
+      }
+
+      // Server-side guard: block permanent deletion if product has historical order records
+      const { count: historicalOrderCount, error: orderHistErr } = await supabase
+        .from('order_items')
+        .select('id', { count: 'exact', head: true })
+        .eq('product_id_snapshot', productId);
+      if (orderHistErr) throw new Error(`Historical order check failed: ${orderHistErr.message}`);
+      if ((historicalOrderCount || 0) > 0) {
+        return res.status(409).json({
+          success: false,
+          message: 'Product has historical customer orders and cannot be permanently deleted. Archive it instead.',
+        });
       }
 
       const { data: variants, error: varFetchErr } = await supabase
@@ -810,6 +871,7 @@ export default async function handler(req, res) {
         quantity_after: updatedQty,
         reference_id: orderId || 'MANUAL-ADJ',
         notes: notes || 'Admin inventory adjustment',
+        created_by: authenticatedAdmin?.email || 'admin',
         created_at: new Date().toISOString(),
       }]);
       if (movErr) {
@@ -1003,11 +1065,15 @@ export default async function handler(req, res) {
       }
 
       // Server-side authoritative discount calculation
+      const rawCouponCode = order.appliedCoupon ? String(order.appliedCoupon).trim() : '';
+      const isConciergeDiscountLabel =
+        Boolean(adminCreator) && rawCouponCode.toUpperCase() === 'CONCIERGE-PRIVILEGE';
+
       let serverDiscount = 0;
       let serverCouponCode = null;
-      if (order.appliedCoupon && String(order.appliedCoupon).trim()) {
+      if (rawCouponCode && !isConciergeDiscountLabel) {
         const cCheck = await validateCouponInDb(supabase, {
-          code: order.appliedCoupon,
+          code: rawCouponCode,
           subtotal: serverSubtotal,
           customerEmail: order.email,
         });
@@ -1016,15 +1082,20 @@ export default async function handler(req, res) {
         }
         serverDiscount = cCheck.discountAmount;
         serverCouponCode = cCheck.coupon.code;
+      } else if (adminCreator && typeof order.discount === 'number' && order.discount >= 0) {
+        serverDiscount = Math.round(order.discount);
+        serverCouponCode = serverDiscount > 0 ? (isConciergeDiscountLabel ? 'CONCIERGE-PRIVILEGE' : null) : null;
       } else {
         serverDiscount = serverSubtotal > 30000 ? Math.round(serverSubtotal * 0.1) : 0;
       }
       serverDiscount = Math.max(0, Math.min(serverDiscount, serverSubtotal));
 
       const serverShipping =
-        (serverCouponCode === 'TESTPAY' && isTestPayEnabled()) || serverSubtotal >= 3999
-          ? 0
-          : 250;
+        adminCreator && typeof order.shippingFee === 'number' && order.shippingFee >= 0
+          ? Math.round(order.shippingFee)
+          : (serverCouponCode === 'TESTPAY' && isTestPayEnabled()) || serverSubtotal >= 3999
+            ? 0
+            : 250;
       const serverTax = 0;
       const serverTotal = Math.max(0, serverSubtotal - serverDiscount + serverShipping + serverTax);
 
@@ -1154,7 +1225,14 @@ export default async function handler(req, res) {
           total: Number(o.total_amount) || 0,
           date: dateObj.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
           orderTime: dateObj.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
-          status: o.fulfilment_status === 'delivered' ? 'Delivered' : (o.fulfilment_status === 'shipped' ? 'Shipped' : (o.payment_status === 'captured' ? 'Processing' : 'Pending')),
+          status:
+            o.fulfilment_status === 'cancelled'
+              ? 'Cancelled'
+              : o.fulfilment_status === 'delivered'
+                ? 'Delivered'
+                : o.fulfilment_status === 'shipped'
+                  ? 'Shipped'
+                  : 'Processing',
           paymentStatus: o.payment_status || 'pending',
           fulfilmentStatus: o.fulfilment_status || 'unfulfilled',
           paymentMethod: o.payment_method || 'Prepaid',
@@ -1162,6 +1240,11 @@ export default async function handler(req, res) {
           razorpayPaymentId: o.razorpay_payment_id,
           razorpaySignature: o.razorpay_signature,
           appliedCoupon: o.applied_coupon_code,
+          awbNumber: o.tracking_number || undefined,
+          courierPartner: o.courier_name || undefined,
+          trackingUrl: o.tracking_number
+            ? `https://shiprocket.co/tracking/${encodeURIComponent(o.tracking_number)}`
+            : undefined,
           trackingNumber: o.tracking_number,
           courierName: o.courier_name,
           adminNotes: o.admin_notes,
@@ -1306,9 +1389,190 @@ export default async function handler(req, res) {
       if (updates.adminNotes !== undefined) dbUpdates.admin_notes = updates.adminNotes;
       dbUpdates.updated_at = new Date().toISOString();
 
-      const { error: updErr } = await supabase.from('orders').update(dbUpdates).eq('id', orderId);
+      const { data: updatedOrd, error: updErr } = await supabase
+        .from('orders')
+        .update(dbUpdates)
+        .eq('id', orderId)
+        .select('id')
+        .maybeSingle();
       if (updErr) throw new Error(`Order update error: ${updErr.message}`);
+      if (!updatedOrd) {
+        return res.status(404).json({ success: false, message: `Order ${orderId} not found in cloud database.` });
+      }
       return res.status(200).json({ success: true, message: 'Order updated in cloud database.' });
+    }
+
+    if (action === 'cancel_order') {
+      const { orderId, reason } = req.body || {};
+      if (!orderId) return res.status(400).json({ success: false, message: 'Missing orderId.' });
+
+      const actorEmail = authenticatedAdmin?.email || 'admin';
+      const cleanReason = String(reason || '').trim() || 'Admin cancellation request';
+
+      const { data: cancelRes, error: cancelErr } = await supabase.rpc('cancel_order_atomic', {
+        p_order_id: orderId,
+        p_reason: cleanReason,
+        p_actor: actorEmail,
+      });
+
+      if (!cancelErr && cancelRes) {
+        if (cancelRes.success === false) {
+          return res.status(cancelRes.status || 409).json({
+            success: false,
+            message: cancelRes.message || 'Order cancellation rejected.',
+          });
+        }
+        return res.status(200).json({ success: true, ...cancelRes });
+      }
+
+      if (cancelErr && !isMissingFunctionRpc(cancelErr)) {
+        throw new Error(`Atomic order cancellation failed: ${cancelErr.message}`);
+      }
+
+      // Safe fallback when latest DB migration has not yet been applied
+      const { data: existingOrder, error: ordFetchErr } = await supabase
+        .from('orders')
+        .select('*')
+        .eq('id', orderId)
+        .maybeSingle();
+      if (ordFetchErr) throw new Error(`Order lookup failed: ${ordFetchErr.message}`);
+      if (!existingOrder) {
+        return res.status(404).json({ success: false, message: `Order ${orderId} not found.` });
+      }
+      if (existingOrder.fulfilment_status === 'cancelled') {
+        return res.status(409).json({ success: false, message: 'Order is already cancelled.' });
+      }
+
+      const { data: existingRestock } = await supabase
+        .from('inventory_movements')
+        .select('id')
+        .eq('reference_id', orderId)
+        .eq('movement_type', 'order_restock')
+        .limit(1);
+
+      const alreadyRestocked =
+        existingOrder.payment_status === 'failed' || (Array.isArray(existingRestock) && existingRestock.length > 0);
+      let restoredCount = 0;
+
+      if (!alreadyRestocked) {
+        const { data: orderItems, error: itemsErr } = await supabase
+          .from('order_items')
+          .select('product_variant_id, product_id_snapshot, sku_snapshot, quantity')
+          .eq('order_id', orderId);
+        if (itemsErr) throw new Error(`Order items lookup failed: ${itemsErr.message}`);
+
+        for (const item of orderItems || []) {
+          if (!item.quantity || item.quantity <= 0) continue;
+          let targetVarId = null;
+
+          if (item.product_variant_id) {
+            const { data: vById } = await supabase
+              .from('product_variants')
+              .select('id')
+              .eq('id', item.product_variant_id)
+              .eq('product_id', item.product_id_snapshot)
+              .maybeSingle();
+            if (vById?.id) targetVarId = vById.id;
+          }
+          if (!targetVarId && item.sku_snapshot && item.product_id_snapshot) {
+            const { data: vBySku } = await supabase
+              .from('product_variants')
+              .select('id')
+              .eq('product_id', item.product_id_snapshot)
+              .eq('sku', item.sku_snapshot)
+              .limit(1)
+              .maybeSingle();
+            if (vBySku?.id) targetVarId = vBySku.id;
+          }
+          if (!targetVarId && item.product_id_snapshot) {
+            const { data: vFallback } = await supabase
+              .from('product_variants')
+              .select('id')
+              .eq('product_id', item.product_id_snapshot)
+              .limit(1)
+              .maybeSingle();
+            if (vFallback?.id) targetVarId = vFallback.id;
+          }
+
+          if (targetVarId) {
+            const { data: inv } = await supabase
+              .from('inventory_items')
+              .select('id, quantity_on_hand')
+              .eq('variant_id', targetVarId)
+              .maybeSingle();
+            if (inv) {
+              const newQty = (Number(inv.quantity_on_hand) || 0) + Number(item.quantity);
+              const { error: invUpdErr } = await supabase
+                .from('inventory_items')
+                .update({ quantity_on_hand: newQty, updated_at: new Date().toISOString() })
+                .eq('id', inv.id);
+              if (!invUpdErr) {
+                await supabase.from('inventory_movements').insert([{
+                  inventory_item_id: inv.id,
+                  movement_type: 'order_restock',
+                  quantity_change: item.quantity,
+                  quantity_after: newQty,
+                  reference_id: orderId,
+                  notes: `Restocked upon cancellation of ${orderId}: ${cleanReason}`,
+                  created_by: actorEmail,
+                  created_at: new Date().toISOString(),
+                }]);
+                restoredCount += 1;
+              }
+            }
+          }
+        }
+      }
+
+      if (existingOrder.payment_status !== 'captured') {
+        const { data: deletedRedemptions } = await supabase
+          .from('coupon_redemptions')
+          .delete()
+          .eq('order_id', orderId)
+          .select('coupon_id');
+        for (const red of deletedRedemptions || []) {
+          const { data: cp } = await supabase
+            .from('coupons')
+            .select('redemption_count')
+            .eq('id', red.coupon_id)
+            .maybeSingle();
+          if (cp) {
+            await supabase
+              .from('coupons')
+              .update({
+                redemption_count: Math.max(0, (Number(cp.redemption_count) || 0) - 1),
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', red.coupon_id);
+          }
+        }
+      }
+
+      const adminNotes =
+        existingOrder.payment_status === 'captured'
+          ? `Cancelled: ${cleanReason} (refund pending confirmation)`
+          : `Cancelled: ${cleanReason}`;
+
+      const { error: updOrdErr } = await supabase
+        .from('orders')
+        .update({
+          fulfilment_status: 'cancelled',
+          cancelled_reason: cleanReason,
+          cancelled_at: new Date().toISOString(),
+          admin_notes: adminNotes,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', orderId);
+      if (updOrdErr) throw new Error(`Order cancellation update failed: ${updOrdErr.message}`);
+
+      return res.status(200).json({
+        success: true,
+        orderId,
+        restocked: restoredCount > 0,
+        alreadyRestocked,
+        restoredCount,
+        adminNotes,
+      });
     }
 
     if (action === 'delete_order') {
