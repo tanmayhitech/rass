@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { CategoryCard } from './CategoryCard';
 import { SectionDivider } from './SectionDivider';
 import { ProductCategory } from '../types';
@@ -7,6 +7,81 @@ import { homeMediaService, HomeMediaItem } from '../services/homeMediaService';
 interface CategoryGalleryProps {
   onSelectCategory: (category: ProductCategory) => void;
 }
+
+interface MasonryRevealSlotProps {
+  isCenterColumn?: boolean;
+  rowIndex: number;
+  children: React.ReactNode;
+}
+
+/**
+ * Center-Spine → Wings-Up scroll choreography wrapper.
+ * Row 0 remains immediately visible (lcp-ready) to protect LCP, while lower rows
+ * lift upward per scroll with the center spine leading the flanking wings.
+ */
+const MasonryRevealSlot: React.FC<MasonryRevealSlotProps> = ({
+  isCenterColumn = false,
+  rowIndex,
+  children,
+}) => {
+  const isFirstRow = rowIndex === 0;
+  const slotRef = useRef<HTMLDivElement>(null);
+  const [revealState, setRevealState] = useState<'lcp-ready' | 'hidden' | 'visible'>(() =>
+    isFirstRow ? 'lcp-ready' : 'hidden'
+  );
+  const [triggerSheen, setTriggerSheen] = useState(false);
+
+  useEffect(() => {
+    if (isFirstRow) {
+      const t = setTimeout(() => setTriggerSheen(true), isCenterColumn ? 120 : 300);
+      return () => clearTimeout(t);
+    }
+
+    const node = slotRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setRevealState('visible');
+      setTriggerSheen(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setRevealState('visible');
+          setTriggerSheen(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '0px 0px -36px 0px', threshold: 0.08 }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isFirstRow, isCenterColumn]);
+
+  const delayMs = isFirstRow
+    ? (isCenterColumn ? 0 : 180)
+    : (isCenterColumn ? rowIndex * 75 : 130 + rowIndex * 75);
+  const liftPx = isFirstRow
+    ? (isCenterColumn ? '22px' : '16px')
+    : (isCenterColumn ? '46px' : '34px');
+
+  return (
+    <div
+      ref={slotRef}
+      data-state={revealState}
+      style={
+        {
+          '--reveal-delay': `${delayMs}ms`,
+          '--reveal-y': liftPx,
+        } as React.CSSProperties
+      }
+      className={`w-full masonry-reveal ${triggerSheen ? 'sheen-on-reveal' : ''}`}
+    >
+      {children}
+    </div>
+  );
+};
 
 export const CategoryGallery: React.FC<CategoryGalleryProps> = ({ onSelectCategory }) => {
   const [mediaItems, setMediaItems] = useState<HomeMediaItem[]>(() => homeMediaService.getAll());
@@ -63,55 +138,58 @@ export const CategoryGallery: React.FC<CategoryGalleryProps> = ({ onSelectCatego
         
         {/* COLUMN 1 (Left): Flanking Wing - Symmetrical Height to Column 3 */}
         <div className="flex flex-col space-y-1.5 sm:space-y-4 lg:space-y-5 mt-1.5 xs:mt-2 sm:mt-5 lg:mt-6 w-full">
-          {col1.map((item) => (
-            <CategoryCard
-              key={item.id}
-              itemId={item.id}
-              id={(item.categoryKey || 'jhumka') as ProductCategory}
-              title={item.title}
-              image={item.currentImage}
-              cleanImage={item.isCustom ? undefined : item.cleanImage}
-              heightClass={item.heightClass}
-              onClick={onSelectCategory}
-              priority={item.order === 1}
-              isCustom={item.isCustom}
-            />
+          {col1.map((item, idx) => (
+            <MasonryRevealSlot key={item.id} rowIndex={idx}>
+              <CategoryCard
+                itemId={item.id}
+                id={(item.categoryKey || 'jhumka') as ProductCategory}
+                title={item.title}
+                image={item.currentImage}
+                cleanImage={item.isCustom ? undefined : item.cleanImage}
+                heightClass={item.heightClass}
+                onClick={onSelectCategory}
+                priority={item.order === 1}
+                isCustom={item.isCustom}
+              />
+            </MasonryRevealSlot>
           ))}
         </div>
 
-        {/* COLUMN 2 (Center): Pinnacle Arch (Pops upward - ucha dikhne ke liye elevated above side wings) */}
+        {/* COLUMN 2 (Center): Pinnacle Arch (Leads Center-First upward wave) */}
         <div className="flex flex-col space-y-1.5 sm:space-y-4 lg:space-y-5 -mt-2 xs:-mt-2.5 sm:-mt-7 lg:-mt-9 w-full">
-          {col2.map((item) => (
-            <CategoryCard
-              key={item.id}
-              itemId={item.id}
-              id={(item.categoryKey || 'necklaces') as ProductCategory}
-              title={item.title}
-              image={item.currentImage}
-              cleanImage={item.isCustom ? undefined : item.cleanImage}
-              heightClass={item.heightClass}
-              onClick={onSelectCategory}
-              priority={item.order === 1}
-              isCustom={item.isCustom}
-            />
+          {col2.map((item, idx) => (
+            <MasonryRevealSlot key={item.id} rowIndex={idx} isCenterColumn>
+              <CategoryCard
+                itemId={item.id}
+                id={(item.categoryKey || 'necklaces') as ProductCategory}
+                title={item.title}
+                image={item.currentImage}
+                cleanImage={item.isCustom ? undefined : item.cleanImage}
+                heightClass={item.heightClass}
+                onClick={onSelectCategory}
+                priority={item.order === 1}
+                isCustom={item.isCustom}
+              />
+            </MasonryRevealSlot>
           ))}
         </div>
 
         {/* COLUMN 3 (Right): Flanking Wing - Equal Height & Top to Column 1 */}
         <div className="flex flex-col space-y-1.5 sm:space-y-4 lg:space-y-5 mt-1.5 xs:mt-2 sm:mt-5 lg:mt-6 w-full">
-          {col3.map((item) => (
-            <CategoryCard
-              key={item.id}
-              itemId={item.id}
-              id={(item.categoryKey || 'rings') as ProductCategory}
-              title={item.title}
-              image={item.currentImage}
-              cleanImage={item.isCustom ? undefined : item.cleanImage}
-              heightClass={item.heightClass}
-              onClick={onSelectCategory}
-              priority={item.order === 1}
-              isCustom={item.isCustom}
-            />
+          {col3.map((item, idx) => (
+            <MasonryRevealSlot key={item.id} rowIndex={idx}>
+              <CategoryCard
+                itemId={item.id}
+                id={(item.categoryKey || 'rings') as ProductCategory}
+                title={item.title}
+                image={item.currentImage}
+                cleanImage={item.isCustom ? undefined : item.cleanImage}
+                heightClass={item.heightClass}
+                onClick={onSelectCategory}
+                priority={item.order === 1}
+                isCustom={item.isCustom}
+              />
+            </MasonryRevealSlot>
           ))}
         </div>
       </div>

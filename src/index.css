@@ -521,6 +521,57 @@
 
 
 
+/* Center-Spine → Wings-Up Masonry Card Choreography (GPU-only, 0 CLS) */
+@keyframes wingsUpLift {
+  0% {
+    transform: translate3d(0, var(--reveal-y, 20px), 0) scale(0.975);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.masonry-reveal {
+  will-change: transform, opacity;
+  transition:
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    opacity 540ms ease-out var(--reveal-delay, 0ms);
+}
+
+.masonry-reveal[data-state='hidden'] {
+  transform: translate3d(0, var(--reveal-y, 38px), 0) scale(0.96);
+  opacity: 0;
+}
+
+.masonry-reveal[data-state='visible'] {
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+}
+
+/* Row-1 LCP-safe entrance keeps opacity: 1 so initial paint & LCP never block */
+.masonry-reveal[data-state='lcp-ready'] {
+  opacity: 1;
+  animation: wingsUpLift 720ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms) both;
+}
+
+.masonry-reveal.sheen-on-reveal .hover-sheen::after {
+  opacity: 1;
+  transform: skewX(-25deg) translateX(550%);
+  transition-delay: calc(var(--reveal-delay, 0ms) + 220ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .masonry-reveal,
+  .masonry-reveal[data-state='hidden'],
+  .masonry-reveal[data-state='visible'],
+  .masonry-reveal[data-state='lcp-ready'] {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
 /* ==========================================================================
    PRINT MEDIA STYLES (INVOICES & COURIER SHIPPING SLIPS)
    ========================================================================== */
