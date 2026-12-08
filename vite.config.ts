@@ -173,8 +173,12 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), supabaseDevMiddleware],
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     build: {
-      sourcemap: true,
+      sourcemap: 'hidden',
       chunkSizeWarningLimit: 600,
+      modulePreload: {
+        resolveDependencies: (_filename: string, deps: string[]) =>
+          deps.filter((d) => !d.includes('vendor-pdf') && !d.includes('pdfService')),
+      },
       rollupOptions: {
         output: {
           manualChunks(id) {

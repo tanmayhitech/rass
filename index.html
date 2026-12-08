@@ -43,8 +43,13 @@
     
     <!-- Preload Critical Above-The-Fold Assets for Instant First Paint -->
     <link rel="preload" as="image" href="/images/Rass by Ridhima Wordmark.webp" type="image/webp" fetchpriority="high" />
+    <link rel="preload" as="image" href="/images/cat_ring.webp" type="image/webp" fetchpriority="high" />
     <link rel="preload" as="image" href="/images/card_bg_jhumka.webp" type="image/webp" fetchpriority="high" />
     <link rel="preload" as="image" href="/images/cat_western.webp" type="image/webp" fetchpriority="high" />
+
+    <!-- Supabase Storage & API Preconnect (Eliminates 300ms+ handshake latency on LCP) -->
+    <link rel="dns-prefetch" href="https://ukgjkmjhhxtaedxyhaeu.supabase.co" />
+    <link rel="preconnect" href="https://ukgjkmjhhxtaedxyhaeu.supabase.co" crossorigin />
 
     <!-- Google Fonts: Luxury Serif, Editorial & Modern Sans (Non-Render-Blocking) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

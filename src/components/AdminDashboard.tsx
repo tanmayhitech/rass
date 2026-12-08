@@ -80,7 +80,6 @@ import { orderService } from '../services/orderService';
 import { couponService } from '../services/couponService';
 import { inquiryService } from '../services/inquiryService';
 import { AnalyticsService } from '../services/analyticsService';
-import { PDFService } from '../services/pdfService';
 import { DatabaseDiagnosticsModal } from './DatabaseDiagnosticsModal';
 import { AdminHomeMediaManager } from './AdminHomeMediaManager';
 import { emailService } from '../services/emailService';
@@ -4232,7 +4231,10 @@ Tracking Number: ${o.awbNumber}` : '') +
                   <span className="sm:hidden text-xs">Print</span>
                 </button>
                 <button
-                  onClick={() => PDFService.downloadInvoice(previewInvoiceOrder)}
+                  onClick={async () => {
+                    const { PDFService } = await import('../services/pdfService');
+                    PDFService.downloadInvoice(previewInvoiceOrder);
+                  }}
                   className="px-2.5 sm:px-3 py-1.5 rounded bg-[#2D2926] hover:bg-[#38332F] text-white text-xs font-medium flex items-center space-x-1.5 cursor-pointer border border-[#3D3733] transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />

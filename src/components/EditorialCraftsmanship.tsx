@@ -41,6 +41,8 @@ export const EditorialCraftsmanship: React.FC<EditorialCraftsmanshipProps> = ({ 
         <img
           src={getOptimizedImageUrl('/elements/Pastel Lilac Half-Circle Panel.png')}
           alt=""
+          width={161}
+          height={419}
           className="w-14 sm:w-16 md:w-20 lg:w-24 xl:w-28 h-auto object-contain object-left block opacity-95"
           loading="lazy"
           decoding="async"
@@ -101,6 +103,8 @@ export const EditorialCraftsmanship: React.FC<EditorialCraftsmanshipProps> = ({ 
               <img
                 src={getOptimizedImageUrl(imageSrc)}
                 alt={imageAlt}
+                width={800}
+                height={597}
                 className="w-full h-250px sm:h-[360px] lg:h-[420px] object-cover object-center transform group-hover:scale-[1.03] transition-transform duration-700 ease-out block"
                 loading="lazy"
                 {...({ fetchpriority: 'low' } as any)}

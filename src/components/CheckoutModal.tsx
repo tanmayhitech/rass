@@ -24,7 +24,6 @@ import { orderService } from '../services/orderService';
 import { paymentService } from '../services/paymentService';
 import { couponService } from '../services/couponService';
 import { storeService } from '../services/storeService';
-import { PDFService } from '../services/pdfService';
 import { pincodeService } from '../services/pincodeService';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
 import { computeCartSummary, getCartItemKey, getCartItemUnitPrice } from '../utils/cartPricing';
@@ -800,7 +799,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => PDFService.downloadInvoice(completedOrder)}
+                  onClick={async () => {
+                    const { PDFService } = await import('../services/pdfService');
+                    PDFService.downloadInvoice(completedOrder);
+                  }}
                   className="inline-flex items-center space-x-2 px-5 py-3 rounded-full bg-white border border-[#E7E0DA] hover:bg-[#FAF8F5] text-[#292624] text-[12px] font-semibold tracking-[0.08em] uppercase transition-all shadow-xs cursor-pointer"
                 >
                   <Download className="w-4 h-4 text-[#A783A2]" />

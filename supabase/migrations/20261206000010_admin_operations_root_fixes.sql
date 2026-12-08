@@ -93,12 +93,12 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO product_images (product_id, image_url, clean_image_url, alt_text, display_order, is_primary)
 SELECT v.product_id, v.image_url, v.image_url, v.alt_text, 0, TRUE
 FROM (VALUES
-    ('rass-trn-01', '/images/toran/marigold-pearl-garland-toran.png', 'Marigold & Pearl Garland Toran'),
-    ('rass-trn-02', '/images/toran/plum-blush-magnolia-toran.png', 'Plum & Blush Magnolia Toran'),
-    ('rass-trn-03', '/images/toran/lotus-beaded-tassel-toran.png', 'Beaded Lotus & Pearl Tassel Toran'),
-    ('rass-trn-04', '/images/toran/royal-sunburst-saffron-toran.png', 'Royal Sunburst & Saffron Toran'),
-    ('rass-trn-05', '/images/toran/kamadhenu-turquoise-lotus-toran.png', 'Kamadhenu & Turquoise Lotus Toran'),
-    ('rass-trn-06', '/images/toran/pastel-evil-eye-dahlia-toran.png', 'Pastel Evil Eye & Dahlia Toran')
+    ('rass-trn-01', '/images/toran/marigold-pearl-garland-toran.webp', 'Marigold & Pearl Garland Toran'),
+    ('rass-trn-02', '/images/toran/plum-blush-magnolia-toran.webp', 'Plum & Blush Magnolia Toran'),
+    ('rass-trn-03', '/images/toran/lotus-beaded-tassel-toran.webp', 'Beaded Lotus & Pearl Tassel Toran'),
+    ('rass-trn-04', '/images/toran/royal-sunburst-saffron-toran.webp', 'Royal Sunburst & Saffron Toran'),
+    ('rass-trn-05', '/images/toran/kamadhenu-turquoise-lotus-toran.webp', 'Kamadhenu & Turquoise Lotus Toran'),
+    ('rass-trn-06', '/images/toran/pastel-evil-eye-dahlia-toran.webp', 'Pastel Evil Eye & Dahlia Toran')
 ) AS v(product_id, image_url, alt_text)
 WHERE EXISTS (SELECT 1 FROM products p WHERE p.id = v.product_id)
   AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = v.product_id);

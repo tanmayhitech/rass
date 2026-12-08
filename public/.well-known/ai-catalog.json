@@ -1,0 +1,22 @@
+{
+  "version": "1.0",
+  "publisher": {
+    "name": "Rass by Riddhima",
+    "url": "https://rassbyridhima.vercel.app/",
+    "location": "Hyderabad, India"
+  },
+  "storefront": {
+    "home": "https://rassbyridhima.vercel.app/",
+    "shop": "https://rassbyridhima.vercel.app/#shop",
+    "about": "https://rassbyridhima.vercel.app/#about",
+    "care": "https://rassbyridhima.vercel.app/#help",
+    "sitemap": "https://rassbyridhima.vercel.app/sitemap.xml"
+  },
+  "collections": [
+    { "id": "western", "name": "Western Jewellery", "url": "https://rassbyridhima.vercel.app/#western" },
+    { "id": "tribal", "name": "Tribal Jewellery", "url": "https://rassbyridhima.vercel.app/#tribal" },
+    { "id": "accessories", "name": "Earpins & Bugadi", "url": "https://rassbyridhima.vercel.app/#accessories" },
+    { "id": "jhumka", "name": "Dome Jhumka", "url": "https://rassbyridhima.vercel.app/#jhumka" },
+    { "id": "toran", "name": "Handcrafted Torans", "url": "https://rassbyridhima.vercel.app/#toran" }
+  ]
+}

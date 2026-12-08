@@ -109,6 +109,8 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
           <img
             src={getOptimizedImageUrl('/images/jhumka_motif_sage_3x.png')}
             alt="Jhumka"
+            width={560}
+            height={228}
             className="w-full h-auto object-contain select-none pointer-events-none drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]"
             loading={priority ? 'eager' : 'lazy'}
             {...({ fetchpriority: priority ? 'high' : 'low' } as any)}
@@ -159,6 +161,8 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
           <img
             src={getOptimizedImageUrl('/images/kada_motif_pink_3x.png')}
             alt="कड़ा"
+            width={560}
+            height={212}
             className="w-full h-auto object-contain select-none pointer-events-none drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.08)]"
             loading={priority ? 'eager' : 'lazy'}
             {...({ fetchpriority: priority ? 'high' : 'low' } as any)}
@@ -209,6 +213,8 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
           <img
             src={getOptimizedImageUrl('/images/buy4_motif_sage_3x.png')}
             alt="Buy 4 for ₹999"
+            width={520}
+            height={485}
             className="max-h-[90%] max-w-[90%] sm:max-h-[84%] sm:max-w-[84%] w-auto h-auto object-contain select-none pointer-events-none drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]"
             loading={priority ? 'eager' : 'lazy'}
             {...({ fetchpriority: priority ? 'high' : 'low' } as any)}

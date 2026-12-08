@@ -34,6 +34,15 @@ function scanDir(dir) {
           console.error(`❌ BUDGET VIOLATION: WebP image exceeds ${MAX_IMAGE_SIZE_KB} KB -> ${entry.name} (${sizeKb.toFixed(1)} KB)`);
           violationCount++;
         }
+
+        // Guard against raw PNG/JPG assets missing their optimized WebP counterpart
+        if (['.png', '.jpg', '.jpeg'].includes(ext)) {
+          const companionWebp = fullPath.replace(/\.(png|jpe?g)$/i, '.webp');
+          if (!fs.existsSync(companionWebp)) {
+            console.error(`❌ MISSING WEBP: Uncompressed asset lacks .webp counterpart -> ${path.relative(path.join(__dirname, '..'), fullPath)}`);
+            violationCount++;
+          }
+        }
       }
     }
   }
