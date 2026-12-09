@@ -40,7 +40,6 @@ const MOBILE_COMPACT_HEIGHT_MAP: Record<string, string> = {
   'aspect-[1/1.40]': 'aspect-[1/1.12] sm:aspect-[1/1.40]',
   'aspect-[1/1.08]': 'aspect-[1/0.90] sm:aspect-[1/1.08]',
   'aspect-[1/0.76]': 'aspect-[1/0.70] sm:aspect-[1/0.76]',
-  'aspect-[1/0.94]': 'aspect-[1/0.84] sm:aspect-[1/0.94]',
 };
 
 export const CategoryCard: React.FC<CategoryCardProps> = ({
