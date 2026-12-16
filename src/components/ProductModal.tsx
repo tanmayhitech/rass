@@ -12,7 +12,8 @@ import {
   ZoomIn,
   ZoomOut,
   MessageCircle,
-  Mail
+  Mail,
+  Clock
 } from 'lucide-react';
 import { Product, ProductVariant } from '../types';
 import { getOptimizedImageUrl, handleImageError } from '../utils/imageOptimizer';
@@ -112,18 +113,6 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   const activeEntry = galleryEntries[selectedImageIndex] || galleryEntries[0];
   const activeImage = activeEntry?.url || product?.cleanImage || product?.image || '';
-
-  // Deduplicate repetitive skin-safety details already displayed in the Skin Safety spec row
-  const curatedDetails = React.useMemo(() => {
-    if (!product?.details) return [];
-    return product.details.filter((item) => {
-      const lower = item.toLowerCase();
-      return !(
-        (lower.includes('skin-safe') || lower.includes('skin safe')) &&
-        (lower.includes('hypoallergenic') || lower.includes('nickel-free') || lower.includes('nickel free'))
-      );
-    });
-  }, [product?.details]);
 
   // Clamp pan cleanly to exact visible image boundaries for the given scale
   const clampMobilePan = (x: number, y: number, scale: number) => {
@@ -472,6 +461,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   if (!isOpen || !product) return null;
 
+  const isToran = product.category === 'toran';
   const contactSku = selectedVariant?.sku || product.sku || product.id;
   const contactVariant =
     selectedVariant?.variantName && selectedVariant.variantName !== 'Standard'
@@ -514,7 +504,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         <div className="md:hidden px-4 py-2 border-b border-[#E7E0DA]/80 flex items-center justify-between bg-[#FAF8F5]/95 shrink-0">
           <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-[#7A716A] uppercase truncate pr-2">
             <span className="text-[#8E6D87]">✦</span>
-            <span className="truncate">{product.categoryDisplay} • {isSoldOut ? 'Sold Out' : 'Ready to Ship'}</span>
+            <span className="truncate">{product.categoryDisplay} • {isSoldOut ? 'Sold Out' : isToran ? 'Made to Order • 15 Days' : 'Ready to Ship'}</span>
           </div>
           <button
             onClick={onClose}
@@ -665,7 +655,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 </span>
                 <span className="text-[#D6CDC5] text-xs select-none" aria-hidden="true">•</span>
                 <span className={`text-[10.5px] font-medium tracking-[0.14em] uppercase ${isSoldOut ? 'text-rose-700 font-semibold' : 'text-[#6E6764]'}`}>
-                  {isSoldOut ? 'Sold Out' : 'Ready to Ship'}
+                  {isSoldOut ? 'Sold Out' : isToran ? 'Made to Order • 15 Days' : 'Ready to Ship'}
                 </span>
                 {product.isBestseller && (
                   <span className="inline-flex items-center bg-[#24211E] text-white text-[9px] uppercase tracking-[0.16em] font-medium px-2.5 py-0.5 rounded-full">
@@ -758,6 +748,16 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Toran Custom Crafting Lead Time Notice (Shown ONLY for Toran) */}
+              {isToran && (
+                <div className="mb-4 sm:mb-6 p-3.5 rounded-xl bg-[#FAF5F9] border border-[#A783A2]/30 flex items-start gap-2.5">
+                  <Clock className="w-4 h-4 text-[#8E6D87] shrink-0 mt-0.5" />
+                  <p className="text-[12px] text-[#4A3B47] leading-relaxed">
+                    <strong className="font-semibold text-[#24211E]">Handcrafted to Order:</strong> It takes 15 days to make a Toran. After ordering any Toran, it takes 15 days to prepare + delivery time.
+                  </p>
+                </div>
+              )}
 
               {/* Variant / Size Selector (shown when multiple active variants exist) */}
               {activeVariants.length > 1 && (
@@ -963,35 +963,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 </div>
               </div>
 
-              {/* 8. Specifications & Care Accordions */}
+              {/* 8. Care Accordion */}
               <div className="divide-y divide-[#E7E0DA]/80 border-t border-b border-[#E7E0DA]/80 text-xs">
-                {/* Specifications */}
-                <div>
-                  <button
-                    onClick={() => toggleAccordion('specs')}
-                    className="w-full py-3.5 flex items-center justify-between text-left font-semibold text-[#292624] hover:text-[#8E6D87] transition-colors cursor-pointer"
-                  >
-                    <span className="uppercase tracking-[0.15em] text-[10.5px]">Specifications & Materials</span>
-                    <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${activeAccordion === 'specs' ? 'rotate-180' : ''}`} />
-                  </button>
-                  {activeAccordion === 'specs' && (
-                    <div className="pb-4 text-[12px] text-[#5C5652] space-y-1.5 animate-fadeIn">
-                      <p><strong className="text-[#24211E]">Base Metal:</strong> {product.metal || 'Solid Brass with Anti-Tarnish Finish'}</p>
-                      <p><strong className="text-[#24211E]">Skin Safety:</strong> 100% Skin-safe & Hypoallergenic (Lead & Nickel Free)</p>
-                      <p><strong className="text-[#24211E]">Craftsmanship:</strong> Curated from master craftsmanship clusters (Jaipur / Rajkot / Bengal)</p>
-                      {product.dimensions && <p><strong className="text-[#24211E]">Dimensions:</strong> {product.dimensions}</p>}
-                      {product.weight && <p><strong className="text-[#24211E]">Net Weight:</strong> {product.weight}</p>}
-                      {curatedDetails.length > 0 && (
-                        <ul className="list-disc list-inside mt-2 space-y-1 text-[#6E6764]">
-                          {curatedDetails.map((d, i) => (
-                            <li key={i}>{d}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-                </div>
-
                 {/* Jewellery Care */}
                 <div>
                   <button

@@ -10,7 +10,8 @@ import {
   ShieldCheck,
   ChevronDown,
   LayoutGrid,
-  Rows
+  Rows,
+  Clock
 } from 'lucide-react';
 import { Product, ProductCategory } from '../types';
 import { ProductCard } from './ProductCard';
@@ -475,6 +476,16 @@ export const ShopView: React.FC<ShopViewProps> = ({
         <p className="font-sans text-[12px] sm:text-[13.5px] text-[#77716F] max-w-md mx-auto leading-relaxed px-2 font-normal">
           Sculpted by master goldsmiths in 18k gold vermeil, natural untreated gemstones, and Basra seed pearls.
         </p>
+
+        {/* Toran Handcrafted Timeline Notice (Shown ONLY in Toran Section) */}
+        {selectedCategory === 'toran' && (
+          <div className="mt-4 inline-flex items-start sm:items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[#FAF5F9] border border-[#A783A2]/30 text-left max-w-lg mx-auto">
+            <Clock className="w-4 h-4 text-[#8E6D87] shrink-0 mt-0.5 sm:mt-0" />
+            <p className="text-[11.5px] sm:text-xs text-[#4A3B47] leading-relaxed">
+              <strong className="font-semibold text-[#24211E]">Handcrafted to Order:</strong> It takes 15 days to make a Toran. After ordering any Toran, it takes 15 days to prepare + delivery time.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* 2. MOBILE HORIZONTAL CATEGORY CHIPS - MINIMAL & SLEEK */}

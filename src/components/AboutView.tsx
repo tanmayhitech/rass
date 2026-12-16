@@ -5,11 +5,9 @@ import {
   Sparkles, 
   Award, 
   ShieldCheck, 
-  Gem, 
   Ruler, 
   Droplets, 
   Package, 
-  Layers, 
   Mail, 
   Truck, 
   CheckCircle2,
@@ -27,7 +25,7 @@ interface AboutViewProps {
 }
 
 export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreShop }) => {
-  const [activeTab, setActiveTab] = useState<'craft' | 'care' | 'sizing'>('craft');
+  const [activeTab, setActiveTab] = useState<'care' | 'sizing'>('care');
 
   return (
     <div className="w-full bg-[#FAF8F5] min-h-screen text-[#292624] animate-fadeIn pb-16 relative overflow-x-clip">
@@ -298,36 +296,24 @@ export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreSho
         </div>
       </div>
 
-      {/* 4. MATERIALS, CARE & SIZING */}
+      {/* 4. CARE & SIZING */}
       <div className="max-w-[1320px] mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-14 relative z-10">
         
         {/* Section Heading */}
         <div className="text-center max-w-xl mx-auto mb-8">
           <span className="text-[10px] uppercase tracking-[0.24em] text-[#A783A2] font-semibold block mb-1">
-            MATERIALS, CARE &amp; SIZING
+            CARE &amp; SIZING
           </span>
           <h2 className="font-cormorant font-normal text-[28px] sm:text-[36px] text-[#292624] leading-tight">
-            Materials, Care &amp; Size Guide
+            Care &amp; Size Guide
           </h2>
           <p className="text-xs sm:text-sm text-[#77716F] mt-1 font-sans">
-            Transparent insights into our cluster origins, care rituals, and jewellery sizing.
+            Essential care rituals and sizing guidance to keep your jewellery radiant.
           </p>
         </div>
 
         {/* Tab Switcher Pills */}
         <div className="flex items-center justify-center gap-2 sm:gap-3 mb-8 overflow-x-auto pb-2 no-scrollbar">
-          <button
-            onClick={() => setActiveTab('craft')}
-            className={`flex items-center space-x-2 px-5 py-2.5 rounded-full text-xs font-medium tracking-wide transition-all cursor-pointer ${
-              activeTab === 'craft'
-                ? 'bg-[#292624] text-white shadow-sm'
-                : 'bg-white border border-[#E7E0DA] text-[#6B6562] hover:text-[#292624] hover:border-[#A783A2]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Materials & Metallurgy</span>
-          </button>
-
           <button
             onClick={() => setActiveTab('care')}
             className={`flex items-center space-x-2 px-5 py-2.5 rounded-full text-xs font-medium tracking-wide transition-all cursor-pointer ${
@@ -353,86 +339,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreSho
           </button>
         </div>
 
-        {/* TAB 1: CRAFT & NOBLE MATERIALS */}
-        {activeTab === 'craft' && (
-          <div className="bg-white rounded-3xl border border-[#E7E0DA] p-6 sm:p-10 shadow-2xs space-y-8 animate-fadeIn">
-            <div className="border-b border-[#E7E0DA] pb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-              <div>
-                <span className="text-[10px] uppercase tracking-wider text-[#A783A2] font-semibold block mb-1">Regional Specialization</span>
-                <h3 className="font-cormorant font-normal text-[24px] sm:text-[30px] text-[#292624]">The Craftsmanship Clusters</h3>
-              </div>
-              <span className="text-[11px] text-[#8C827A] bg-[#FAF8F5] px-3.5 py-1 rounded-full border border-[#E7E0DA] font-medium">
-                Jaipur • Rajkot • Bengal
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="p-6 bg-[#FAF8F5] rounded-2xl border border-[#E7E0DA] space-y-3">
-                <div className="w-9 h-9 rounded-full bg-white border border-[#E7E0DA] flex items-center justify-center text-[#B49A6C]">
-                  <Gem className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase tracking-wider text-[#B49A6C] font-semibold block">Jaipur, Rajasthan</span>
-                  <h4 className="font-cormorant font-medium text-lg text-[#292624]">Jaipur Kundan & Stones</h4>
-                </div>
-                <p className="text-xs text-[#5C5855] leading-relaxed font-sans">
-                  World-renowned for delicate kundan setting, vibrant meenakari reverse enameling, and uncut gemstone curation including untreated pearls and quartz.
-                </p>
-              </div>
-
-              <div className="p-6 bg-[#FAF8F5] rounded-2xl border border-[#E7E0DA] space-y-3">
-                <div className="w-9 h-9 rounded-full bg-white border border-[#E7E0DA] flex items-center justify-center text-[#A783A2]">
-                  <Award className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase tracking-wider text-[#A783A2] font-semibold block">Rajkot, Gujarat</span>
-                  <h4 className="font-cormorant font-medium text-lg text-[#292624]">Rajkot Precision Metalwork</h4>
-                </div>
-                <p className="text-xs text-[#5C5855] leading-relaxed font-sans">
-                  Celebrated for exceptional precision casting, hand-engraved kadas, seamless bangle closures, and authentic micro gold dipping techniques.
-                </p>
-              </div>
-
-              <div className="p-6 bg-[#FAF8F5] rounded-2xl border border-[#E7E0DA] space-y-3">
-                <div className="w-9 h-9 rounded-full bg-white border border-[#E7E0DA] flex items-center justify-center text-[#6E8B62]">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase tracking-wider text-[#6E8B62] font-semibold block">Bengal Cluster</span>
-                  <h4 className="font-cormorant font-medium text-lg text-[#292624]">Bengal Fine Filigree (Rupa)</h4>
-                </div>
-                <p className="text-xs text-[#5C5855] leading-relaxed font-sans">
-                  Centuries-old hereditary mastery of gossamer wirework, openwork jali domes, and delicate hanging jhumka bells with featherweight balance.
-                </p>
-              </div>
-            </div>
-
-            {/* Layered Metallurgy Anatomy */}
-            <div className="p-6 bg-[#FAF5F9] rounded-2xl border border-[#A783A2]/25">
-              <span className="text-[10px] uppercase tracking-[0.2em] text-[#8E6789] font-semibold block mb-2">Anatomy of a Rass Creation</span>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-center">
-                <div className="p-3 bg-white/80 rounded-xl border border-[#E7E0DA]">
-                  <span className="text-xs font-semibold text-[#292624] block">1. Solid Base</span>
-                  <span className="text-[11px] text-[#77716F]">Premium non-recycled brass</span>
-                </div>
-                <div className="p-3 bg-white/80 rounded-xl border border-[#E7E0DA]">
-                  <span className="text-xs font-semibold text-[#292624] block">2. Gold Dipping</span>
-                  <span className="text-[11px] text-[#77716F]">18k/24k micro gold vermeil</span>
-                </div>
-                <div className="p-3 bg-white/80 rounded-xl border border-[#E7E0DA]">
-                  <span className="text-xs font-semibold text-[#292624] block">3. Ceramic E-Shield</span>
-                  <span className="text-[11px] text-[#77716F]">Anti-tarnish polymer coating</span>
-                </div>
-                <div className="p-3 bg-white/80 rounded-xl border border-[#E7E0DA]">
-                  <span className="text-xs font-semibold text-[#292624] block">4. Hypoallergenic Seal</span>
-                  <span className="text-[11px] text-[#77716F]">100% skin-safe & nickel-free</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: A LITTLE LOVE & CARE */}
+        {/* TAB 1: A LITTLE LOVE & CARE */}
         {activeTab === 'care' && (
           <div className="bg-white rounded-3xl border border-[#E7E0DA] p-6 sm:p-10 shadow-2xs space-y-6 animate-fadeIn">
             <div className="border-b border-[#E7E0DA] pb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
