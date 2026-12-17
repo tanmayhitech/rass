@@ -100,7 +100,7 @@ export const HelpView: React.FC<HelpViewProps> = ({ onBackToHome, onExploreShop,
     {
       category: 'care',
       q: 'What materials are used and are they anti-tarnish & skin-safe?',
-      a: 'Our pieces are handcrafted by generational artisans (karigars), designed in-house, and curated from master clusters across Jaipur, Rajkot, and Bengal. We use solid brass with 18k/24k micro gold polish and anti-tarnish e-coating, 925 sterling silver (hallmarked), 18k gold vermeil, and everyday waterproof stainless steel. 100% skin-safe & hypoallergenic (nickel-free and lead-free).'
+      a: 'Our pieces are handcrafted by generational artisans (karigars), designed in-house, and curated from master clusters across Jaipur and Bengal. We use solid brass with 18k/24k micro gold polish and anti-tarnish e-coating, 925 sterling silver (hallmarked), 18k gold vermeil, and everyday waterproof stainless steel. 100% skin-safe & hypoallergenic (nickel-free and lead-free).'
     },
     {
       category: 'care',

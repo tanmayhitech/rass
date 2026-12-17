@@ -8,7 +8,8 @@ import {
   ShoppingBag,
   Tag,
   Check,
-  ShieldCheck
+  ShieldCheck,
+  Lock
 } from 'lucide-react';
 import { CartItem } from '../types';
 import { couponService } from '../services/couponService';
@@ -258,14 +259,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </button>
                     </div>
 
-                    <p className="text-[11px] text-[#7A726B] font-sans mt-1 truncate">
-                      {item.product.categoryDisplay}{item.product.metal ? ` · ${item.product.metal}` : ''}
-                    </p>
-                    {item.selectedSize && (
-                      <span className="inline-block text-[10px] font-medium font-sans text-[#5C544E] bg-[#FAF8F5] border border-[#E7E0DA] px-2 py-0.5 rounded-md mt-1.5">
-                        Size {item.selectedSize}
-                      </span>
-                    )}
+                    {(() => {
+                      const activeVars = (item.product.variants || []).filter((v) => v.isActive !== false);
+                      const cleanedSize = String(item.selectedSize || '').trim();
+                      const showVariantPill =
+                        activeVars.length > 1 &&
+                        cleanedSize &&
+                        cleanedSize.toLowerCase() !== 'standard' &&
+                        !cleanedSize.toLowerCase().startsWith('standard doorway');
+                      return showVariantPill ? (
+                        <span className="inline-block text-[10px] font-medium font-sans text-[#5C544E] bg-[#FAF8F5] border border-[#E7E0DA] px-2 py-0.5 rounded-md mt-1.5">
+                          {cleanedSize}
+                        </span>
+                      ) : null;
+                    })()}
                   </div>
 
                   <div className="flex items-end justify-between pt-3 mt-auto">
@@ -316,33 +323,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           )}
         </div>
 
-        {/* Footer with Coupon & Summary */}
+        {/* Footer: Luxury Checkout Summary */}
         {items.length > 0 && (
-          <div className="px-5 py-4 sm:px-6 sm:py-5 border-t border-[#EAE3DC] bg-white shadow-[0_-10px_30px_rgba(26,23,21,0.05)] space-y-4 shrink-0">
+          <div className="px-5 pt-4 pb-5 sm:px-6 sm:pt-5 sm:pb-6 border-t border-[#E6DFD6] bg-white shadow-[0_-12px_36px_rgba(24,20,16,0.06)] space-y-4 shrink-0">
             
-            {/* Coupon Input */}
+            {/* 1. Sleek Minimal Promo Row */}
             <div>
               {activeCoupon ? (
-                <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#F4FBF7] rounded-xl border border-emerald-200/80 text-xs font-sans">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="font-semibold text-[#1A1715] text-[12px] tracking-wide block leading-tight truncate">
-                        {activeCoupon}{' '}
-                        <span className="text-emerald-700">
-                          {isApplyingCoupon ? '(Recalculating...)' : `(-₹${discount.toLocaleString('en-IN')})`}
-                        </span>
-                      </span>
-                      <span className="text-[10.5px] text-emerald-700/90 font-medium">
-                        {isApplyingCoupon ? 'Checking updated eligibility...' : 'Promo code applied'}
-                      </span>
-                    </div>
+                <div className="flex items-center justify-between px-3 py-2 bg-[#F4F9F5] rounded-lg border border-emerald-200/75 text-xs font-sans">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Check className="w-3.5 h-3.5 text-emerald-700 stroke-[2.5] shrink-0" />
+                    <span className="font-semibold text-[#1A1715] text-[11.5px] tracking-wide truncate">
+                      {activeCoupon}
+                    </span>
+                    <span className="text-emerald-700 font-medium text-[11.5px] shrink-0">
+                      {isApplyingCoupon ? 'Updating...' : `−₹${discount.toLocaleString('en-IN')}`}
+                    </span>
                   </div>
                   <button
                     onClick={handleRemoveCoupon}
-                    className="text-[#68605A] hover:text-[#1A1715] text-[11px] font-medium px-2 py-1 rounded-md hover:bg-white/70 transition-colors cursor-pointer shrink-0"
+                    className="text-[#78716A] hover:text-[#1A1715] text-[11px] font-medium underline underline-offset-2 transition-colors cursor-pointer shrink-0 ml-2"
                   >
                     Remove
                   </button>
@@ -351,13 +351,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div>
                   <form
                     onSubmit={handleCouponSubmit}
-                    className={`flex items-center p-1 rounded-xl border transition-colors ${
+                    className={`flex items-center h-9 px-2.5 rounded-lg border transition-colors ${
                       promoError
-                        ? 'border-red-300 bg-red-50/40 focus-within:border-red-500'
-                        : 'border-[#E7E0DA] bg-[#FAF8F5] focus-within:border-[#1A1715] focus-within:bg-white'
+                        ? 'border-red-300 bg-red-50/30 focus-within:border-red-500'
+                        : 'border-[#E6DFD6] bg-[#FAF8F5] focus-within:border-[#1A1715] focus-within:bg-white'
                     }`}
                   >
-                    <Tag className="w-3.5 h-3.5 text-[#9C948C] ml-2.5 shrink-0" />
+                    <Tag className="w-3.5 h-3.5 text-[#9C948C] shrink-0" />
                     <input
                       type="text"
                       value={promoCode}
@@ -365,97 +365,113 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         setPromoCode(e.target.value);
                         if (promoError) setPromoError('');
                       }}
-                      placeholder="Promo code"
-                      className="flex-1 h-8 px-2.5 bg-transparent text-[12px] font-sans uppercase tracking-wider text-[#1A1715] placeholder:text-[#9C948C] placeholder:normal-case placeholder:tracking-normal focus:outline-none min-w-0"
+                      placeholder="Have a promo code?"
+                      className="flex-1 h-full px-2.5 bg-transparent text-[11.5px] font-sans uppercase tracking-wider text-[#1A1715] placeholder:text-[#8E867E] placeholder:normal-case placeholder:tracking-normal focus:outline-none min-w-0"
                     />
                     <button
                       type="submit"
                       disabled={!promoCode.trim() || isApplyingCoupon}
-                      className="px-4 h-8 rounded-lg bg-[#1A1715] hover:bg-black disabled:bg-[#EAE3DC] disabled:text-[#8C827A] text-white text-[10.5px] font-sans font-semibold tracking-[0.1em] uppercase transition-colors shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                      className="text-[10.5px] font-sans font-semibold tracking-[0.12em] uppercase px-2.5 py-1 rounded-md transition-colors shrink-0 cursor-pointer disabled:cursor-not-allowed text-white bg-[#1A1715] hover:bg-black disabled:bg-transparent disabled:text-[#A89F96]"
                     >
-                      {isApplyingCoupon ? 'Checking...' : 'Apply'}
+                      {isApplyingCoupon ? '...' : 'Apply'}
                     </button>
                   </form>
                   {promoError && (
-                    <p className="text-[11px] font-sans text-red-600 mt-1.5 pl-1">{promoError}</p>
+                    <p className="text-[11px] font-sans text-red-600 mt-1.5 pl-0.5">{promoError}</p>
                   )}
                 </div>
               )}
             </div>
 
-            {/* Price Summary */}
+            {/* 2. Clean Editorial Order Ledger */}
             <div className="space-y-2 text-xs font-sans tabular-nums">
-              <div className="flex justify-between items-center text-[#7A726B]">
-                <span className="text-[11.5px] tracking-wide">Subtotal</span>
-                <span className="font-medium text-[#1A1715] text-[13.5px]">
+              <div className="flex justify-between items-center text-[#78716A]">
+                <span className="text-[12px]">Subtotal</span>
+                <span className="font-medium text-[#1A1715] text-[13px]">
                   ₹{subtotal.toLocaleString('en-IN')}
                 </span>
               </div>
 
               {(discount > 0 || (activeCoupon && isApplyingCoupon)) && (
                 <div className="flex justify-between items-center text-emerald-700 font-medium">
-                  <span className="text-[11.5px] tracking-wide">
-                    {activeCoupon ? `Discount (${activeCoupon})` : 'VIP Privilege (10% above ₹30,000)'}
+                  <span className="text-[12px]">
+                    {activeCoupon ? `Promo (${activeCoupon})` : 'VIP Privilege'}
                   </span>
-                  <span className="font-semibold text-[13.5px]">
-                    {isApplyingCoupon ? 'Recalculating...' : `-₹${discount.toLocaleString('en-IN')}`}
+                  <span className="font-semibold text-[13px]">
+                    {isApplyingCoupon ? 'Updating...' : `−₹${discount.toLocaleString('en-IN')}`}
                   </span>
                 </div>
               )}
 
-              <div className="flex justify-between items-center text-[#7A726B]">
-                <span className="text-[11.5px] tracking-wide">Shipping</span>
-                <span className="font-medium text-[#1A1715] text-[12.5px]">
+              <div className="flex justify-between items-center text-[#78716A]">
+                <span className="text-[12px] flex items-center gap-1.5">
+                  <span>Shipping</span>
+                  {shippingFee > 0 && (
+                    <span className="text-[10px] text-[#8E6D87] font-medium">
+                      (Free ₹3,999+)
+                    </span>
+                  )}
+                </span>
+                <span className={`font-medium text-[12.5px] ${shippingFee === 0 ? 'text-emerald-700' : 'text-[#1A1715]'}`}>
                   {shippingFee === 0 ? 'Complimentary' : `₹${shippingFee}`}
                 </span>
               </div>
 
-              <div className="flex justify-between items-baseline text-[#1A1715] pt-3 mt-1 border-t border-[#EAE3DC]">
-                <span className="text-[12px] uppercase tracking-[0.1em] font-semibold text-[#5C544E]">
-                  Total Payable
-                </span>
-                <span className="font-sans text-[19px] font-bold text-[#1A1715] tracking-tight">
+              <div className="flex items-end justify-between pt-2.5 border-t border-[#ECE5DD]">
+                <div>
+                  <span className="text-[13px] font-semibold text-[#1A1715] block leading-tight">
+                    Total
+                  </span>
+                  <span className="text-[10px] text-[#8C827A] block mt-0.5">
+                    Inclusive of all taxes
+                  </span>
+                </div>
+                <span className="font-sans text-[19px] font-semibold text-[#1A1715] tracking-tight leading-none">
                   {isApplyingCoupon ? 'Calculating...' : `₹${total.toLocaleString('en-IN')}`}
                 </span>
               </div>
             </div>
 
-            {/* Checkout Button */}
-            <button
-              disabled={isApplyingCoupon}
-              onClick={() => {
-                if (isApplyingCoupon) return;
-                onClose();
-                onCheckout();
-              }}
-              className="group w-full h-12 sm:h-[52px] rounded-full bg-[#1A1715] hover:bg-black disabled:opacity-60 text-white text-[12px] sm:text-[12.5px] font-sans font-semibold tracking-[0.13em] uppercase transition-all shadow-[0_6px_20px_rgba(26,23,21,0.2)] hover:shadow-[0_8px_26px_rgba(26,23,21,0.28)] active:scale-[0.985] flex items-center justify-center gap-2.5 cursor-pointer disabled:cursor-wait"
-            >
-              <span>{isApplyingCoupon ? 'Updating Total...' : 'Proceed to Checkout'}</span>
-              {!isApplyingCoupon && (
-                <>
-                  <span className="text-white/40">•</span>
-                  <span className="tabular-nums">₹{total.toLocaleString('en-IN')}</span>
-                </>
-              )}
-              <ArrowRight className="w-4 h-4 stroke-[2] transition-transform duration-200 group-hover:translate-x-0.5" />
-            </button>
+            {/* 3. Single Undeniable Checkout CTA + Minimal Secondary Link */}
+            <div className="space-y-3 pt-0.5">
+              <button
+                disabled={isApplyingCoupon}
+                onClick={() => {
+                  if (isApplyingCoupon) return;
+                  onClose();
+                  onCheckout();
+                }}
+                className="group w-full h-12 rounded-full bg-[#1A1715] hover:bg-black disabled:opacity-60 text-white text-[11.5px] font-sans font-semibold tracking-[0.16em] uppercase transition-all shadow-[0_8px_22px_rgba(24,20,16,0.18)] hover:shadow-[0_10px_28px_rgba(24,20,16,0.26)] active:scale-[0.985] flex items-center justify-center gap-2.5 cursor-pointer disabled:cursor-wait hover-sheen"
+              >
+                <Lock className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
+                <span>{isApplyingCoupon ? 'Updating Total...' : 'Proceed to Checkout'}</span>
+                {!isApplyingCoupon && (
+                  <>
+                    <span className="text-white/35">·</span>
+                    <span className="tabular-nums">₹{total.toLocaleString('en-IN')}</span>
+                  </>
+                )}
+                <ArrowRight className="w-3.5 h-3.5 text-[#C5A880] stroke-[2] transition-transform duration-200 group-hover:translate-x-0.5" />
+              </button>
 
-            {/* View Full Bag & Trust Strip */}
-            <div className="pt-1 space-y-2.5 text-center">
               {onViewCart && (
-                <button
-                  onClick={() => {
-                    onClose();
-                    onViewCart();
-                  }}
-                  className="w-full py-2 rounded-full border border-[#E7E0DA] bg-[#FAF8F5] hover:bg-[#F3EDE5] hover:border-[#D5C9BD] text-[11px] font-sans font-medium tracking-[0.1em] uppercase text-[#4A433E] hover:text-[#1A1715] transition-all cursor-pointer"
-                >
-                  View Full Bag &amp; Check Pincode →
-                </button>
+                <div className="text-center">
+                  <button
+                    onClick={() => {
+                      onClose();
+                      onViewCart();
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-sans font-medium tracking-[0.06em] text-[#68605A] hover:text-[#1A1715] underline underline-offset-4 decoration-[#D5C9BD] hover:decoration-[#1A1715] transition-colors cursor-pointer"
+                  >
+                    <span>View Full Bag &amp; Check Pincode</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
               )}
-              <div className="flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-[#FAF8F5]/80 border border-[#EAE3DC]/70 text-[11px] font-sans text-[#68605A]">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#8E6D87] stroke-[1.8] shrink-0" />
-                <span>100% Insured Delivery • Tamper-proof Packaging</span>
+
+              <div className="flex items-center justify-center gap-1.5 pt-1 text-[10.5px] font-sans text-[#8C827A]">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#8E6D87] stroke-[1.7] shrink-0" />
+                <span>100% Insured Delivery · Tamper-proof Packaging</span>
               </div>
             </div>
           </div>

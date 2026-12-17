@@ -71,7 +71,7 @@ export const EditorialCraftsmanship: React.FC<EditorialCraftsmanshipProps> = ({ 
 
             {/* Narrative Body Copy */}
             <p className="font-sans text-[13.5px] sm:text-[15px] leading-[1.65] text-[#77716F] max-w-md mb-6 sm:mb-8">
-              Curated directly from generational craftsmanship clusters across Jaipur, Rajkot, and Bengal—blending the timeless charm of Indian tradition with modern aesthetics and everyday wearability.
+              Curated directly from generational craftsmanship clusters across Jaipur and Bengal—blending the timeless charm of Indian tradition with modern aesthetics and everyday wearability.
             </p>
 
             {/* Pill CTA Button */}

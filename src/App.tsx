@@ -119,8 +119,18 @@ export const App: React.FC = () => {
           const clampedQty = Math.min(maxStock, Math.max(1, item.quantity));
           const updatedProduct = unitPrice !== freshProd.price ? { ...freshProd, price: unitPrice } : freshProd;
           const nextSelectedSize = resolvedVar
-            ? (resolvedVar.variantName && resolvedVar.variantName !== 'Standard' ? resolvedVar.variantName : undefined)
-            : item.selectedSize;
+            ? (activeVars.length > 1 &&
+              resolvedVar.variantName &&
+              resolvedVar.variantName !== 'Standard' &&
+              !resolvedVar.variantName.startsWith('Standard Doorway')
+                ? resolvedVar.variantName
+                : undefined)
+            : (activeVars.length > 1 &&
+              item.selectedSize &&
+              item.selectedSize !== 'Standard' &&
+              !item.selectedSize.startsWith('Standard Doorway')
+                ? item.selectedSize
+                : undefined);
           if (
             clampedQty !== item.quantity ||
             item.product.price !== updatedProduct.price ||
@@ -334,7 +344,10 @@ export const App: React.FC = () => {
     const itemProduct = unitPrice !== product.price ? { ...product, price: unitPrice } : product;
     const targetKey = getCartItemKey(product.id, resolvedVar?.id);
     const sizeLabel =
-      resolvedVar?.variantName && resolvedVar.variantName !== 'Standard'
+      activeVars.length > 1 &&
+      resolvedVar?.variantName &&
+      resolvedVar.variantName !== 'Standard' &&
+      !resolvedVar.variantName.startsWith('Standard Doorway')
         ? resolvedVar.variantName
         : undefined;
 

@@ -20,11 +20,11 @@ export const RassPromise: React.FC<RassPromiseProps> = ({
       iconColor: 'text-[#A783A2]',
       iconBg: 'bg-[#FAF5F9]',
       iconBorder: 'border-[#E2D5E5]',
-      badge: 'Jaipur • Rajkot • Bengal',
+      badge: 'Jaipur • Bengal',
       badgeColor: 'bg-[#FAF5F9] text-[#865A80] border-[#E2D5E5]',
       title: 'Generational Karigari',
       description:
-        'Curated directly from master craftsmanship clusters across Jaipur, Rajkot, and Bengal—preserving age-old Indian artistry with modern aesthetics and everyday wearability.',
+        'Curated directly from master craftsmanship clusters across Jaipur and Bengal—preserving age-old Indian artistry with modern aesthetics and everyday wearability.',
       highlight: '✦ Authentic Heritage Clusters',
     },
     {

@@ -132,7 +132,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
     },
     {
       q: 'What materials, base metals, and plating does Rass use?',
-      a: 'Our pieces are handcrafted by generational artisans (karigars), designed in-house, and curated from master clusters across Jaipur, Rajkot, and Bengal. We use solid brass with 18k/24k micro gold polish with anti-tarnish e-coating, 925 sterling silver (hallmarked), 18k gold vermeil, and everyday waterproof stainless steel. 100% skin-safe & hypoallergenic (nickel-free and lead-free).'
+      a: 'Our pieces are handcrafted by generational artisans (karigars), designed in-house, and curated from master clusters across Jaipur and Bengal. We use solid brass with 18k/24k micro gold polish with anti-tarnish e-coating, 925 sterling silver (hallmarked), 18k gold vermeil, and everyday waterproof stainless steel. 100% skin-safe & hypoallergenic (nickel-free and lead-free).'
     },
     {
       q: 'What are your shipping charges and free shipping threshold?',
@@ -411,7 +411,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                     <HeartHandshake className="w-5 h-5 text-[#A783A2] mx-auto" />
                     <h4 className="font-editorial text-[15px] sm:text-base text-[#292624] font-medium">Artisan Karigari</h4>
                     <p className="text-[11.5px] sm:text-xs text-[#77716F] leading-snug">
-                      Handcrafted by generational artisans (karigars) across Jaipur, Rajkot, and Bengal.
+                      Handcrafted by generational artisans (karigars) across Jaipur and Bengal.
                     </p>
                   </div>
 
@@ -477,7 +477,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                   <div className="p-3.5 sm:p-4 bg-white rounded-xl border border-[#E7E0DA] space-y-1.5">
                     <div className="flex items-center space-x-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-[#4E6148] shrink-0" />
-                      <h4 className="font-editorial text-[16px] sm:text-lg text-[#292624] font-medium">Curated from Master Clusters (Jaipur / Rajkot / Bengal)</h4>
+                      <h4 className="font-editorial text-[16px] sm:text-lg text-[#292624] font-medium">Curated from Master Clusters (Jaipur & Bengal)</h4>
                     </div>
                     <p className="text-xs sm:text-sm text-[#5C5855] leading-relaxed">
                       Every piece is curated from iconic jewellery clusters carrying heritage karigar traditions, 100% skin-safe & hypoallergenic (lead-free and nickel-free).
