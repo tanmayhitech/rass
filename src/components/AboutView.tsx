@@ -15,8 +15,7 @@ import {
   Compass,
   MapPin,
   Clock,
-  Sparkle,
-  Sun
+  Sparkle
 } from 'lucide-react';
 import { NewsletterSection } from './NewsletterSection';
 
@@ -237,7 +236,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreSho
               <h3 className="font-cormorant font-medium text-[20px] text-[#292624] leading-snug mt-0.5">Generational Karigari</h3>
             </div>
             <p className="text-xs text-[#6B6562] leading-relaxed font-sans">
-              Handcrafted by generational artisans (karigars), designed exclusively in-house, and curated from master craftsmanship clusters across Jaipur and Bengal.
+              Handcrafted by generational artisans (karigars), designed exclusively in-house, and curated from master craftsmanship clusters across Jaipur, Rajkot, and Bengal.
             </p>
             <div className="text-[10.5px] text-[#A783A2] font-medium pt-1">
               ✦ Handcrafted with Love
@@ -342,132 +341,65 @@ export const AboutView: React.FC<AboutViewProps> = ({ onBackToHome, onExploreSho
 
         {/* TAB 1: A LITTLE LOVE & CARE */}
         {activeTab === 'care' && (
-          <div className="bg-white rounded-3xl border border-[#E7E0DA] p-6 sm:p-10 shadow-subtle space-y-7 animate-fadeIn">
-            <div className="border-b border-[#E7E0DA] pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="bg-white rounded-3xl border border-[#E7E0DA] p-6 sm:p-10 shadow-2xs space-y-6 animate-fadeIn">
+            <div className="border-b border-[#E7E0DA] pb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
               <div>
-                <div className="flex items-center gap-2.5 mb-1.5">
-                  <span className="text-[10.5px] uppercase tracking-[0.22em] text-[#8E6D87] font-semibold">
-                    Rass by Ridhima • Care Guide
-                  </span>
-                  <div className="w-8 h-[1px] bg-[#A783A2]/40" />
-                </div>
-                <h3 className="font-cormorant font-normal text-[28px] sm:text-[34px] text-[#292624] leading-[1.12]">
-                  A Little Love &amp; Care for Your Jewellery ♡
-                </h3>
-                <p className="text-xs sm:text-[13.5px] text-[#77716F] leading-relaxed font-sans mt-1.5 max-w-xl">
-                  Your jewellery is special, and with a few thoughtful habits, you can preserve its glow for years to come.
-                </p>
+                <span className="text-[10px] uppercase tracking-wider text-[#A783A2] font-semibold block mb-1">Rass by Ridhima</span>
+                <h3 className="font-cormorant font-normal text-[24px] sm:text-[30px] text-[#292624]">A Little Love &amp; Care for Your Jewellery ♡</h3>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-[#7A5875] bg-[#FAF5F9] px-3.5 py-1.5 rounded-full border border-[#A783A2]/25 font-medium shrink-0 self-start sm:self-end">
-                <Sparkles className="w-3 h-3 text-[#A783A2]" />
-                <span>Keep Beautiful for Longer</span>
+              <span className="text-[11px] text-[#8C827A] bg-[#FAF8F5] px-3.5 py-1 rounded-full border border-[#E7E0DA] font-medium">
+                Keep Beautiful for Longer
               </span>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-              {/* Left: 5 Numbered Care Ritual Cards */}
-              <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {[
-                  {
-                    num: '01',
-                    title: 'Dry & Fragrance-Free',
-                    desc: 'Keep away from water, perfumes, hairsprays, and lotions.',
-                    icon: Droplets,
-                    tint: 'bg-[#FAF5F9] border-[#E2D5E5] text-[#8E6D87]',
-                  },
-                  {
-                    num: '02',
-                    title: 'Store Individually',
-                    desc: 'Store each piece separately in a soft jewellery pouch or airtight box to prevent scratches and tangling.',
-                    icon: Package,
-                    tint: 'bg-[#FBF8F2] border-[#EDE4D4] text-[#B49A6C]',
-                  },
-                  {
-                    num: '03',
-                    title: 'Shade & Cool Air',
-                    desc: 'Keep away from direct sunlight, excess moisture, and humid environments.',
-                    icon: Sun,
-                    tint: 'bg-[#FAF5F9] border-[#E2D5E5] text-[#8E6D87]',
-                  },
-                  {
-                    num: '04',
-                    title: 'Gentle Dry Buffing',
-                    desc: 'Clean gently with a soft, dry cloth after every use to maintain natural sheen.',
-                    icon: Sparkles,
-                    tint: 'bg-[#F3F7F1] border-[#D9E4D6] text-[#6E8B62]',
-                  },
-                  {
-                    num: '05',
-                    title: 'Handle With Care',
-                    desc: 'Handle delicate handcrafted pieces, stones, and clasps with love and gentle care.',
-                    icon: Heart,
-                    tint: 'bg-[#FAF5F9] border-[#E2D5E5] text-[#8E6D87]',
-                    spanTwo: true,
-                  },
-                ].map((ritual) => {
-                  const Icon = ritual.icon;
-                  return (
-                    <div
-                      key={ritual.num}
-                      className={`p-5 bg-[#FAF8F5] hover:bg-white rounded-2xl border border-[#E7E0DA] hover:border-[#D5C9BD] transition-all duration-300 flex items-start gap-4 group ${
-                        ritual.spanTwo ? 'sm:col-span-2' : ''
-                      }`}
-                    >
-                      <div className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 ${ritual.tint}`}>
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <h4 className="font-cormorant font-medium text-[19px] text-[#292624] leading-tight">
-                            {ritual.title}
-                          </h4>
-                          <span className="font-mono text-[10px] font-semibold tracking-widest text-[#B0A69E]">
-                            {ritual.num}
-                          </span>
-                        </div>
-                        <p className="text-xs sm:text-[13px] text-[#5C5855] leading-relaxed font-sans">
-                          {ritual.desc}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
+            <p className="text-[14px] sm:text-[15.5px] text-[#5C5855] leading-relaxed font-sans max-w-2xl font-normal">
+              Your jewellery is special, and with a little care, you can keep it beautiful for longer.
+            </p>
+
+            <div className="space-y-3 max-w-2xl">
+              <div className="p-4 bg-[#FAF8F5] rounded-xl border border-[#E7E0DA] flex items-start gap-3">
+                <span className="text-base select-none shrink-0 leading-none mt-0.5">✨</span>
+                <p className="text-xs sm:text-sm text-[#292624] font-medium leading-relaxed">
+                  Keep away from water, perfumes and lotions .
+                </p>
               </div>
 
-              {/* Right: Editorial Reminder & Brand Sign-off Plaque */}
-              <div className="lg:col-span-4 bg-[#FAF5F9] rounded-2xl border border-[#A783A2]/25 p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
-                <div className="absolute -right-6 -bottom-6 pointer-events-none opacity-10 select-none">
-                  <img
-                    src="/elements/Mauve Layered Lotus Emblem.png"
-                    alt=""
-                    className="w-36 h-36 object-contain"
-                  />
-                </div>
+              <div className="p-4 bg-[#FAF8F5] rounded-xl border border-[#E7E0DA] flex items-start gap-3">
+                <span className="text-base select-none shrink-0 leading-none mt-0.5">✨</span>
+                <p className="text-xs sm:text-sm text-[#292624] font-medium leading-relaxed">
+                  Store each piece separately in a jewellery pouch or airtight box to prevent scratches and tangling.
+                </p>
+              </div>
 
-                <div className="flex items-center justify-between text-[#8E6D87] relative z-10">
-                  <span className="text-[10px] uppercase tracking-[0.22em] font-semibold">
-                    A Little Reminder
-                  </span>
-                  <span className="text-[#B49A6C] text-xs">✦</span>
-                </div>
+              <div className="p-4 bg-[#FAF8F5] rounded-xl border border-[#E7E0DA] flex items-start gap-3">
+                <span className="text-base select-none shrink-0 leading-none mt-0.5">✨</span>
+                <p className="text-xs sm:text-sm text-[#292624] font-medium leading-relaxed">
+                  Keep away from direct sunlight, moisture and humidity.
+                </p>
+              </div>
 
-                <blockquote className="my-6 relative z-10">
-                  <p className="font-cormorant text-[21px] sm:text-[23px] text-[#292624] italic leading-[1.45] font-normal">
-                    “Jewellery is made to make you shine. Treat every piece with love, and it will remain a beautiful part of your story.”
-                  </p>
-                </blockquote>
+              <div className="p-4 bg-[#FAF8F5] rounded-xl border border-[#E7E0DA] flex items-start gap-3">
+                <span className="text-base select-none shrink-0 leading-none mt-0.5">✨</span>
+                <p className="text-xs sm:text-sm text-[#292624] font-medium leading-relaxed">
+                  Clean gently with a soft, dry cloth after every use.
+                </p>
+              </div>
 
-                <div className="pt-4 border-t border-[#A783A2]/20 relative z-10 flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[11px] text-[#8C827A] font-sans block">With love,</span>
-                    <span className="font-cormorant text-[18px] text-[#7A5875] font-medium block leading-tight mt-0.5">
-                      Team Rass by Ridhima ♡
-                    </span>
-                  </div>
-                  <span className="text-[10px] uppercase tracking-[0.18em] text-[#8E6D87] font-semibold">
-                    Always Yours
-                  </span>
-                </div>
+              <div className="p-4 bg-[#FAF8F5] rounded-xl border border-[#E7E0DA] flex items-start gap-3">
+                <span className="text-base select-none shrink-0 leading-none mt-0.5">✨</span>
+                <p className="text-xs sm:text-sm text-[#292624] font-medium leading-relaxed">
+                  Handle delicate pieces with love and care.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-6 bg-[#FAF5F9] rounded-2xl border border-[#A783A2]/25 max-w-2xl text-center space-y-2">
+              <p className="font-cormorant text-[17px] sm:text-[19px] text-[#8B5E86] italic leading-relaxed font-normal">
+                “A little reminder: Jewellery is made to make you shine. Treat every piece with love, and it will remain a beautiful part of your story.”
+              </p>
+              <div className="text-xs font-sans text-[#A783A2] font-semibold pt-1">
+                With love,<br />
+                Team Rass by Ridhima ♡
               </div>
             </div>
           </div>

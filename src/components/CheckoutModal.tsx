@@ -882,7 +882,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                               {item.product.name}
                             </span>
                             <span className="text-[10.5px] text-[#8C827A]">
-                              Qty: {item.quantity}{item.selectedSize && item.selectedSize !== 'Standard' && !item.selectedSize.startsWith('Standard Doorway') ? ` • ${item.selectedSize}` : ''} • {item.product.categoryDisplay}
+                              Qty: {item.quantity}{item.selectedSize ? ` • ${item.selectedSize}` : ''} • {item.product.categoryDisplay}
                             </span>
                           </div>
                         </div>

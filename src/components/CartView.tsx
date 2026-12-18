@@ -293,20 +293,14 @@ export const CartView: React.FC<CartViewProps> = ({
                         </button>
                       </div>
 
-                      {(() => {
-                        const activeVars = (item.product.variants || []).filter((v) => v.isActive !== false);
-                        const cleanedSize = String(item.selectedSize || '').trim();
-                        const showVariantPill =
-                          activeVars.length > 1 &&
-                          cleanedSize &&
-                          cleanedSize.toLowerCase() !== 'standard' &&
-                          !cleanedSize.toLowerCase().startsWith('standard doorway');
-                        return showVariantPill ? (
-                          <span className="inline-block text-[10.5px] font-sans text-[#77716F] bg-white border border-[#E7E0DA] px-2 py-0.5 rounded mt-1.5">
-                            {cleanedSize}
-                          </span>
-                        ) : null;
-                      })()}
+                      <p className="text-[11.5px] text-[#8C827A] font-sans mt-0.5">
+                        {item.product.categoryDisplay} {item.product.metal ? `• ${item.product.metal}` : ''}
+                      </p>
+                      {item.selectedSize && (
+                        <span className="inline-block text-[10.5px] font-sans text-[#77716F] bg-white border border-[#E7E0DA] px-2 py-0.5 rounded mt-1.5">
+                          Size: {item.selectedSize}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between pt-3 mt-auto">
