@@ -164,20 +164,20 @@ export const INITIAL_HOME_MEDIA: HomeMediaItem[] = [
     isVisible: true,
     isCustom: false,
   },
-  // Slot 9 (Bottom) → 9. Buy 4 Any for 999 (Minimal Solid Background Text Card in English)
+  // Slot 9 (Bottom) → 9. Joy Bundle (Any 3 Products excl. Toran for ₹2,200)
   {
     id: 'cat-promo-4for999',
-    title: 'BUY 4 ANY FOR 999',
-    subtitle: 'Mix & Match Any 4 Pieces',
+    title: 'JOY BUNDLE',
+    subtitle: 'Any 3 Products for ₹2,200 (Excl. Toran)',
     section: 'category',
-    categoryKey: 'rings',
+    categoryKey: undefined,
     column: 3,
     order: 3,
     heightClass: 'aspect-[1/0.76]',
-    defaultImage: '/images/card_text_buy4.png',
-    cleanImage: '/images/card_text_buy4.png',
-    currentImage: '/images/card_text_buy4.png',
-    altText: 'Buy 4 for 999 promotional text card',
+    defaultImage: '/images/card_bg_buy4.png',
+    cleanImage: '/images/card_bg_buy4.png',
+    currentImage: '/images/card_bg_buy4.png',
+    altText: 'Joy Bundle — Choose any 3 products (excluding Toran) for ₹2,200',
     isVisible: true,
     isCustom: false,
   },
@@ -258,7 +258,7 @@ class HomeMediaService {
                 categoryKey: def.categoryKey,
                 title: isCustom && found.title ? found.title : def.title,
                 subtitle: isCustom && found.subtitle ? found.subtitle : def.subtitle,
-                altText: found.altText || def.altText,
+                altText: def.id === 'cat-promo-4for999' && !isCustom ? def.altText : (found.altText || def.altText),
               };
             }
             return def;
@@ -306,9 +306,10 @@ class HomeMediaService {
                   currentImage: found.currentImage || def.currentImage,
                   cleanImage: isCustom ? undefined : (found.cleanImage ?? def.cleanImage),
                   isVisible: found.isVisible !== undefined ? found.isVisible : def.isVisible,
-                  title: found.title || def.title,
-                  subtitle: found.subtitle !== undefined ? found.subtitle : def.subtitle,
-                  altText: found.altText || def.altText,
+                  categoryKey: def.categoryKey,
+                  title: def.id === 'cat-promo-4for999' && !isCustom ? def.title : (found.title || def.title),
+                  subtitle: def.id === 'cat-promo-4for999' && !isCustom ? def.subtitle : (found.subtitle !== undefined ? found.subtitle : def.subtitle),
+                  altText: def.id === 'cat-promo-4for999' && !isCustom ? def.altText : (found.altText || def.altText),
                 };
               }
               return def;

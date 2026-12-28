@@ -5,7 +5,7 @@ import { ProductCategory } from '../types';
 import { homeMediaService, HomeMediaItem } from '../services/homeMediaService';
 
 interface CategoryGalleryProps {
-  onSelectCategory: (category: ProductCategory) => void;
+  onSelectCategory: (category: ProductCategory | 'all') => void;
 }
 
 interface MasonryRevealSlotProps {
@@ -180,7 +180,7 @@ export const CategoryGallery: React.FC<CategoryGalleryProps> = ({ onSelectCatego
             <MasonryRevealSlot key={item.id} rowIndex={idx}>
               <CategoryCard
                 itemId={item.id}
-                id={(item.categoryKey || 'rings') as ProductCategory}
+                id={item.id === 'cat-promo-4for999' ? 'all' : ((item.categoryKey || 'rings') as ProductCategory)}
                 title={item.title}
                 image={item.currentImage}
                 cleanImage={item.isCustom ? undefined : item.cleanImage}

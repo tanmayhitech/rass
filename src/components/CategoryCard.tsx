@@ -18,14 +18,14 @@ const TaperedWingDivider: React.FC<{ className?: string }> = ({ className = 'w-f
 );
 
 interface CategoryCardProps {
-  id: ProductCategory;
+  id: ProductCategory | 'all';
   itemId?: string;
   title: string;
   subtitle?: string;
   image: string;
   cleanImage?: string;
   heightClass: string;
-  onClick: (category: ProductCategory) => void;
+  onClick: (category: ProductCategory | 'all') => void;
   priority?: boolean;
   isCustom?: boolean;
 }
@@ -57,7 +57,12 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
   // Check if this card is one of the requested minimalist text cards (exact moodboard inspiration)
   const isJhumka = !isCustom && (itemId === 'cat-jhumka' || id === 'jhumka' || title.toUpperCase() === 'JHUMKA');
   const isKadas = !isCustom && (itemId === 'cat-kadas' || id === 'kadas' || title.toUpperCase() === 'KADAS');
-  const isBuy4 = !isCustom && (itemId === 'cat-promo-4for999' || title.toUpperCase().includes('BUY 4'));
+  const isJoyBundle =
+    !isCustom &&
+    (itemId === 'cat-promo-4for999' ||
+      itemId === 'cat-promo-joy-bundle' ||
+      title.toUpperCase().includes('JOY BUNDLE') ||
+      title.toUpperCase().includes('BUY 4'));
   const responsiveHeightClass = MOBILE_COMPACT_HEIGHT_MAP[heightClass] || heightClass;
 
   // Prioritize active live image (including custom replaced photos) with cleanImage fallback
@@ -174,16 +179,21 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
     );
   }
 
-  // --- 3. BUY 4 FOR ₹999 TEXT CARD (Theme Pink #A783A2 with Bespoke Lotus Sparkle Motif in Luminous Sage) ---
-  if (isBuy4) {
+  // --- 3. JOY BUNDLE PROMO CARD (Theme Mauve #A783A2 with Crisp Vector Lotus & Live Editorial Typography) ---
+  if (isJoyBundle) {
     return (
       <div
-        onClick={() => onClick(id)}
+        onClick={() => onClick('all')}
         role="button"
         tabIndex={0}
-        onKeyDown={handleKeyDown}
-        className={`group relative w-full overflow-hidden rounded-[8px] sm:rounded-[14px] cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-500 ease-out ${responsiveHeightClass} focus:outline-none focus:ring-2 focus:ring-[#A783A2] focus:ring-offset-2 flex items-center justify-center select-none bg-[#A783A2] p-1 xs:p-1.5 sm:p-3 ring-1 ring-inset ring-white/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] hover:shadow-[0_12px_28px_-8px_rgba(167,131,162,0.35)] hover-sheen`}
-        aria-label="View Buy 4 for 999 collection"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onClick('all');
+          }
+        }}
+        className={`group relative w-full overflow-hidden rounded-[8px] sm:rounded-[14px] cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-500 ease-out ${responsiveHeightClass} focus:outline-none focus:ring-2 focus:ring-[#A783A2] focus:ring-offset-2 flex items-center justify-center select-none bg-[#A783A2] p-1 sm:p-3 ring-1 ring-inset ring-white/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] hover:shadow-[0_12px_28px_-8px_rgba(167,131,162,0.42)] hover-sheen`}
+        aria-label="Joy Bundle — Choose any 3 products excluding Toran for ₹2,200"
       >
         {/* Luxury Stationery Tactile Background with Soft Center Radiance */}
         <img
@@ -197,30 +207,67 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
         />
 
         {/* Bespoke Royal Passe-Partout Inset Hairline Frame */}
-        <div className="absolute inset-1 xs:inset-1.5 sm:inset-3 border border-white/20 sm:border-white/25 rounded-[5px] sm:rounded-[8px] pointer-events-none z-10 flex flex-col justify-between p-0.5 sm:p-1 transition-all duration-500 group-hover:border-white/40">
-          <div className="hidden sm:flex justify-between items-start text-white/35 text-[6px] sm:text-[7px] leading-none select-none">
+        <div className="absolute inset-1 sm:inset-3 border border-white/20 sm:border-white/25 rounded-[5px] sm:rounded-[8px] pointer-events-none z-10 flex flex-col justify-between p-0.5 sm:p-1 transition-all duration-500 group-hover:border-white/40">
+          <div className="hidden sm:flex justify-between items-start text-white/35 text-[7px] leading-none select-none">
             <span>✦</span>
             <span>✦</span>
           </div>
-          <div className="hidden sm:flex justify-between items-end text-white/35 text-[6px] sm:text-[7px] leading-none select-none">
+          <div className="hidden sm:flex justify-between items-end text-white/35 text-[7px] leading-none select-none">
             <span>✦</span>
             <span>✦</span>
           </div>
         </div>
 
-        {/* Center Dramatic Artwork: Perfectly centered, 100% visible, fully contained to prevent desktop cropping */}
-        <div className="relative z-10 w-full h-full max-h-full flex items-center justify-center p-0.5 xs:p-1 sm:p-2.5 transition-transform duration-500 group-hover:scale-105">
-          <img
-            src={getOptimizedImageUrl('/images/buy4_motif_sage_3x.png')}
-            alt="Buy 4 for ₹999"
-            width={520}
-            height={485}
-            className="max-h-[90%] max-w-[90%] sm:max-h-[84%] sm:max-w-[84%] w-auto h-auto object-contain select-none pointer-events-none drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]"
-            loading={priority ? 'eager' : 'lazy'}
-            {...({ fetchpriority: priority ? 'high' : 'low' } as any)}
-            decoding="async"
-            onError={(e) => handleImageError(e, '/images/buy4_motif_sage_3x.png')}
-          />
+        {/* Center Editorial Artwork: Crisp vector lotus + live typography (zero cropping on mobile or desktop) */}
+        <div className="relative z-10 w-full h-full flex flex-col items-center justify-center text-center px-1.5 sm:px-5 lg:px-6 text-[#F2F6EE] transition-transform duration-500 group-hover:scale-[1.04]">
+          {/* Top Lotus Crest with Tapered Hairline Wings */}
+          <div className="w-[74%] sm:w-[70%] max-w-[220px] flex items-center justify-center gap-1 sm:gap-2 mb-0.5 sm:mb-2 opacity-95">
+            <span className="h-[0.75px] sm:h-[1px] flex-1 bg-gradient-to-l from-[#F2F6EE]/85 to-transparent" aria-hidden="true" />
+            <svg
+              viewBox="0 0 64 28"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-5 h-2.5 sm:w-11 sm:h-5 lg:w-12 lg:h-6 shrink-0 drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
+              aria-hidden="true"
+            >
+              <path d="M32 3 C27 10, 27 19, 32 25 C37 19, 37 10, 32 3 Z" />
+              <path d="M32 25 C23 22, 18 15, 20 8 C26 11, 29 17, 32 25 Z" />
+              <path d="M32 25 C41 22, 46 15, 44 8 C38 11, 35 17, 32 25 Z" />
+              <path d="M32 25 C19 25, 11 21, 9 14 C16 14, 24 18, 32 25 Z" />
+              <path d="M32 25 C45 25, 53 21, 55 14 C48 14, 40 18, 32 25 Z" />
+            </svg>
+            <span className="h-[0.75px] sm:h-[1px] flex-1 bg-gradient-to-r from-[#F2F6EE]/85 to-transparent" aria-hidden="true" />
+          </div>
+
+          {/* Bundle Name */}
+          <span className="font-cinzel font-semibold text-[8.5px] sm:text-[15px] lg:text-[19px] leading-none tracking-[0.1em] sm:tracking-[0.18em] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.14)]">
+            Joy Bundle
+          </span>
+
+          {/* Criteria Eyebrow */}
+          <span className="font-sans font-medium text-[5.5px] sm:text-[9px] lg:text-[10.5px] leading-tight tracking-[0.1em] sm:tracking-[0.2em] uppercase text-[#F2F6EE]/90 mt-0.5 sm:mt-1.5">
+            Any 3 Products For
+          </span>
+
+          {/* Hero Bundle Price */}
+          <span className="font-cormorant font-semibold text-[16px] sm:text-[34px] lg:text-[42px] leading-[0.95] tracking-[0.01em] mt-0.5 sm:mt-1 drop-shadow-[0_1px_2px_rgba(0,0,0,0.14)] tabular-nums">
+            ₹2,200
+          </span>
+
+          {/* Exclusion Note */}
+          <span className="font-cormorant italic text-[6px] sm:text-[10px] lg:text-[11.5px] leading-none tracking-[0.06em] text-[#F2F6EE]/85 mt-0.5 sm:mt-1.5">
+            Excl. Toran
+          </span>
+
+          {/* Bottom Diamond Hairline Divider (Desktop/Tablet for airy mobile framing) */}
+          <div className="hidden sm:flex w-[64%] max-w-[190px] items-center justify-center gap-2 mt-2 lg:mt-2.5 opacity-90" aria-hidden="true">
+            <span className="h-[1px] flex-1 bg-gradient-to-l from-[#F2F6EE]/80 to-transparent" />
+            <span className="text-[9px] lg:text-[10px] leading-none">✦</span>
+            <span className="h-[1px] flex-1 bg-gradient-to-r from-[#F2F6EE]/80 to-transparent" />
+          </div>
         </div>
       </div>
     );
