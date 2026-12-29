@@ -1517,7 +1517,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     window.print();
   };
 
-  const activeNavTitle = activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media' : activeTab === 'ledger' ? 'Order Ledger' : activeTab === 'products' ? `Products & Stock (${products.length})` : activeTab === 'orders' ? `Orders (${orders.length})` : activeTab === 'overview' ? 'Overview' : activeTab === 'coupons' ? 'Coupons' : activeTab.replace('_', ' ');
+  const activeNavTitle = activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media' : activeTab === 'ledger' ? 'Order Ledger' : activeTab === 'products' ? `Products & Stock (${products.length})` : activeTab === 'orders' ? `Orders (${orders.length})` : activeTab.replace('_', ' ');
 
   const adminSideNav = (
     <SideNav
@@ -1725,7 +1725,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               label={realtimeStatus === 'connected' ? 'Live sync connected' : 'Sync status'}
               isPulsing={realtimeStatus !== 'connected'}
             />
-            <span className="inline text-[11px] font-medium" style={{ color: 'var(--color-text-secondary)' }}>
+            <span className="hidden xl:inline text-[11px] font-medium opacity-70">
               {realtimeStatus === 'connected' ? 'Live' : realtimeStatus === 'error' ? 'Reconnect' : 'Syncing'}
             </span>
           </button>
@@ -1875,6 +1875,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    label="Export CSV"
+                    variant="secondary"
+                    size="sm"
+                    icon={<Download className="w-3.5 h-3.5" />}
+                    onClick={() => AnalyticsService.downloadLedgerCSV(orders)}
+                  />
                   <Button
                     label="Add Product"
                     variant="primary"
