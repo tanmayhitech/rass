@@ -1539,7 +1539,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           superheading="BY RIDDHIMA"
           subheading="Atelier Command"
           icon={
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#8E6D87] to-[#C5A880] text-[#0C0B0A] flex items-center justify-center shadow-xs shrink-0">
+            <div
+              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--color-background-inverted)',
+                color: 'var(--color-background-surface)',
+              }}
+            >
               <Sparkles className="w-4 h-4" />
             </div>
           }
@@ -1603,7 +1609,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               variant="ghost"
               size="sm"
               width="100%"
-              icon={<LogOut className="w-3.5 h-3.5 text-rose-400" />}
+              icon={<LogOut className="w-3.5 h-3.5" />}
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 if (window.confirm('Log out of administrative session and return to storefront?')) {
@@ -1743,12 +1749,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       endContent={
         <div className="flex items-center gap-2 shrink-0">
           <Button
-            label="Refresh"
+            label="Refresh live store data"
             variant="secondary"
             size="sm"
+            isIconOnly
             isLoading={isSyncingCloud}
             icon={<RefreshCw className="w-3.5 h-3.5" />}
-            tooltip="Refresh live cloud data"
+            tooltip="Refresh live data"
             onClick={() => refreshAllData(true, true)}
           />
 
@@ -1814,8 +1821,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 label="Log Out"
                 variant="ghost"
                 size="sm"
+                isIconOnly
                 icon={<LogOut className="w-3.5 h-3.5" />}
-                tooltip="Log out of admin session"
+                tooltip="Log out"
                 onClick={() => {
                   if (window.confirm('Log out of administrative session and return to storefront?')) {
                     onLogout();
@@ -1831,10 +1839,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div
-      className={`admin-astryx-root font-sans antialiased ${
-        isDark
-          ? 'admin-theme-dark bg-[#0C0B0A] text-[#EDE8E1] selection:bg-[#8E6D87]/40 selection:text-white'
-          : 'admin-theme-light bg-[#F5F1EA] text-[#181615] selection:bg-[#8E6D87]/20 selection:text-[#181615]'
+      className={`admin-astryx-root antialiased ${
+        isDark ? 'admin-theme-dark' : 'admin-theme-light'
       }`}
     >
       <Theme theme={neutralTheme} mode={adminTheme}>
@@ -1855,7 +1861,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <AppShell
           variant="elevated"
           height="fill"
-          contentPadding={0}
+          contentPadding={5}
           className="admin-astryx-shell"
           mobileNav={{
             isOpen: isMobileMenuOpen,
@@ -1865,8 +1871,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           sideNav={adminSideNav}
           topNav={adminTopNav}
         >
-          {/* Scrollable Content Body (With safe bottom spacing for mobile navigation dock) */}
-          <div className="h-full overflow-y-auto p-3.5 sm:p-5 md:p-6 pb-24 md:pb-6 space-y-5 sm:space-y-6">
+          {/* Main Content Body (AppShell handles internal scrolling) */}
+          <div className="pb-20 md:pb-4 space-y-5">
 
           {/* ----------------------------------------------------------------- */}
           {/* TAB: OVERVIEW — CLEAN STORE OPERATIONS PORTAL */}
@@ -1892,9 +1898,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <Card variant="default" padding={5} elevation="low">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                   <div className="flex items-center gap-3.5">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 ${
-                      isDark ? 'bg-[#1A1918] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
-                    }`}>
+                    <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)', color: 'var(--color-icon-primary)' }}>
                       <LayoutDashboard className="w-4 h-4" />
                     </div>
                     <div className="space-y-0.5">
@@ -1942,9 +1946,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
                         Today&apos;s Sales
                       </Text>
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
-                        isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
-                      }`}>
+                      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)', color: 'var(--color-icon-secondary)' }}>
                         <DollarSign className="w-4 h-4" />
                       </div>
                     </div>
@@ -1965,9 +1967,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
                         Total Sales
                       </Text>
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
-                        isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
-                      }`}>
+                      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)', color: 'var(--color-icon-secondary)' }}>
                         <ShieldCheck className="w-4 h-4" />
                       </div>
                     </div>
@@ -1988,9 +1988,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
                         Total Orders
                       </Text>
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
-                        isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
-                      }`}>
+                      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)', color: 'var(--color-icon-secondary)' }}>
                         <ShoppingCart className="w-4 h-4" />
                       </div>
                     </div>
@@ -2014,9 +2012,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
                         Stock on Hand
                       </Text>
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
-                        isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
-                      }`}>
+                      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)', color: 'var(--color-icon-secondary)' }}>
                         <Package className="w-4 h-4" />
                       </div>
                     </div>
@@ -2100,8 +2096,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <Card variant="default" padding={5} elevation="low" height="100%">
                     <div className="flex flex-col justify-between gap-4 h-full">
                       <div>
-                        <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.06]">
-                          <Heading level={4} className="text-xs uppercase tracking-[0.08em] font-semibold">
+                        <div className="flex items-center justify-between pb-3">
+                          <Heading level={4}>
                             Recent Customer Orders
                           </Heading>
                           <Button
@@ -2120,7 +2116,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </Text>
                           </div>
                         ) : (
-                          <div className={`divide-y text-xs mt-1 ${isDark ? 'divide-white/[0.06]' : 'divide-[#F2ECE5]'}`}>
+                          <div className="divide-y text-xs" style={{ borderColor: 'var(--color-border)' }}>
                             {orders.slice(0, 4).map((o) => {
                               const snapshots = o.itemSnapshots && o.itemSnapshots.length > 0 ? o.itemSnapshots : [];
                               const safeItems = Array.isArray(o.items) ? o.items : [];
@@ -2134,7 +2130,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 o.status === 'Delivered'
                                   ? 'success'
                                   : o.status === 'Shipped'
-                                    ? 'purple'
+                                    ? 'info'
                                     : o.status === 'Cancelled'
                                       ? 'error'
                                       : 'warning';
@@ -2146,14 +2142,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     setActiveTab('orders');
                                     setOrderSearch(o.id);
                                   }}
-                                  className={`py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 rounded-xl transition-all cursor-pointer group ${
-                                    isDark ? 'hover:bg-[#1A1918]' : 'hover:bg-[#FAF8F5]'
-                                  }`}
+                                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 rounded-lg transition-colors cursor-pointer group hover:bg-[var(--color-overlay-hover)]"
                                   title="Click to view full order details in Orders tab"
                                 >
                                   <div className="space-y-0.5 min-w-0">
                                     <div className="flex items-center space-x-2 flex-wrap">
-                                      <span className="font-semibold text-sm group-hover:text-[#C5A880] transition-colors">
+                                      <span className="font-semibold text-sm transition-colors">
                                         {o.customerName}
                                       </span>
                                       <span className="opacity-40">•</span>
@@ -2179,7 +2173,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         )}
                       </div>
 
-                      <div className="pt-3 border-t border-white/[0.06]">
+                      <div className="pt-3 space-y-3"><Divider />
                         <Button
                           label={`Open Full Customer Orders Console (${orders.length} total orders)`}
                           variant="secondary"
@@ -2202,7 +2196,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     return (
                       <Card variant="default" padding={5} elevation="low">
                         <div className="space-y-3.5">
-                          <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+                          <div className="flex items-center justify-between">
                             <Heading level={4} className="text-xs uppercase tracking-[0.08em] font-semibold">
                               Critical Stock Radar
                             </Heading>
@@ -2216,9 +2210,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               }}
                             />
                           </div>
-                          <div className={`p-3 rounded-xl border flex items-center space-x-3 ${
-                            isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
-                          }`}>
+                          <div className="p-3 rounded-lg flex items-center space-x-3" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)' }}>
                             <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-white/[0.08]">
                               <img
                                 src={getOptimizedImageUrl(lowestPiece.cleanImage || lowestPiece.image)}
@@ -2256,9 +2248,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {performance && performance[0] && performance[0].unitsSold > 0 && (
                     <Card variant="default" padding={5} elevation="low">
                       <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+                        <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <TrendingUp className="w-4 h-4 text-[#C5A880] shrink-0" />
+                            <TrendingUp className="w-4 h-4 shrink-0" style={{ color: 'var(--color-icon-secondary)' }} />
                             <Heading level={4} maxLines={1} className="text-xs uppercase tracking-[0.08em] font-semibold">
                               #1 Top Seller
                             </Heading>
@@ -2271,9 +2263,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           />
                         </div>
 
-                        <div className={`p-3 rounded-xl border flex items-center space-x-3.5 ${
-                          isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
-                        }`}>
+                        <div className="p-3 rounded-lg flex items-center space-x-3.5" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)' }}>
                           <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-white/[0.08]">
                             <img
                               src={getOptimizedImageUrl(performance[0].imageUrl)}

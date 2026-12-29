@@ -1,4 +1,8 @@
+@layer reset, base, astryx-base, astryx-theme;
+
+/* __ASTRYX_TW_BASE_START__ */
 @tailwind base;
+/* __ASTRYX_TW_BASE_END__ */
 @tailwind components;
 @tailwind utilities;
 
