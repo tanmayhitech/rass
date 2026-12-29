@@ -1635,7 +1635,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           label="Orders"
           icon={<ShoppingCart className="w-4 h-4" />}
           isSelected={activeTab === 'orders'}
-          endContent={orders.length > 0 ? <Badge variant="info" label={String(orders.length)} /> : undefined}
+          endContent={orders.length > 0 ? <Badge variant="neutral" label={String(orders.length)} /> : undefined}
           onClick={() => {
             setActiveTab('orders');
             setIsMobileMenuOpen(false);
@@ -1647,7 +1647,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           isSelected={activeTab === 'products' || (activeTab as string) === 'inventory'}
           endContent={
             stockValuation.lowStockSKUs > 0 ? (
-              <Badge variant="warning" label={`${stockValuation.lowStockSKUs} low`} />
+              <Badge variant="neutral" label={String(stockValuation.lowStockSKUs)} />
             ) : undefined
           }
           onClick={() => {
@@ -1859,9 +1859,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
 
         <AppShell
-          variant="elevated"
+          variant="section"
           height="fill"
-          contentPadding={5}
+          contentPadding={6}
           className="admin-astryx-shell"
           mobileNav={{
             isOpen: isMobileMenuOpen,
@@ -1894,59 +1894,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             return (
             <div className="space-y-6 font-sans">
 
-              {/* 1. Store Overview Header Card */}
-              <Card variant="default" padding={5} elevation="low">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)', color: 'var(--color-icon-primary)' }}>
-                      <LayoutDashboard className="w-4 h-4" />
-                    </div>
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Heading level={3} className="text-base sm:text-lg font-bold tracking-tight">
-                          Store Overview
-                        </Heading>
-                        <Badge variant="neutral" label={`${products.length} designs`} />
-                        <Badge variant="info" label={`${orders.length} orders`} />
-                      </div>
-                      <Text as="p" display="block" type="supporting" size="sm" color="secondary">
-                        Real-time sales, order dispatch queue, and boutique inventory health
-                      </Text>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Button
-                      label="Export CSV"
-                      variant="secondary"
-                      size="sm"
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() => AnalyticsService.downloadLedgerCSV(orders)}
-                    />
-                    <Button
-                      label="Add Product"
-                      variant="primary"
-                      size="sm"
-                      icon={<Plus className="w-3.5 h-3.5" />}
-                      onClick={() => {
-                        setEditingProductId(null);
-                        setNewProductForm(getInitialProductForm());
-                        setIsNewProductModalOpen(true);
-                      }}
-                    />
-                  </div>
+              {/* 1. Clean Flat Page Header */}
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-1">
+                <div className="space-y-0.5">
+                  <Heading level={1}>
+                    Store Overview
+                  </Heading>
+                  <Text as="p" display="block" type="supporting" size="sm" color="secondary">
+                    {products.length} designs · {orders.length} orders · Live sales and dispatch
+                  </Text>
                 </div>
-              </Card>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    label="Export CSV"
+                    variant="secondary"
+                    size="sm"
+                    icon={<Download className="w-3.5 h-3.5" />}
+                    onClick={() => AnalyticsService.downloadLedgerCSV(orders)}
+                  />
+                  <Button
+                    label="Add Product"
+                    variant="primary"
+                    size="sm"
+                    icon={<Plus className="w-3.5 h-3.5" />}
+                    onClick={() => {
+                      setEditingProductId(null);
+                      setNewProductForm(getInitialProductForm());
+                      setIsNewProductModalOpen(true);
+                    }}
+                  />
+                </div>
+              </div>
 
               {/* 2. Four Astryx KPI Metric Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card variant="default" padding={5} elevation="low">
+                <Card variant="default" padding={5} elevation="none">
                   <div className="flex flex-col justify-between gap-3 h-full">
                     <div className="flex items-center justify-between">
                       <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
                         Today&apos;s Sales
                       </Text>
-                      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)', color: 'var(--color-icon-secondary)' }}>
+                      <div style={{ color: 'var(--color-icon-secondary)' }}>
                         <DollarSign className="w-4 h-4" />
                       </div>
                     </div>
@@ -1961,13 +1950,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </Card>
 
-                <Card variant="default" padding={5} elevation="low">
+                <Card variant="default" padding={5} elevation="none">
                   <div className="flex flex-col justify-between gap-3 h-full">
                     <div className="flex items-center justify-between">
                       <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
                         Total Sales
                       </Text>
-                      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)', color: 'var(--color-icon-secondary)' }}>
+                      <div style={{ color: 'var(--color-icon-secondary)' }}>
                         <ShieldCheck className="w-4 h-4" />
                       </div>
                     </div>
@@ -1982,13 +1971,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </Card>
 
-                <Card variant="default" padding={5} elevation="low">
+                <Card variant="default" padding={5} elevation="none">
                   <div className="flex flex-col justify-between gap-3 h-full">
                     <div className="flex items-center justify-between">
                       <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
                         Total Orders
                       </Text>
-                      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)', color: 'var(--color-icon-secondary)' }}>
+                      <div style={{ color: 'var(--color-icon-secondary)' }}>
                         <ShoppingCart className="w-4 h-4" />
                       </div>
                     </div>
@@ -2006,13 +1995,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </Card>
 
-                <Card variant="default" padding={5} elevation="low">
+                <Card variant="default" padding={5} elevation="none">
                   <div className="flex flex-col justify-between gap-3 h-full">
                     <div className="flex items-center justify-between">
                       <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
                         Stock on Hand
                       </Text>
-                      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-background-muted)', border: '1px solid var(--color-border)', color: 'var(--color-icon-secondary)' }}>
+                      <div style={{ color: 'var(--color-icon-secondary)' }}>
                         <Package className="w-4 h-4" />
                       </div>
                     </div>
@@ -2028,7 +2017,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           Val: ₹{stockValuation.retailValuation.toLocaleString('en-IN')}
                         </Text>
                         {stockValuation.lowStockSKUs > 0 ? (
-                          <Badge variant="error" label={`${stockValuation.lowStockSKUs} low`} />
+                          <Badge variant="warning" label={`${stockValuation.lowStockSKUs} low`} />
                         ) : (
                           <Badge variant="success" label="Healthy" />
                         )}
@@ -2038,30 +2027,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </Card>
               </div>
 
-              {/* 3. Astryx Banner for Fulfillment & Inventory Attention */}
+              {/* 3. Calm Flat Attention Strip */}
               {(overviewAnalytics.processingCount > 0 || stockValuation.lowStockSKUs > 0) && (
-                <Banner
-                  status={stockValuation.lowStockSKUs > 0 ? 'warning' : 'info'}
-                  title="Fulfillment & Stock Attention"
-                  collapsible={false}
-                  description={
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      {overviewAnalytics.processingCount > 0 && (
-                        <Badge
-                          variant="warning"
-                          label={`${overviewAnalytics.processingCount} orders awaiting dispatch`}
-                        />
-                      )}
-                      {stockValuation.lowStockSKUs > 0 && (
-                        <Badge
-                          variant="error"
-                          label={`${stockValuation.lowStockSKUs} pieces below restock threshold`}
-                        />
-                      )}
+                <Card variant="muted" padding={4} elevation="none">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <StatusDot
+                        variant={stockValuation.lowStockSKUs > 0 ? 'warning' : 'accent'}
+                        label="Action required"
+                      />
+                      <Text type="body" size="sm" weight="medium">
+                        {[
+                          overviewAnalytics.processingCount > 0
+                            ? `${overviewAnalytics.processingCount} orders awaiting dispatch`
+                            : null,
+                          stockValuation.lowStockSKUs > 0
+                            ? `${stockValuation.lowStockSKUs} items low on stock`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </Text>
                     </div>
-                  }
-                  endContent={
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       {overviewAnalytics.processingCount > 0 && (
                         <Button
                           label="Pack Orders"
@@ -2075,7 +2063,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       )}
                       {stockValuation.lowStockSKUs > 0 && (
                         <Button
-                          label="Review Low Stock"
+                          label="Review Stock"
                           variant="secondary"
                           size="sm"
                           onClick={() => {
@@ -2085,23 +2073,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         />
                       )}
                     </div>
-                  }
-                />
+                  </div>
+                </Card>
               )}
 
               {/* 4. Two-Column Split: Recent Orders + Stock Radar & #1 Top Seller */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* LEFT COLUMN: Recent Customer Orders */}
                 <div className="lg:col-span-2">
-                  <Card variant="default" padding={5} elevation="low" height="100%">
+                  <Card variant="default" padding={5} elevation="none" height="100%">
                     <div className="flex flex-col justify-between gap-4 h-full">
                       <div>
                         <div className="flex items-center justify-between pb-3">
                           <Heading level={4}>
-                            Recent Customer Orders
+                            Recent Orders
                           </Heading>
                           <Button
-                            label="View All Orders"
+                            label="View all"
                             variant="ghost"
                             size="sm"
                             endContent={<ArrowRight className="w-3.5 h-3.5" />}
@@ -2194,14 +2182,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     const maxRef = Math.max(5, lowestPiece.lowStockThreshold || 3, stockRemaining);
 
                     return (
-                      <Card variant="default" padding={5} elevation="low">
-                        <div className="space-y-3.5">
-                          <div className="flex items-center justify-between">
-                            <Heading level={4} className="text-xs uppercase tracking-[0.08em] font-semibold">
-                              Critical Stock Radar
+                      <Card variant="default" padding={5} elevation="none">
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <Heading level={4}>
+                              Low Stock
                             </Heading>
                             <Button
-                              label="Manage Stock"
+                              label="View all"
                               variant="ghost"
                               size="sm"
                               onClick={() => {
@@ -2246,13 +2234,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   })()}
 
                   {performance && performance[0] && performance[0].unitsSold > 0 && (
-                    <Card variant="default" padding={5} elevation="low">
+                    <Card variant="default" padding={5} elevation="none">
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <TrendingUp className="w-4 h-4 shrink-0" style={{ color: 'var(--color-icon-secondary)' }} />
-                            <Heading level={4} maxLines={1} className="text-xs uppercase tracking-[0.08em] font-semibold">
-                              #1 Top Seller
+                            <Heading level={4} maxLines={1}>
+                              Top Seller
                             </Heading>
                           </div>
                           <Button
@@ -2301,7 +2289,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               
               {/* Top Stock Valuation & Health Summary Bar (Astryx Cards) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs font-sans">
-                <Card variant="default" padding={5} elevation="low">
+                <Card variant="default" padding={5} elevation="none">
                   <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em] block">
                     Total Products
                   </Text>
@@ -2313,7 +2301,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </Text>
                 </Card>
 
-                <Card variant="default" padding={5} elevation="low">
+                <Card variant="default" padding={5} elevation="none">
                   <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em] block">
                     Total Pieces in Stock
                   </Text>
@@ -2325,7 +2313,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </Text>
                 </Card>
 
-                <Card variant="default" padding={5} elevation="low">
+                <Card variant="default" padding={5} elevation="none">
                   <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em] block">
                     Total Stock Value
                   </Text>
@@ -2337,7 +2325,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </Text>
                 </Card>
 
-                <Card variant="default" padding={5} elevation="low">
+                <Card variant="default" padding={5} elevation="none">
                   <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em] block">
                     Low Stock Alerts
                   </Text>
@@ -2365,7 +2353,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Product Filters & Sorting Bar (Astryx Card + TextInput) */}
-              <Card variant="default" padding={4} elevation="low">
+              <Card variant="default" padding={4} elevation="none">
                 <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="w-full sm:w-72">
                     <TextInput
@@ -2443,7 +2431,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </Card>
 
               {/* Products List (Mobile Card View + Desktop Table) */}
-              <Card variant="default" padding={0} elevation="low" className="overflow-hidden">
+              <Card variant="default" padding={0} elevation="none" className="overflow-hidden">
                 {/* Mobile Card View */}
                 <div className={`md:hidden divide-y ${isDark ? 'divide-white/[0.08]' : 'divide-[#F2ECE5]'}`}>
                   {paginatedProducts.length === 0 ? (
@@ -2497,7 +2485,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             >
                               -
                             </button>
-                            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold font-mono ${
+                            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold font-mono whitespace-nowrap ${
                               (p.stockCount ?? 0) === 0
                                 ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40'
                                 : (p.stockCount ?? 0) <= 3
@@ -2664,7 +2652,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 >
                                   -
                                 </button>
-                                <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold font-mono ${
+                                <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold font-mono whitespace-nowrap ${
                                   (p.stockCount ?? 0) === 0
                                     ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40'
                                     : (p.stockCount ?? 0) <= 3
@@ -2802,7 +2790,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {activeTab === 'orders' && (
             <div className="space-y-6">
               {/* Order Controls (Astryx Card + Button + TextInput) */}
-              <Card variant="default" padding={4} elevation="low">
+              <Card variant="default" padding={4} elevation="none">
                 <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center space-x-3 w-full sm:w-auto">
                     <Button
@@ -2852,7 +2840,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </Card>
 
               {/* Orders List (Mobile Card View + Desktop Table) */}
-              <Card variant="default" padding={0} elevation="low" className="overflow-hidden">
+              <Card variant="default" padding={0} elevation="none" className="overflow-hidden">
                 {/* Mobile Order Cards */}
                 <div className={`md:hidden divide-y ${isDark ? 'divide-white/[0.08]' : 'divide-[#F2ECE5]'}`}>
                   {paginatedOrders.length === 0 ? (
@@ -3520,7 +3508,7 @@ Tracking Number: ${o.awbNumber}` : '') +
             <div className="space-y-6">
               
               {/* Header & Controls (Astryx Card + TextInput + SegmentedControl) */}
-              <Card variant="default" padding={4} elevation="low">
+              <Card variant="default" padding={4} elevation="none">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
                     <Heading level={3} className="font-semibold text-sm">Best Sellers</Heading>
@@ -3948,7 +3936,7 @@ Tracking Number: ${o.awbNumber}` : '') +
           {/* ----------------------------------------------------------------- */}
           {activeTab === 'ledger' && (
             <div className="space-y-6">
-              <Card variant="default" padding={0} elevation="low" className="overflow-hidden">
+              <Card variant="default" padding={0} elevation="none" className="overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs min-w-[820px]">
                     <thead className="bg-[#1A1918] text-stone-400 uppercase font-semibold text-[11px] tracking-wider border-b border-white/[0.08]">

@@ -176,7 +176,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
             </header>
 
             <main className="w-full max-w-[420px] mx-auto my-auto py-8">
-              <Card variant="default" padding={6} elevation="med">
+              <Card variant="default" padding={6} elevation="none">
                 <div className="space-y-5">
                   <div className="space-y-2">
                     <div
