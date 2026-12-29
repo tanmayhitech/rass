@@ -124,7 +124,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
                 collections.
               </Heading>
 
-              <Text as="p" size="base" color="secondary" className="leading-relaxed max-w-xl mb-10">
+              <Text as="p" display="block" size="base" color="secondary" className="leading-relaxed max-w-xl mb-10">
                 Centralized back-office workspace built for catalog governance, server-verified Razorpay fulfillment, and GST invoice orchestration.
               </Text>
 
@@ -136,7 +136,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
                     <Heading level={5} className="pt-1 text-white">
                       Curated Inventory
                     </Heading>
-                    <Text as="p" type="supporting" size="sm" color="secondary" className="leading-relaxed">
+                    <Text as="p" display="block" type="supporting" size="sm" color="secondary" className="leading-relaxed">
                       Manage SKUs, pricing, variants, and editorial homepage showcases.
                     </Text>
                   </div>
@@ -148,7 +148,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
                     <Heading level={5} className="pt-1 text-white">
                       Order Fulfillment
                     </Heading>
-                    <Text as="p" type="supporting" size="sm" color="secondary" className="leading-relaxed">
+                    <Text as="p" display="block" type="supporting" size="sm" color="secondary" className="leading-relaxed">
                       Verify Razorpay settlements, track shipments, and issue GST invoices.
                     </Text>
                   </div>
@@ -160,7 +160,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
                     <Heading level={5} className="pt-1 text-white">
                       Audit &amp; Access
                     </Heading>
-                    <Text as="p" type="supporting" size="sm" color="secondary" className="leading-relaxed">
+                    <Text as="p" display="block" type="supporting" size="sm" color="secondary" className="leading-relaxed">
                       Role-protected database controls backed by encrypted Postgres rows.
                     </Text>
                   </div>
@@ -219,10 +219,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
                     </Text>
                   </div>
 
-                  <Text as="p" type="supporting" size="sm" weight="semibold" className="uppercase tracking-[0.2em] text-[#D5B7D0] font-mono mb-2">
+                  <Text as="p" display="block" type="supporting" size="sm" weight="semibold" className="uppercase tracking-[0.2em] text-[#D5B7D0] font-mono mb-2">
                     Administrative Portal
                   </Text>
-                  <Text as="p" type="supporting" size="sm" color="secondary" className="leading-relaxed">
+                  <Text as="p" display="block" type="supporting" size="sm" color="secondary" className="leading-relaxed">
                     Enter administrative credentials to access catalog management, inventory ledger, and order fulfillment.
                   </Text>
                 </div>
@@ -256,7 +256,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
                   />
 
                   <div className="space-y-1.5">
-                    <div className="relative">
+                    <div className="relative admin-passkey-input">
                       <TextInput
                         type={showPassword ? 'text' : 'password'}
                         label="Security Passkey"

@@ -285,3 +285,218 @@
   border-top: 1px solid var(--color-border);
   color: var(--color-text-primary);
 }
+
+/* ----------------------------------------------------------------------------
+ * Unlayered Astryx Component Restorations (Beats Tailwind v3 Preflight)
+ * Tailwind v3 emits unlayered `button { background-color: transparent }` and
+ * `*, ::before, ::after { border-width: 0 }`, which overrides @layer astryx-base
+ * and @layer astryx-theme rules. These scoped rules restore crisp Atelier
+ * fills, borders, radii, and states strictly inside .admin-astryx-root.
+ * ---------------------------------------------------------------------------- */
+.admin-astryx-root p.astryx-text {
+  display: block;
+}
+
+.admin-astryx-root .astryx-button {
+  border-radius: 10px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: transparent;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, filter 150ms ease, transform 100ms ease;
+  cursor: pointer;
+}
+
+.admin-astryx-root .astryx-button:disabled,
+.admin-astryx-root .astryx-button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-astryx-root .astryx-button[data-variant="primary"] {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+.admin-astryx-root .astryx-button[data-variant="primary"]:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.admin-theme-dark .astryx-button[data-variant="primary"] {
+  background-image: linear-gradient(135deg, #D2B892 0%, #B8986C 100%);
+  color: #0C0B0A;
+  border-color: rgba(197, 168, 128, 0.7);
+  box-shadow: 0 4px 14px rgba(197, 168, 128, 0.18);
+}
+
+.admin-theme-light .astryx-button[data-variant="primary"] {
+  background-color: #181615;
+  color: #FAF8F5;
+  border-color: #181615;
+}
+
+.admin-theme-light .astryx-button[data-variant="primary"]:hover:not(:disabled) {
+  background-color: #8E6D87;
+  border-color: #8E6D87;
+  color: #FFFFFF;
+}
+
+.admin-astryx-root .astryx-button[data-variant="secondary"] {
+  background-color: var(--color-background-card);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-control);
+}
+
+.admin-astryx-root .astryx-button[data-variant="secondary"]:hover:not(:disabled) {
+  background-color: var(--color-overlay-hover);
+  border-color: var(--color-border-emphasized);
+}
+
+.admin-theme-dark .astryx-button[data-variant="secondary"] {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #F3EFE9;
+}
+
+.admin-theme-dark .astryx-button[data-variant="secondary"]:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(197, 168, 128, 0.45);
+}
+
+.admin-astryx-root .astryx-button[data-variant="ghost"] {
+  background-color: transparent;
+  color: var(--color-text-primary);
+  border-color: transparent;
+}
+
+.admin-astryx-root .astryx-button[data-variant="ghost"]:hover:not(:disabled) {
+  background-color: var(--color-overlay-hover);
+}
+
+.admin-astryx-root .astryx-button[data-variant="destructive"] {
+  background-color: var(--color-error-muted);
+  color: var(--color-text-error);
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+.admin-astryx-root .astryx-button[data-variant="destructive"]:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.admin-astryx-root .astryx-card[data-variant="default"] {
+  background-color: var(--color-background-card);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+}
+
+.admin-astryx-root .astryx-card[data-variant="muted"] {
+  background-color: var(--color-background-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+
+.admin-astryx-root .astryx-divider[data-orientation="horizontal"],
+.admin-astryx-root .astryx-divider:not([data-orientation="vertical"]) {
+  border-top: 1px solid var(--color-border);
+}
+
+.admin-astryx-root .astryx-badge {
+  border: 1px solid transparent;
+  border-radius: 9999px;
+}
+
+.admin-astryx-root .astryx-badge[data-variant="neutral"] {
+  background-color: var(--color-neutral);
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
+}
+
+.admin-astryx-root .astryx-badge[data-variant="info"] {
+  background-color: var(--color-info-muted);
+  color: var(--color-text-info);
+  border-color: var(--color-border-purple);
+}
+
+.admin-astryx-root .astryx-badge[data-variant="purple"] {
+  background-color: var(--color-background-purple);
+  color: var(--color-text-purple);
+  border-color: var(--color-border-purple);
+}
+
+.admin-astryx-root .astryx-badge[data-variant="success"] {
+  background-color: var(--color-success-muted);
+  color: var(--color-text-success);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.admin-astryx-root .astryx-badge[data-variant="warning"] {
+  background-color: var(--color-warning-muted);
+  color: var(--color-text-warning);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.admin-astryx-root .astryx-badge[data-variant="error"] {
+  background-color: var(--color-error-muted);
+  color: var(--color-text-error);
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+.admin-astryx-root .astryx-banner {
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+
+.admin-astryx-root .astryx-banner[data-status="warning"] {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.admin-astryx-root .astryx-banner[data-status="error"] {
+  border-color: rgba(244, 63, 94, 0.4);
+}
+
+.admin-astryx-root .astryx-banner[data-status="success"] {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.admin-astryx-root .astryx-segmented-control {
+  background-color: var(--color-background-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 2px;
+}
+
+.admin-astryx-root .astryx-segmented-control-item {
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.admin-astryx-root .astryx-segmented-control-item[data-selected="selected"] {
+  background-color: var(--color-background-card);
+  color: var(--color-text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.admin-astryx-root .astryx-side-nav-item[data-selected="selected"] {
+  background-color: var(--color-accent-muted);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.admin-astryx-root .astryx-text-input {
+  background-color: var(--color-background-muted);
+  border: 1px solid var(--color-border-control);
+  border-radius: 10px;
+}
+
+.admin-astryx-root .astryx-text-input:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-muted);
+}
+
+/* Reserve space for the password visibility toggle button on AdminLogin */
+.admin-astryx-root .admin-passkey-input input {
+  padding-right: 2.75rem;
+}

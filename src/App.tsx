@@ -471,6 +471,9 @@ export const App: React.FC = () => {
               setIsAdminAuthenticated(true);
             }}
             onBackToStore={() => {
+              try {
+                window.history.replaceState(null, '', window.location.pathname);
+              } catch {}
               setActivePage('home');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
@@ -478,6 +481,9 @@ export const App: React.FC = () => {
         ) : (
           <AdminErrorBoundary
             onBackToStore={() => {
+              try {
+                window.history.replaceState(null, '', window.location.pathname);
+              } catch {}
               setActivePage('home');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}

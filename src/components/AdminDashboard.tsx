@@ -1905,7 +1905,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <Badge variant="neutral" label={`${products.length} designs`} />
                         <Badge variant="info" label={`${orders.length} orders`} />
                       </div>
-                      <Text as="p" type="supporting" size="sm" color="secondary">
+                      <Text as="p" display="block" type="supporting" size="sm" color="secondary">
                         Real-time sales, order dispatch queue, and boutique inventory health
                       </Text>
                     </div>
@@ -1952,7 +1952,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span className="text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block">
                         ₹{safeMetrics.netSalesToday.toLocaleString('en-IN')}
                       </span>
-                      <Text as="p" type="supporting" size="sm" color="secondary" className="mt-1">
+                      <Text as="p" display="block" type="supporting" size="sm" color="secondary" className="mt-1">
                         Gross sales: ₹{safeMetrics.grossSalesToday.toLocaleString('en-IN')}
                       </Text>
                     </div>
@@ -1975,7 +1975,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span className="text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block">
                         ₹{safeMetrics.paidRevenueTotal.toLocaleString('en-IN')}
                       </span>
-                      <Text as="p" type="supporting" size="sm" color="secondary" className="mt-1">
+                      <Text as="p" display="block" type="supporting" size="sm" color="secondary" className="mt-1">
                         Across all {orders.length} orders
                       </Text>
                     </div>
@@ -2001,7 +2001,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </span>
                         <Text type="supporting" size="sm" color="secondary">orders</Text>
                       </div>
-                      <Text as="p" type="supporting" size="sm" color="secondary" className="mt-1">
+                      <Text as="p" display="block" type="supporting" size="sm" color="secondary" className="mt-1">
                         Avg. order: ₹{safeMetrics.averageOrderValue.toLocaleString('en-IN')}
                       </Text>
                     </div>
@@ -2161,7 +2161,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       <span className="opacity-40">•</span>
                                       <span className="font-mono text-[11px] opacity-65">{o.id}</span>
                                     </div>
-                                    <Text as="p" type="supporting" size="sm" color="secondary" maxLines={1} className="max-w-md">
+                                    <Text as="p" display="block" type="supporting" size="sm" color="secondary" maxLines={1} className="max-w-md">
                                       {pieceCount} piece{pieceCount !== 1 ? 's' : ''} {pieceTitles ? `(${pieceTitles})` : ''} • {o.date}
                                     </Text>
                                   </div>
@@ -2231,7 +2231,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span className="font-semibold text-xs block truncate">
                                 {lowestPiece.name}
                               </span>
-                              <Text as="p" type="supporting" size="sm" color="secondary" maxLines={1}>
+                              <Text as="p" display="block" type="supporting" size="sm" color="secondary" maxLines={1}>
                                 {lowestPiece.categoryDisplay} • ₹{lowestPiece.price.toLocaleString('en-IN')}
                               </Text>
                             </div>
@@ -2286,7 +2286,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className="font-semibold text-xs block truncate">
                               {performance[0].productTitle}
                             </span>
-                            <Text as="p" type="supporting" size="sm" color="secondary" className="capitalize" maxLines={1}>
+                            <Text as="p" display="block" type="supporting" size="sm" color="secondary" className="capitalize" maxLines={1}>
                               {performance[0].category.replace('-', ' ')}
                             </Text>
                             <div className="flex items-center justify-between pt-0.5">
@@ -3208,7 +3208,7 @@ Tracking Number: ${o.awbNumber}` : '') +
                               <Badge variant="neutral" label="Paused" />
                             )}
                           </div>
-                          <Text as="p" type="supporting" size="sm" color="secondary" className="mt-0.5">
+                          <Text as="p" display="block" type="supporting" size="sm" color="secondary" className="mt-0.5">
                             The welcome offer shown to new visitors when they arrive on your site.
                           </Text>
                         </div>
@@ -3534,7 +3534,7 @@ Tracking Number: ${o.awbNumber}` : '') +
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
                     <Heading level={3} className="font-semibold text-sm">Best Sellers</Heading>
-                    <Text as="p" type="supporting" size="sm" color="secondary">
+                    <Text as="p" display="block" type="supporting" size="sm" color="secondary">
                       Product rankings by sales volume and net revenue
                     </Text>
                   </div>
