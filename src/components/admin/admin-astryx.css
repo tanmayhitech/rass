@@ -1,0 +1,287 @@
+/* ============================================================================
+ * Astryx by Meta — Scoped Admin Design System Layer
+ * Loaded ONLY by lazy-loaded AdminDashboard.tsx and AdminLogin.tsx.
+ * Never imported by src/main.tsx or src/index.css so the customer storefront
+ * downloads 0 bytes of Astryx JS/CSS.
+ * Note: @astryxdesign/core/reset.css is intentionally omitted.
+ * ============================================================================ */
+
+@import '@astryxdesign/core/astryx.css';
+@import '@astryxdesign/theme-neutral/theme.css';
+
+/* ----------------------------------------------------------------------------
+ * Atelier Luxury Theme Token Mapping (Dark Obsidian & Warm Ivory)
+ * Scoped strictly to .admin-astryx-root so storefront tokens stay untouched.
+ * ---------------------------------------------------------------------------- */
+.admin-astryx-root,
+.admin-astryx-root [data-astryx-theme="neutral"] {
+  --font-family-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-family-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-family-code: ui-monospace, 'SF Mono', Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --radius-card: 16px;
+}
+
+.admin-theme-dark,
+.admin-theme-dark [data-astryx-theme="neutral"],
+.admin-theme-dark[data-astryx-theme="neutral"] {
+  color-scheme: dark;
+  --adm-canvas: #0C0B0A;
+  --adm-header: rgba(16, 15, 14, 0.95);
+  --adm-card: #141312;
+  --adm-card-sub: #1A1918;
+  --adm-well: #181716;
+  --adm-border: rgba(255, 255, 255, 0.08);
+  --adm-border-subtle: rgba(255, 255, 255, 0.06);
+  --adm-text-primary: #FFFFFF;
+  --adm-text-body: #EDE8E1;
+  --adm-text-secondary: #A39E97;
+  --adm-text-muted: #7C756E;
+
+  /* Astryx semantic tokens — Dark Atelier */
+  --color-background-body: #0C0B0A;
+  --color-background-surface: #121110;
+  --color-background-card: #141312;
+  --color-background-popover: #181716;
+  --color-background-muted: #1A1918;
+  --color-background-inverted: #F5F1EB;
+  --color-accent: #C5A880;
+  --color-accent-muted: rgba(197, 168, 128, 0.14);
+  --color-on-accent: #0C0B0A;
+  --color-text-primary: #F7F4F0;
+  --color-text-secondary: #A8A29E;
+  --color-text-disabled: #5E5953;
+  --color-text-accent: #DFC49C;
+  --color-icon-primary: #F7F4F0;
+  --color-icon-secondary: #A8A29E;
+  --color-icon-accent: #C5A880;
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-emphasized: rgba(255, 255, 255, 0.16);
+  --color-border-control: rgba(255, 255, 255, 0.14);
+  --color-overlay-hover: rgba(255, 255, 255, 0.06);
+  --color-overlay-pressed: rgba(255, 255, 255, 0.12);
+  --color-neutral: rgba(255, 255, 255, 0.08);
+  --color-track: rgba(255, 255, 255, 0.12);
+  --color-success: #34D399;
+  --color-success-muted: rgba(16, 185, 129, 0.16);
+  --color-text-success: #6EE7B7;
+  --color-warning: #F59E0B;
+  --color-warning-muted: rgba(245, 158, 11, 0.14);
+  --color-text-warning: #FCD34D;
+  --color-error: #F43F5E;
+  --color-error-muted: rgba(244, 63, 94, 0.16);
+  --color-text-error: #FDA4AF;
+  --color-info: #A783A2;
+  --color-info-muted: rgba(167, 131, 162, 0.18);
+  --color-text-info: #DEC3DA;
+  --color-background-purple: rgba(167, 131, 162, 0.18);
+  --color-border-purple: rgba(167, 131, 162, 0.42);
+  --color-text-purple: #E5CEE2;
+  --focus-outline-color: #C5A880;
+}
+
+.admin-theme-light,
+.admin-theme-light [data-astryx-theme="neutral"],
+.admin-theme-light[data-astryx-theme="neutral"] {
+  color-scheme: light;
+  --adm-canvas: #F8F6F2;
+  --adm-header: rgba(255, 255, 255, 0.96);
+  --adm-card: #FFFFFF;
+  --adm-card-sub: #FAF8F5;
+  --adm-well: #F3EFE9;
+  --adm-border: #DFD8CE;
+  --adm-border-subtle: #EDE7DF;
+  --adm-text-primary: #141210;
+  --adm-text-body: #1E1B18;
+  --adm-text-secondary: #4B4642;
+  --adm-text-muted: #5C5652;
+
+  /* Astryx semantic tokens — Warm Ivory Atelier */
+  --color-background-body: #F5F1EA;
+  --color-background-surface: #FAF8F5;
+  --color-background-card: #FFFFFF;
+  --color-background-popover: #FFFFFF;
+  --color-background-muted: #F2ECE3;
+  --color-background-inverted: #181615;
+  --color-accent: #181615;
+  --color-accent-muted: rgba(142, 109, 135, 0.12);
+  --color-on-accent: #FAF8F5;
+  --color-text-primary: #181615;
+  --color-text-secondary: #57534E;
+  --color-text-disabled: #A8A29E;
+  --color-text-accent: #7A5474;
+  --color-icon-primary: #181615;
+  --color-icon-secondary: #5C5652;
+  --color-icon-accent: #8E6D87;
+  --color-border: #E5DED4;
+  --color-border-emphasized: #CFC5B7;
+  --color-border-control: #D6CEC3;
+  --color-overlay-hover: rgba(24, 22, 21, 0.05);
+  --color-overlay-pressed: rgba(24, 22, 21, 0.1);
+  --color-neutral: rgba(24, 22, 21, 0.06);
+  --color-track: #E2DBD1;
+  --color-success: #047857;
+  --color-success-muted: #ECFDF5;
+  --color-text-success: #065F46;
+  --color-warning: #B45309;
+  --color-warning-muted: #FFFBEB;
+  --color-text-warning: #92400E;
+  --color-error: #BE123C;
+  --color-error-muted: #FFF1F2;
+  --color-text-error: #9F1239;
+  --color-info: #8E6D87;
+  --color-info-muted: #F7F2F6;
+  --color-text-info: #6B4A65;
+  --color-background-purple: #F5EEF4;
+  --color-border-purple: #DFCBE0;
+  --color-text-purple: #6D4B68;
+  --focus-outline-color: #8E6D87;
+}
+
+/* Keep Astryx AppShell full-height and cleanly clipped on desktop */
+.admin-astryx-shell {
+  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--color-background-body);
+  color: var(--color-text-primary);
+}
+
+/* Subtle luxury typography helper for serif accents inside Astryx cards */
+.admin-astryx-root .font-editorial,
+.admin-astryx-root .font-serif {
+  font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+}
+
+/* Ensure native form elements inside Astryx dark shell inherit crisp styling */
+.admin-theme-dark select option {
+  background-color: #181716;
+  color: #F7F4F0;
+}
+
+.admin-theme-light select option {
+  background-color: #FFFFFF;
+  color: #181615;
+}
+
+/* ----------------------------------------------------------------------------
+ * Full Light-Mode Compatibility Across ALL Admin Tabs, Tables & MODALS
+ * Unlike the previous index.css rules (scoped only to <main>), these cover
+ * the entire .admin-theme-light tree — including dialogs outside <main>,
+ * AdminHomeMediaManager, and form controls.
+ * ---------------------------------------------------------------------------- */
+.admin-theme-light .bg-\[\#141312\] { background-color: #FFFFFF; }
+.admin-theme-light .bg-\[\#181716\] { background-color: #F5F2EC; }
+.admin-theme-light .bg-\[\#1A1918\] { background-color: #FAF8F5; }
+.admin-theme-light .bg-\[\#1A1619\] { background-color: #F7F1F6; }
+.admin-theme-light .bg-\[\#1C1814\] { background-color: #FAF5EB; }
+.admin-theme-light .bg-\[\#1F1D1B\] { background-color: #F3EFE9; }
+.admin-theme-light .bg-\[\#18181B\] { background-color: #181615; }
+.admin-theme-light .bg-\[\#292624\] { background-color: #181615; }
+.admin-theme-light .bg-\[\#2A2229\] { background-color: #F5EEF4; }
+.admin-theme-light .bg-\[\#0C0B0A\] { background-color: #F5F1EA; }
+.admin-theme-light .bg-\[\#12100F\] { background-color: #FAF8F5; }
+.admin-theme-light .bg-\[\#1F1D1B\].text-white { color: #181615; }
+
+.admin-theme-light .hover\:bg-\[\#1A1918\]:hover,
+.admin-theme-light .hover\:bg-\[\#1A1918\]\/60:hover { background-color: #F2ECE5; }
+.admin-theme-light .hover\:bg-\[\#141312\]:hover { background-color: #FAF8F5; }
+.admin-theme-light .hover\:bg-white\/\[0\.08\]:hover,
+.admin-theme-light .hover\:bg-white\/\[0\.06\]:hover { background-color: rgba(24, 22, 21, 0.06); }
+
+/* Keep white-ink buttons inside solid dark accents readable */
+.admin-theme-light .text-white:not(button):not(.bg-\[\#181615\] *):not(.bg-\[\#292624\] *):not(.bg-\[\#18181B\] *):not(.bg-\[\#8F3B30\] *):not(.bg-\[\#3B5432\] *):not(.bg-\[\#8E6D87\] *):not(.bg-rose-500 *):not(.bg-emerald-600 *):not(.printable-invoice *):not(.printable-courier-slip *) {
+  color: #181615;
+}
+.admin-theme-light .bg-\[\#1F1D1B\] .text-white { color: #181615; }
+.admin-theme-light .bg-\[\#292624\].text-white,
+.admin-theme-light .bg-\[\#18181B\].text-white,
+.admin-theme-light .bg-\[\#181615\].text-white,
+.admin-theme-light .bg-\[\#8F3B30\].text-white,
+.admin-theme-light .bg-\[\#3B5432\].text-white,
+.admin-theme-light button.text-white {
+  color: #FFFFFF;
+}
+
+.admin-theme-light .text-stone-100,
+.admin-theme-light .text-stone-200 { color: #141210; }
+.admin-theme-light .text-stone-300 { color: #292524; }
+.admin-theme-light .text-stone-400 { color: #524C47; }
+.admin-theme-light .text-stone-500 { color: #5C5652; }
+.admin-theme-light .text-\[\#78716C\] { color: #524C47; }
+.admin-theme-light .text-\[\#C5A880\] { color: #8A6B3E; }
+.admin-theme-light .text-\[\#C4A5C2\] { color: #7D5878; }
+.admin-theme-light .text-\[\#E0C086\] { color: #9A6F26; }
+.admin-theme-light .hover\:text-white:hover { color: #141210; }
+.admin-theme-light .hover\:text-stone-100:hover,
+.admin-theme-light .hover\:text-stone-200:hover { color: #141210; }
+
+.admin-theme-light .border-white\/\[0\.05\],
+.admin-theme-light .border-white\/\[0\.06\],
+.admin-theme-light .border-white\/\[0\.08\],
+.admin-theme-light .border-white\/\[0\.1\],
+.admin-theme-light .border-white\/\[0\.12\],
+.admin-theme-light .border-\[\#2D2926\] { border-color: #DFD8CE; }
+.admin-theme-light .border-\[\#443542\] { border-color: #DFCBE0; }
+
+.admin-theme-light .divide-white\/\[0\.08\] > :not([hidden]) ~ :not([hidden]),
+.admin-theme-light .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]) { border-color: #EDE7DF; }
+
+.admin-theme-light .text-rose-300 { color: #BE123C; }
+.admin-theme-light .text-amber-300 { color: #B45309; }
+.admin-theme-light .text-emerald-300 { color: #047857; }
+.admin-theme-light .bg-rose-950\/60,
+.admin-theme-light .bg-rose-950\/50,
+.admin-theme-light .bg-rose-950\/40,
+.admin-theme-light .bg-rose-950\/30 { background-color: #FFF1F2; }
+.admin-theme-light .bg-amber-950\/60,
+.admin-theme-light .bg-amber-950\/40 { background-color: #FFFBEB; }
+.admin-theme-light .bg-emerald-950\/60,
+.admin-theme-light .bg-emerald-950\/40 { background-color: #ECFDF5; }
+
+.admin-theme-light .bg-white\/\[0\.03\],
+.admin-theme-light .bg-white\/\[0\.04\],
+.admin-theme-light .bg-white\/\[0\.05\],
+.admin-theme-light .bg-white\/\[0\.06\] {
+  background-color: #F7F4EE;
+}
+
+.admin-theme-light select,
+.admin-theme-light input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.admin-theme-light textarea {
+  color: #181615;
+}
+
+.admin-theme-light input::placeholder,
+.admin-theme-light textarea::placeholder {
+  color: #8A8179;
+}
+
+/* Preserve crisp white paper contrast for printable tax invoices & courier labels */
+.admin-astryx-root .printable-invoice,
+.admin-astryx-root .printable-courier-slip {
+  background-color: #FFFFFF !important;
+  color: #292624 !important;
+}
+
+.admin-astryx-root .printable-invoice .text-white,
+.admin-astryx-root .printable-courier-slip .text-white {
+  color: #FFFFFF !important;
+}
+
+/* Astryx Toast floating placement */
+.admin-astryx-toast {
+  position: fixed;
+  top: 72px;
+  right: 20px;
+  z-index: 60;
+  max-width: min(420px, calc(100vw - 32px));
+}
+
+/* Keep sticky mobile dock elevated above Astryx scroll pane */
+.admin-mobile-dock {
+  background-color: var(--color-background-surface);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+}

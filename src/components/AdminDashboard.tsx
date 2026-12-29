@@ -88,6 +88,23 @@ import { ImageService, ImageOptimizationResult } from '../services/imageService'
 import { WelcomeOfferModal } from './WelcomeOfferModal';
 import { uploadImageToCloud, deleteUploadedImagesFromCloud } from '../services/imageUploadService';
 import confetti from 'canvas-confetti';
+import { Theme } from '@astryxdesign/core/theme';
+import { neutralTheme } from '@astryxdesign/theme-neutral/built';
+import { AppShell } from '@astryxdesign/core/AppShell';
+import { SideNav, SideNavHeading, SideNavSection, SideNavItem } from '@astryxdesign/core/SideNav';
+import { TopNav } from '@astryxdesign/core/TopNav';
+import { Button } from '@astryxdesign/core/Button';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Card } from '@astryxdesign/core/Card';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { Banner } from '@astryxdesign/core/Banner';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Text } from '@astryxdesign/core/Text';
+import { Divider } from '@astryxdesign/core/Divider';
+import './admin/admin-astryx.css';
 
 type AdminNavTab = 
   | 'overview' 
@@ -1500,419 +1517,356 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     window.print();
   };
 
-  return (
-    <div className={`flex h-screen font-sans antialiased overflow-hidden transition-colors duration-200 ${
-      isDark 
-        ? 'admin-theme-dark bg-[#0C0B0A] text-[#EDE8E1] selection:bg-[#8E6D87]/40 selection:text-white' 
-        : 'admin-theme-light bg-[#F8F6F2] text-[#1E1B18] selection:bg-[#8E6D87]/20 selection:text-[#1E1B18]'
-    }`}>
-      
-      {/* Toast Notification */}
-      {notification && (
-        <div className={`fixed top-5 right-5 z-50 px-4 py-3 rounded-lg shadow-subtle border text-xs font-medium flex items-center space-x-2.5 animate-slideDown ${
-          notification.type === 'error'
-            ? (isDark ? 'bg-rose-950/80 border-rose-800/50 text-rose-300' : 'bg-[#FDF2F0] border-[#F8D4CF] text-rose-700')
-            : (isDark ? 'bg-emerald-950/80 border-emerald-800/50 text-emerald-300' : 'bg-[#EEF3EC] border-[#D3E0CE] text-emerald-800')
-        }`}>
-          {notification.type === 'error' ? <AlertTriangle className="w-4 h-4 shrink-0 text-rose-300" /> : <CheckCircle className="w-4 h-4 shrink-0 text-emerald-300" />}
-          <span>{notification.message}</span>
-        </div>
-      )}
+  const activeNavTitle = activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media Manager' : activeTab === 'products' ? `Products & Stock (${products.length})` : activeTab === 'orders' ? `Orders (${orders.length})` : activeTab.replace('_', ' ');
 
-      {/* ===================================================================== */}
-      {/* 1A. MOBILE DRAWER BACKDROP & OFF-CANVAS SLIDE-OVER */}
-      {/* ===================================================================== */}
-      {isMobileMenuOpen && (
-        <div 
-          onClick={() => setIsMobileMenuOpen(false)}
-          className="fixed inset-0 bg-black/80 z-50 md:hidden backdrop-blur-xs transition-opacity duration-200"
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Mobile Off-Canvas Drawer */}
-      <div className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#1F1D1B] text-[#E7E0DA] flex flex-col justify-between transform transition-transform duration-250 ease-in-out md:hidden shadow-2xl border-r border-[#2D2926] ${
-        isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-      }`}>
-        <div>
-          {/* Mobile Drawer Header */}
-          <div className="h-14 px-4 border-b border-[#2D2926] flex items-center justify-between">
-            <div className="flex items-center space-x-2 py-1">
-              <img
-                src={getOptimizedImageUrl('/images/Rass by Ridhima Wordmark.png')}
-                alt="Rass by Riddhima"
-                className="h-6 w-auto object-contain brightness-0 invert opacity-95 select-none"
-                loading="eager"
-                {...({ fetchpriority: "high" } as any)}
-                decoding="async"
-              />
+  const adminSideNav = (
+    <SideNav
+      collapsible={{
+        isCollapsed: isSidebarCollapsed,
+        onCollapsedChange: setIsSidebarCollapsed,
+        hasButton: true,
+        buttonLabel: isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
+      }}
+      resizable={{
+        defaultWidth: 256,
+        minWidth: 210,
+        maxWidth: 320,
+        autoSaveId: 'rass-admin-sidenav',
+      }}
+      header={
+        <SideNavHeading
+          heading="Rass Admin"
+          superheading="BY RIDDHIMA"
+          subheading="Atelier Command"
+          icon={
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#8E6D87] to-[#C5A880] text-[#0C0B0A] flex items-center justify-center shadow-xs shrink-0">
+              <Sparkles className="w-4 h-4" />
             </div>
-            <button
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="p-1.5 rounded-md text-stone-500 hover:text-[#FAF8F5] hover:bg-[#2B2724] transition-colors cursor-pointer"
-              aria-label="Close menu"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Navigation Items in Drawer */}
-          <nav className="p-3 space-y-1.5 text-xs">
-            {[
-              { id: 'overview', label: 'Overview', icon: DollarSign },
-              { id: 'orders', label: 'Orders', icon: ShoppingCart, badge: orders.length > 0 ? `${orders.length}` : undefined },
-              { id: 'products', label: 'Products & Stock', icon: Package, badge: stockValuation.lowStockSKUs > 0 ? `${stockValuation.lowStockSKUs} low` : undefined },
-              { id: 'performance', label: 'Best Sellers', icon: TrendingUp },
-              { id: 'coupons', label: 'Coupons', icon: Tag },
-              { id: 'ledger', label: 'Order Ledger', icon: FileSpreadsheet },
-              { id: 'home_media', label: 'Home Media', icon: ImageIcon },
-            ].map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id as AdminNavTab);
-                    setIsMobileMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[#2B2724] text-[#FAF8F5] font-semibold border-l-2 border-[#B49A6C]'
-                      : 'text-stone-500 hover:bg-[#272320] hover:text-[#FAF8F5]'
-                  }`}
-                >
-                  <div className="flex items-center space-x-3">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-[#C5A880]' : 'text-stone-400'}`} />
-                    <span className="text-xs">{item.label}</span>
-                  </div>
-                  {item.badge && (
-                    <span className="px-2 py-0.5 text-[10px] rounded bg-[#2D2825] text-[#D8CFBC] border border-[#3D3733] font-medium">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Drawer Footer */}
-        <div className="p-3 border-t border-[#2D2926] space-y-2">
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
+          }
+        />
+      }
+      footer={
+        <div className="space-y-2 p-1">
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button
+              label="CSV"
+              variant="secondary"
+              size="sm"
+              width="100%"
+              tooltip="Export order ledger CSV"
+              icon={<Download className="w-3.5 h-3.5" />}
               onClick={() => {
                 AnalyticsService.downloadLedgerCSV(orders);
                 setIsMobileMenuOpen(false);
               }}
-              className="flex items-center justify-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#272320] hover:bg-[#2B2724] text-[#E7E0DA] text-[11px] font-medium transition-colors cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5 text-[#C5A880]" />
-              <span>Export CSV</span>
-            </button>
-            <button
-              type="button"
+            />
+            <Button
+              label="DB"
+              variant="secondary"
+              size="sm"
+              width="100%"
+              tooltip="Database diagnostics & live sync"
+              icon={
+                <StatusDot
+                  variant={
+                    realtimeStatus === 'connected'
+                      ? 'success'
+                      : realtimeStatus === 'error'
+                        ? 'warning'
+                        : 'neutral'
+                  }
+                  label="Database connection status"
+                  isPulsing={realtimeStatus !== 'connected'}
+                />
+              }
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 setIsDiagnosticsOpen(true);
               }}
-              className="flex items-center justify-center space-x-1.5 px-2.5 py-2 rounded-lg bg-[#272320] hover:bg-[#2B2724] text-[#E7E0DA] text-[11px] font-medium transition-colors cursor-pointer"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>DB Status</span>
-            </button>
+            />
           </div>
-
-          <button
+          <Divider />
+          <Button
+            label="Back to Store"
+            variant="ghost"
+            size="sm"
+            width="100%"
+            icon={<ArrowLeft className="w-3.5 h-3.5" />}
             onClick={() => {
               setIsMobileMenuOpen(false);
               onBackToStore();
             }}
-            className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-[#C2BCB6] hover:text-[#FAF8F5] hover:bg-[#2B2724] text-xs font-medium transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" />
-            <span>Back to Storefront</span>
-          </button>
-
+          />
           {onLogout && (
-            <button
+            <Button
+              label="Log Out"
+              variant="ghost"
+              size="sm"
+              width="100%"
+              icon={<LogOut className="w-3.5 h-3.5 text-rose-400" />}
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 if (window.confirm('Log out of administrative session and return to storefront?')) {
                   onLogout();
                 }
               }}
-              className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-rose-300 hover:text-rose-200 hover:bg-rose-950/40 text-xs font-medium transition-colors cursor-pointer"
-            >
-              <LogOut className="w-4 h-4 shrink-0" />
-              <span>Log Out</span>
-            </button>
+            />
           )}
         </div>
-      </div>
+      }
+    >
+      <SideNavSection title="Operations">
+        <SideNavItem
+          label="Overview"
+          icon={<LayoutDashboard className="w-4 h-4" />}
+          isSelected={activeTab === 'overview'}
+          onClick={() => {
+            setActiveTab('overview');
+            setIsMobileMenuOpen(false);
+          }}
+        />
+        <SideNavItem
+          label="Orders"
+          icon={<ShoppingCart className="w-4 h-4" />}
+          isSelected={activeTab === 'orders'}
+          endContent={orders.length > 0 ? <Badge variant="info" label={String(orders.length)} /> : undefined}
+          onClick={() => {
+            setActiveTab('orders');
+            setIsMobileMenuOpen(false);
+          }}
+        />
+        <SideNavItem
+          label="Products & Stock"
+          icon={<Package className="w-4 h-4" />}
+          isSelected={activeTab === 'products' || (activeTab as string) === 'inventory'}
+          endContent={
+            stockValuation.lowStockSKUs > 0 ? (
+              <Badge variant="warning" label={`${stockValuation.lowStockSKUs} low`} />
+            ) : undefined
+          }
+          onClick={() => {
+            setActiveTab('products');
+            setIsMobileMenuOpen(false);
+          }}
+        />
+      </SideNavSection>
 
-      {/* ===================================================================== */}
-      {/* 1B. DESKTOP MINIMAL STORE SIDEBAR */}
-      {/* ===================================================================== */}
-      <aside className={`hidden md:flex bg-[#1F1D1B] text-[#E7E0DA] flex-col justify-between shrink-0 transition-all duration-200 z-30 select-none border-r border-[#2D2926] ${
-        isSidebarCollapsed ? 'w-16' : 'w-60'
-      }`}>
-        <div>
-          {/* Brand & Portal Header */}
-          <div className="h-14 px-4 border-b border-[#2D2926] flex items-center justify-between">
-            {!isSidebarCollapsed ? (
-              <div className="flex items-center space-x-2 py-1">
-                <img
-                  src={getOptimizedImageUrl('/images/Rass by Ridhima Wordmark.png')}
-                  alt="Rass by Riddhima"
-                  className="h-6 w-auto object-contain brightness-0 invert opacity-95 select-none"
-                  loading="eager"
-                  {...({ fetchpriority: "high" } as any)}
-                  decoding="async"
-                />
-              </div>
-            ) : (
-              <div className="w-full flex justify-center py-1">
-                <Sparkles className="w-4 h-4 text-[#C5A880]" />
-              </div>
-            )}
-            <button
-              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              className="p-1 rounded text-stone-500 hover:text-[#FAF8F5] transition-colors cursor-pointer"
-              title="Toggle sidebar"
-            >
-              <Sliders className="w-3.5 h-3.5" />
-            </button>
-          </div>
+      <SideNavSection title="Growth & Finance">
+        <SideNavItem
+          label="Best Sellers"
+          icon={<TrendingUp className="w-4 h-4" />}
+          isSelected={activeTab === 'performance'}
+          onClick={() => {
+            setActiveTab('performance');
+            setIsMobileMenuOpen(false);
+          }}
+        />
+        <SideNavItem
+          label="Coupons"
+          icon={<Tag className="w-4 h-4" />}
+          isSelected={activeTab === 'coupons'}
+          onClick={() => {
+            setActiveTab('coupons');
+            setIsMobileMenuOpen(false);
+          }}
+        />
+        <SideNavItem
+          label="Order Ledger"
+          icon={<FileSpreadsheet className="w-4 h-4" />}
+          isSelected={activeTab === 'ledger'}
+          onClick={() => {
+            setActiveTab('ledger');
+            setIsMobileMenuOpen(false);
+          }}
+        />
+      </SideNavSection>
 
-          {/* Navigation Items */}
-          <nav className="p-2 space-y-1 text-xs">
-            {[
-              { id: 'overview', label: 'Overview', icon: DollarSign },
-              { id: 'orders', label: 'Orders', icon: ShoppingCart, badge: orders.length > 0 ? `${orders.length}` : undefined },
-              { id: 'products', label: 'Products & Stock', icon: Package, badge: stockValuation.lowStockSKUs > 0 ? `${stockValuation.lowStockSKUs} low` : undefined },
-              { id: 'performance', label: 'Best Sellers', icon: TrendingUp },
-              { id: 'coupons', label: 'Coupons', icon: Tag },
-              { id: 'ledger', label: 'Order Ledger', icon: FileSpreadsheet },
-              { id: 'home_media', label: 'Home Media', icon: ImageIcon },
-            ].map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id as AdminNavTab)}
-                  className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-md transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[#2B2724] text-[#FAF8F5] font-medium border-l-2 border-[#B49A6C]'
-                      : 'text-stone-500 hover:bg-[#272320] hover:text-[#FAF8F5]'
-                  }`}
-                  title={item.label}
-                >
-                  <div className="flex items-center space-x-2.5">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-[#C5A880]' : 'text-stone-400'}`} />
-                    {!isSidebarCollapsed && <span>{item.label}</span>}
-                  </div>
-                  {!isSidebarCollapsed && item.badge && (
-                    <span className="px-1.5 py-0.5 text-[10px] rounded bg-[#2D2825] text-[#D8CFBC] border border-[#3D3733] font-medium">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+      <SideNavSection title="Storefront">
+        <SideNavItem
+          label="Home Media"
+          icon={<ImageIcon className="w-4 h-4" />}
+          isSelected={activeTab === 'home_media'}
+          onClick={() => {
+            setActiveTab('home_media');
+            setIsMobileMenuOpen(false);
+          }}
+        />
+      </SideNavSection>
+    </SideNav>
+  );
 
-        {/* Sidebar Footer */}
-        <div className="p-2.5 border-t border-[#2D2926]">
+  const adminTopNav = (
+    <TopNav
+      label="Admin Navigation"
+      heading={
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Heading level={2} maxLines={1} className="text-base sm:text-lg font-semibold capitalize tracking-tight">
+            {activeNavTitle}
+          </Heading>
           <button
-            onClick={onBackToStore}
-            className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-1' : 'space-x-2 px-3'} py-1.5 rounded-md text-[#C2BCB6] hover:text-[#FAF8F5] hover:bg-[#2B2724] text-xs transition-colors cursor-pointer`}
+            type="button"
+            onClick={() => {
+              if (realtimeStatus === 'error') {
+                reconnectRealtime();
+                refreshAllData(true, true);
+              } else {
+                setIsDiagnosticsOpen(true);
+              }
+            }}
+            title={
+              realtimeStatus === 'connected'
+                ? 'Live & DB Online — Click for Diagnostics'
+                : realtimeStatus === 'error'
+                  ? 'Realtime disconnected — Click to reconnect'
+                  : 'Connecting to live sync...'
+            }
+            aria-label="Live sync status"
+            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-            {!isSidebarCollapsed && <span>Back to Store</span>}
+            <StatusDot
+              variant={
+                realtimeStatus === 'connected'
+                  ? 'success'
+                  : realtimeStatus === 'error'
+                    ? 'warning'
+                    : 'neutral'
+              }
+              label={realtimeStatus === 'connected' ? 'Live sync connected' : 'Sync status'}
+              isPulsing={realtimeStatus !== 'connected'}
+            />
+            <span className="hidden xl:inline text-[11px] font-medium opacity-70">
+              {realtimeStatus === 'connected' ? 'Live' : realtimeStatus === 'error' ? 'Reconnect' : 'Syncing'}
+            </span>
           </button>
         </div>
-      </aside>
+      }
+      endContent={
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            label="Refresh"
+            variant="secondary"
+            size="sm"
+            isLoading={isSyncingCloud}
+            icon={<RefreshCw className="w-3.5 h-3.5" />}
+            tooltip="Refresh live cloud data"
+            onClick={() => refreshAllData(true, true)}
+          />
 
-      {/* ===================================================================== */}
-      {/* 2. MAIN ADMIN CONTENT CONTAINER */}
-      {/* ===================================================================== */}
-      <div className="flex-1 flex flex-col overflow-hidden relative">
-        
-        {/* Minimal Clean Top Toolbar */}
-        <header className={`h-16 px-4 sm:px-6 flex items-center justify-between shrink-0 z-20 backdrop-blur-md border-b transition-colors duration-200 ${
-          isDark ? 'bg-[#100F0E]/95 border-white/[0.08]' : 'bg-white/95 border-[#E8E2D9]'
-        }`}>
-          <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1 mr-2">
-            {/* Mobile Hamburger Toggle */}
-            <button
-              onClick={() => setIsMobileMenuOpen(true)}
-              className={`md:hidden p-2 -ml-1.5 rounded-xl cursor-pointer transition-colors shrink-0 ${
-                isDark ? 'text-stone-100 hover:bg-white/[0.06]' : 'text-[#181615] hover:bg-[#F5F2EC]'
-              }`}
-              aria-label="Open navigation menu"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
+          <SegmentedControl
+            label="Admin color theme"
+            size="sm"
+            value={adminTheme}
+            onChange={(val) => {
+              if (val !== adminTheme) toggleAdminTheme();
+            }}
+          >
+            <SegmentedControlItem
+              value="light"
+              label="Light mode"
+              isLabelHidden
+              icon={<Sun className="w-3.5 h-3.5" />}
+            />
+            <SegmentedControlItem
+              value="dark"
+              label="Dark mode"
+              isLabelHidden
+              icon={<Moon className="w-3.5 h-3.5" />}
+            />
+          </SegmentedControl>
 
-            <div className="flex items-center space-x-2.5 min-w-0">
-              <h2 className={`text-base sm:text-lg font-sans font-semibold capitalize tracking-tight truncate ${
-                isDark ? 'text-white' : 'text-[#141210]'
-              }`}>
-                {activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media Manager' : activeTab === 'products' ? `Products & Stock (${products.length})` : activeTab === 'orders' ? `Orders (${orders.length})` : activeTab.replace('_', ' ')}
-              </h2>
-              <button
-                type="button"
-                onClick={() => {
-                  if (realtimeStatus === 'error') {
-                    reconnectRealtime();
-                    refreshAllData(true, true);
-                  } else {
-                    setIsDiagnosticsOpen(true);
-                  }
-                }}
-                title={
-                  realtimeStatus === 'connected'
-                    ? 'Live & DB Online — Click for Diagnostics'
-                    : realtimeStatus === 'error'
-                      ? 'Realtime disconnected — Click to reconnect'
-                      : 'Connecting to live sync...'
-                }
-                aria-label="Live sync status"
-                className="p-1 rounded-full hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
-              >
-                <span
-                  className={`block w-2 h-2 rounded-full ${
-                    realtimeStatus === 'connected'
-                      ? 'bg-emerald-500'
-                      : realtimeStatus === 'error'
-                        ? 'bg-amber-500 animate-pulse'
-                        : 'bg-stone-400 animate-pulse'
-                  }`}
-                />
-              </button>
-            </div>
-          </div>
+          {activeTab === 'overview' && (
+            <Button
+              label="Create Order"
+              variant="primary"
+              size="sm"
+              icon={<Plus className="w-3.5 h-3.5" />}
+              onClick={handleOpenManualOrderModal}
+            />
+          )}
 
-          <div className="flex items-center space-x-2 shrink-0">
-            {/* Live Refresh Button (fixed width label so navbar never jumps) */}
-            <button
-              type="button"
-              onClick={() => refreshAllData(true, true)}
-              className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-2xs active:scale-95 ${
-                isDark
-                  ? 'border-white/[0.1] bg-white/[0.06] hover:bg-white/[0.12] text-stone-200'
-                  : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
-              }`}
-              title="Refresh live cloud data"
-              aria-label="Refresh live store data"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncingCloud ? 'animate-spin text-[#C5A880]' : isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'}`} />
-              <span className="hidden sm:inline font-sans">Refresh</span>
-            </button>
+          {activeTab === 'products' && (
+            <Button
+              label="Add Product"
+              variant="primary"
+              size="sm"
+              icon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setEditingProductId(null);
+                setNewProductForm(getInitialProductForm());
+                setIsNewProductModalOpen(true);
+              }}
+            />
+          )}
 
-            {/* Light / Dark Mode Toggle */}
-            <button
-              type="button"
-              onClick={toggleAdminTheme}
-              className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-2xs ${
-                isDark
-                  ? 'border-white/[0.1] bg-white/[0.06] hover:bg-white/[0.12] text-stone-200'
-                  : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#1E1B18]'
-              }`}
-              title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              aria-label="Toggle admin color theme"
-            >
-              {isDark ? (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
-                  <span className="hidden md:inline">Light Mode</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-3.5 h-3.5 text-[#8E6D87] shrink-0" />
-                  <span className="hidden md:inline">Dark Mode</span>
-                </>
-              )}
-            </button>
+          {activeTab === 'coupons' && (
+            <Button
+              label="Create Coupon"
+              variant="primary"
+              size="sm"
+              icon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => setIsNewCouponModalOpen(true)}
+            />
+          )}
 
-            {activeTab === 'overview' && (
-              <button
-                onClick={handleOpenManualOrderModal}
-                className={`inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-sm ${
-                  isDark
-                    ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
-                    : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
-                }`}
-              >
-                <Plus className={`w-3.5 h-3.5 stroke-[2.5] shrink-0 ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
-                <span className="hidden sm:inline">Create Order</span>
-                <span className="sm:hidden text-xs">Order</span>
-              </button>
-            )}
-
-            {activeTab === 'products' && (
-              <button
-                onClick={() => {
-                  setEditingProductId(null);
-                  setNewProductForm(getInitialProductForm());
-                  setIsNewProductModalOpen(true);
-                }}
-                className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-sm ${
-                  isDark
-                    ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
-                    : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
-                }`}
-              >
-                <Plus className={`w-3.5 h-3.5 stroke-[2.5] shrink-0 ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
-                <span className="hidden sm:inline">Add Product</span>
-                <span className="sm:hidden text-xs">Add</span>
-              </button>
-            )}
-
-            {activeTab === 'coupons' && (
-              <button
-                onClick={() => setIsNewCouponModalOpen(true)}
-                className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-sm ${
-                  isDark
-                    ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
-                    : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
-                }`}
-              >
-                <Plus className={`w-3.5 h-3.5 stroke-[2.5] shrink-0 ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
-                <span className="hidden sm:inline">Create Coupon</span>
-                <span className="sm:hidden text-xs">New</span>
-              </button>
-            )}
-
-            {/* Log Out Button (Desktop/Tablet; on Mobile available in Drawer) */}
-            {onLogout && (
-              <button
+          {onLogout && (
+            <span className="hidden sm:inline-flex">
+              <Button
+                label="Log Out"
+                variant="ghost"
+                size="sm"
+                icon={<LogOut className="w-3.5 h-3.5" />}
+                tooltip="Log out of admin session"
                 onClick={() => {
                   if (window.confirm('Log out of administrative session and return to storefront?')) {
                     onLogout();
                   }
                 }}
-                className={`hidden sm:inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors shadow-2xs ${
-                  isDark
-                    ? 'border-white/[0.1] bg-white/[0.05] hover:bg-rose-950/50 hover:border-rose-800/50 text-stone-300 hover:text-rose-300'
-                    : 'border-[#E8E2D9] bg-white hover:bg-rose-50 hover:border-rose-200 text-[#44403C] hover:text-rose-700'
-                }`}
-                title="Log Out"
-                aria-label="Log Out"
-              >
-                <LogOut className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden lg:inline">Log Out</span>
-              </button>
-            )}
-          </div>
-        </header>
+              />
+            </span>
+          )}
+        </div>
+      }
+    />
+  );
 
-        {/* Scrollable Content Body (With safe bottom spacing for mobile navigation dock) */}
-        <main className="flex-1 overflow-y-auto p-3.5 sm:p-5 md:p-6 pb-24 md:pb-6 space-y-5 sm:space-y-6">
+  return (
+    <div
+      className={`admin-astryx-root font-sans antialiased ${
+        isDark
+          ? 'admin-theme-dark bg-[#0C0B0A] text-[#EDE8E1] selection:bg-[#8E6D87]/40 selection:text-white'
+          : 'admin-theme-light bg-[#F5F1EA] text-[#181615] selection:bg-[#8E6D87]/20 selection:text-[#181615]'
+      }`}
+    >
+      <Theme theme={neutralTheme} mode={adminTheme}>
+        {/* Floating Astryx Banner Toast */}
+        {notification && (
+          <div className="admin-astryx-toast animate-slideDown">
+            <Banner
+              status={notification.type === 'error' ? 'error' : 'success'}
+              title={notification.message}
+              elevation="med"
+              isDismissable
+              onDismiss={() => setNotification(null)}
+              role={notification.type === 'error' ? 'alert' : undefined}
+            />
+          </div>
+        )}
+
+        <AppShell
+          variant="elevated"
+          height="fill"
+          contentPadding={0}
+          className="admin-astryx-shell"
+          mobileNav={{
+            isOpen: isMobileMenuOpen,
+            onOpenChange: setIsMobileMenuOpen,
+            breakpoint: 'md',
+          }}
+          sideNav={adminSideNav}
+          topNav={adminTopNav}
+        >
+          {/* Scrollable Content Body (With safe bottom spacing for mobile navigation dock) */}
+          <div className="h-full overflow-y-auto p-3.5 sm:p-5 md:p-6 pb-24 md:pb-6 space-y-5 sm:space-y-6">
 
           {/* ----------------------------------------------------------------- */}
           {/* TAB: OVERVIEW — CLEAN STORE OPERATIONS PORTAL */}
@@ -1934,477 +1888,419 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             return (
             <div className="space-y-6 font-sans">
 
-              {/* 1. Store Overview Card */}
-              <div className={`rounded-2xl border shadow-2xs p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-colors ${
-                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-              }`}>
-                <div className="flex items-center space-x-3">
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center border shrink-0 ${
-                    isDark ? 'bg-[#1A1918] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
-                  }`}>
-                    <LayoutDashboard className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h2 className={`text-base sm:text-lg font-sans font-bold tracking-tight whitespace-nowrap ${
-                      isDark ? 'text-white' : 'text-[#141210]'
+              {/* 1. Store Overview Header Card */}
+              <Card variant="default" padding={5} elevation="low">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                  <div className="flex items-center gap-3.5">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 ${
+                      isDark ? 'bg-[#1A1918] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
                     }`}>
-                      Store Overview
-                    </h2>
-                    <span className={`text-xs font-medium ${isDark ? 'text-stone-400' : 'text-[#5C5652]'}`}>
-                      {products.length} designs • {orders.length} orders
-                    </span>
+                      <LayoutDashboard className="w-4 h-4" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Heading level={3} className="text-base sm:text-lg font-bold tracking-tight">
+                          Store Overview
+                        </Heading>
+                        <Badge variant="neutral" label={`${products.length} designs`} />
+                        <Badge variant="info" label={`${orders.length} orders`} />
+                      </div>
+                      <Text as="p" type="supporting" size="sm" color="secondary">
+                        Real-time sales, order dispatch queue, and boutique inventory health
+                      </Text>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      label="Export CSV"
+                      variant="secondary"
+                      size="sm"
+                      icon={<Download className="w-3.5 h-3.5" />}
+                      onClick={() => AnalyticsService.downloadLedgerCSV(orders)}
+                    />
+                    <Button
+                      label="Add Product"
+                      variant="primary"
+                      size="sm"
+                      icon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={() => {
+                        setEditingProductId(null);
+                        setNewProductForm(getInitialProductForm());
+                        setIsNewProductModalOpen(true);
+                      }}
+                    />
                   </div>
                 </div>
+              </Card>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingProductId(null);
-                      setNewProductForm(getInitialProductForm());
-                      setIsNewProductModalOpen(true);
-                    }}
-                    className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shadow-xs active:scale-95 flex items-center space-x-1.5 ${
-                      isDark
-                        ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110 font-bold'
-                        : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
-                    }`}
-                  >
-                    <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
-                    <span>Add Product</span>
-                  </button>
-                </div>
+              {/* 2. Four Astryx KPI Metric Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Card variant="default" padding={5} elevation="low">
+                  <div className="flex flex-col justify-between gap-3 h-full">
+                    <div className="flex items-center justify-between">
+                      <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
+                        Today&apos;s Sales
+                      </Text>
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
+                        isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                      }`}>
+                        <DollarSign className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block">
+                        ₹{safeMetrics.netSalesToday.toLocaleString('en-IN')}
+                      </span>
+                      <Text as="p" type="supporting" size="sm" color="secondary" className="mt-1">
+                        Gross sales: ₹{safeMetrics.grossSalesToday.toLocaleString('en-IN')}
+                      </Text>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card variant="default" padding={5} elevation="low">
+                  <div className="flex flex-col justify-between gap-3 h-full">
+                    <div className="flex items-center justify-between">
+                      <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
+                        Total Sales
+                      </Text>
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
+                        isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                      }`}>
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block">
+                        ₹{safeMetrics.paidRevenueTotal.toLocaleString('en-IN')}
+                      </span>
+                      <Text as="p" type="supporting" size="sm" color="secondary" className="mt-1">
+                        Across all {orders.length} orders
+                      </Text>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card variant="default" padding={5} elevation="low">
+                  <div className="flex flex-col justify-between gap-3 h-full">
+                    <div className="flex items-center justify-between">
+                      <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
+                        Total Orders
+                      </Text>
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
+                        isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                      }`}>
+                        <ShoppingCart className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight">
+                          {safeMetrics.totalOrdersCount}
+                        </span>
+                        <Text type="supporting" size="sm" color="secondary">orders</Text>
+                      </div>
+                      <Text as="p" type="supporting" size="sm" color="secondary" className="mt-1">
+                        Avg. order: ₹{safeMetrics.averageOrderValue.toLocaleString('en-IN')}
+                      </Text>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card variant="default" padding={5} elevation="low">
+                  <div className="flex flex-col justify-between gap-3 h-full">
+                    <div className="flex items-center justify-between">
+                      <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
+                        Stock on Hand
+                      </Text>
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
+                        isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
+                      }`}>
+                        <Package className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight">
+                          {stockValuation.totalUnits}
+                        </span>
+                        <Text type="supporting" size="sm" color="secondary">pieces</Text>
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between gap-2">
+                        <Text type="supporting" size="sm" color="secondary">
+                          Val: ₹{stockValuation.retailValuation.toLocaleString('en-IN')}
+                        </Text>
+                        {stockValuation.lowStockSKUs > 0 ? (
+                          <Badge variant="error" label={`${stockValuation.lowStockSKUs} low`} />
+                        ) : (
+                          <Badge variant="success" label="Healthy" />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </Card>
               </div>
 
-              {/* 2. Four Clean KPI Metric Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-
-                {/* 1. Today's Net Sales */}
-                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
-                  isDark
-                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30'
-                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
-                }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                    <span className="text-[11px] uppercase font-semibold tracking-[0.08em]">Today's Sales</span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
-                      isDark
-                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
-                    }`}>
-                      <DollarSign className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div>
-                    <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block ${
-                      isDark ? 'text-white' : 'text-[#1E1B18]'
-                    }`}>
-                      ₹{safeMetrics.netSalesToday.toLocaleString('en-IN')}
-                    </span>
-                    <span className={`text-xs mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Gross sales: ₹{safeMetrics.grossSalesToday.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 2. Total Captured Revenue */}
-                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
-                  isDark
-                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30'
-                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
-                }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                    <span className="text-[11px] uppercase font-semibold tracking-[0.08em]">Total Sales</span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
-                      isDark
-                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
-                    }`}>
-                      <ShieldCheck className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div>
-                    <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block ${
-                      isDark ? 'text-white' : 'text-[#1E1B18]'
-                    }`}>
-                      ₹{safeMetrics.paidRevenueTotal.toLocaleString('en-IN')}
-                    </span>
-                    <span className={`text-xs mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Across all {orders.length} orders
-                    </span>
-                  </div>
-                </div>
-
-                {/* 3. Total Orders */}
-                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
-                  isDark
-                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30'
-                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
-                }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                    <span className="text-[11px] uppercase font-semibold tracking-[0.08em]">Total Orders</span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
-                      isDark
-                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
-                    }`}>
-                      <ShoppingCart className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div>
-                    <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight block ${
-                      isDark ? 'text-white' : 'text-[#1E1B18]'
-                    }`}>
-                      {safeMetrics.totalOrdersCount} <span className={`text-sm font-normal ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>orders</span>
-                    </span>
-                    <span className={`text-xs mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      Avg. order: ₹{safeMetrics.averageOrderValue.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 4. Ready Stock on Hand */}
-                <div className={`p-5 rounded-2xl border shadow-2xs transition-all duration-300 flex flex-col justify-between space-y-3 ${
-                  isDark
-                    ? 'bg-[#141312] border-white/[0.08] hover:border-[#C5A880]/30'
-                    : 'bg-white border-[#E8E2D9] hover:border-[#8E6D87]/40 shadow-xs'
-                }`}>
-                  <div className={`flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                    <span className="text-[11px] uppercase font-semibold tracking-[0.08em]">Stock on Hand</span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs border ${
-                      isDark
-                        ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]'
-                        : 'bg-gradient-to-br from-[#FAF6F1] to-[#F2EAE0] border-[#ECE0D0] text-[#8E6D87]'
-                    }`}>
-                      <Package className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex items-baseline space-x-1.5">
-                      <span className={`text-2xl sm:text-[28px] font-bold tabular-nums tracking-tight ${
-                        isDark ? 'text-white' : 'text-[#1E1B18]'
-                      }`}>
-                        {stockValuation.totalUnits}
-                      </span>
-                      <span className={`text-xs ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>pieces</span>
-                    </div>
-                    <div className={`text-xs mt-1 flex items-center justify-between ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                      <span>Val: ₹{stockValuation.retailValuation.toLocaleString('en-IN')}</span>
-                      {stockValuation.lowStockSKUs > 0 ? (
-                        <span className="text-rose-400 font-semibold">
-                          {stockValuation.lowStockSKUs} low
-                        </span>
-                      ) : (
-                        <span className="text-emerald-500 font-semibold">Healthy</span>
+              {/* 3. Astryx Banner for Fulfillment & Inventory Attention */}
+              {(overviewAnalytics.processingCount > 0 || stockValuation.lowStockSKUs > 0) && (
+                <Banner
+                  status={stockValuation.lowStockSKUs > 0 ? 'warning' : 'info'}
+                  title="Fulfillment & Stock Attention"
+                  collapsible={false}
+                  description={
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {overviewAnalytics.processingCount > 0 && (
+                        <Badge
+                          variant="warning"
+                          label={`${overviewAnalytics.processingCount} orders awaiting dispatch`}
+                        />
+                      )}
+                      {stockValuation.lowStockSKUs > 0 && (
+                        <Badge
+                          variant="error"
+                          label={`${stockValuation.lowStockSKUs} pieces below restock threshold`}
+                        />
                       )}
                     </div>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* 3. Atelier Fulfillment & Inventory Attention Card */}
-              {(overviewAnalytics.processingCount > 0 || stockValuation.lowStockSKUs > 0) && (
-                <div className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs text-xs transition-colors ${
-                  isDark
-                    ? 'bg-[#141312] border-white/[0.08] text-stone-200'
-                    : 'bg-white border-[#E8E2D9] text-[#1E1B18]'
-                }`}>
-                  <div className="flex items-start sm:items-center space-x-3.5">
-                    <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
-                      isDark ? 'bg-white/[0.04] border-white/[0.08] text-[#C5A880]' : 'bg-[#FAF6F1] border-[#ECE0D0] text-[#8E6D87]'
-                    }`}>
-                      <Package className="w-4 h-4" />
+                  }
+                  endContent={
+                    <div className="flex flex-wrap items-center gap-2">
+                      {overviewAnalytics.processingCount > 0 && (
+                        <Button
+                          label="Pack Orders"
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            setActiveTab('orders');
+                            setOrderStatusFilter('Processing');
+                          }}
+                        />
+                      )}
+                      {stockValuation.lowStockSKUs > 0 && (
+                        <Button
+                          label="Review Low Stock"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setActiveTab('products');
+                            setProductSortBy('stock_asc');
+                          }}
+                        />
+                      )}
                     </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center space-x-2">
-                        <span className={`font-semibold text-xs uppercase tracking-[0.08em] ${
-                          isDark ? 'text-white' : 'text-[#1E1B18]'
-                        }`}>
-                          Fulfillment &amp; Stock Attention
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {overviewAnalytics.processingCount > 0 && (
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                            isDark
-                              ? 'bg-white/[0.04] border-white/[0.08] text-stone-200'
-                              : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#1E1B18]'
-                          }`}>
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#C5A880]" />
-                            <strong>{overviewAnalytics.processingCount}</strong> orders awaiting dispatch
-                          </span>
-                        )}
-                        {stockValuation.lowStockSKUs > 0 && (
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                            isDark
-                              ? 'bg-rose-950/30 border-rose-800/40 text-rose-300'
-                              : 'bg-rose-50 border-rose-200 text-rose-800'
-                          }`}>
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
-                            <strong>{stockValuation.lowStockSKUs}</strong> pieces below restock threshold
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center space-x-2 shrink-0">
-                    {overviewAnalytics.processingCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab('orders');
-                          setOrderStatusFilter('Processing');
-                        }}
-                        className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs ${
-                          isDark
-                            ? 'bg-[#C5A880] text-[#0C0B0A] hover:bg-[#D4BC96]'
-                            : 'bg-[#181615] text-white hover:bg-[#8E6D87]'
-                        }`}
-                      >
-                        Pack Orders →
-                      </button>
-                    )}
-                    {stockValuation.lowStockSKUs > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab('products');
-                          setProductSortBy('stock_asc');
-                        }}
-                        className={`px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
-                          isDark
-                            ? 'border-white/[0.1] bg-white/[0.05] hover:bg-white/[0.1] text-stone-200'
-                            : 'border-[#E8E2D9] bg-white hover:bg-[#F8F6F2] text-[#141210]'
-                        }`}
-                      >
-                        Review Low Stock →
-                      </button>
-                    )}
-                  </div>
-                </div>
+                  }
+                />
               )}
 
-              {/* 4. Two-Column Calm Split: Recent Orders (Left) + Stock Radar & #1 Top Seller (Right) */}
+              {/* 4. Two-Column Split: Recent Orders + Stock Radar & #1 Top Seller */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* LEFT COLUMN: Recent Customer Orders */}
+                <div className="lg:col-span-2">
+                  <Card variant="default" padding={5} elevation="low" height="100%">
+                    <div className="flex flex-col justify-between gap-4 h-full">
+                      <div>
+                        <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.06]">
+                          <Heading level={4} className="text-xs uppercase tracking-[0.08em] font-semibold">
+                            Recent Customer Orders
+                          </Heading>
+                          <Button
+                            label="View All Orders"
+                            variant="ghost"
+                            size="sm"
+                            endContent={<ArrowRight className="w-3.5 h-3.5" />}
+                            onClick={() => setActiveTab('orders')}
+                          />
+                        </div>
 
-                {/* LEFT COLUMN (2 Cols): Recent Customer Orders */}
-                <div className={`lg:col-span-2 rounded-2xl border shadow-2xs p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
-                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-                }`}>
-                  <div>
-                    <div className={`flex items-center justify-between pb-3.5 border-b ${isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'}`}>
-                      <h3 className={`font-semibold text-xs uppercase tracking-[0.08em] ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
-                        Recent Customer Orders
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('orders')}
-                        className="text-xs font-semibold text-[#C5A880] hover:underline cursor-pointer shrink-0"
-                      >
-                        View All Orders →
-                      </button>
-                    </div>
+                        {orders.length === 0 ? (
+                          <div className="py-12 text-center">
+                            <Text type="supporting" size="sm" color="secondary">
+                              No orders recorded yet. New customer orders will appear here live.
+                            </Text>
+                          </div>
+                        ) : (
+                          <div className={`divide-y text-xs mt-1 ${isDark ? 'divide-white/[0.06]' : 'divide-[#F2ECE5]'}`}>
+                            {orders.slice(0, 4).map((o) => {
+                              const snapshots = o.itemSnapshots && o.itemSnapshots.length > 0 ? o.itemSnapshots : [];
+                              const safeItems = Array.isArray(o.items) ? o.items : [];
+                              const pieceCount = snapshots.length > 0
+                                ? snapshots.reduce((acc, s) => acc + (s.quantity || 1), 0)
+                                : safeItems.reduce((acc, i) => acc + (i?.quantity || 1), 0);
+                              const pieceTitles = snapshots.length > 0
+                                ? snapshots.map(s => s.productTitle).filter(Boolean).join(', ')
+                                : safeItems.map(i => i?.product?.name).filter(Boolean).join(', ');
+                              const badgeVariant =
+                                o.status === 'Delivered'
+                                  ? 'success'
+                                  : o.status === 'Shipped'
+                                    ? 'purple'
+                                    : o.status === 'Cancelled'
+                                      ? 'error'
+                                      : 'warning';
 
-                    {orders.length === 0 ? (
-                      <div className={`py-12 text-center text-xs ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                        No orders recorded yet. New customer orders will appear here live.
-                      </div>
-                    ) : (
-                      <div className={`divide-y text-xs mt-1 ${isDark ? 'divide-white/[0.06]' : 'divide-[#F2ECE5]'}`}>
-                        {orders.slice(0, 4).map((o) => {
-                          const snapshots = o.itemSnapshots && o.itemSnapshots.length > 0 ? o.itemSnapshots : [];
-                          const safeItems = Array.isArray(o.items) ? o.items : [];
-                          const pieceCount = snapshots.length > 0
-                            ? snapshots.reduce((acc, s) => acc + (s.quantity || 1), 0)
-                            : safeItems.reduce((acc, i) => acc + (i?.quantity || 1), 0);
-                          const pieceTitles = snapshots.length > 0
-                            ? snapshots.map(s => s.productTitle).filter(Boolean).join(', ')
-                            : safeItems.map(i => i?.product?.name).filter(Boolean).join(', ');
+                              return (
+                                <div
+                                  key={o.id}
+                                  onClick={() => {
+                                    setActiveTab('orders');
+                                    setOrderSearch(o.id);
+                                  }}
+                                  className={`py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 rounded-xl transition-all cursor-pointer group ${
+                                    isDark ? 'hover:bg-[#1A1918]' : 'hover:bg-[#FAF8F5]'
+                                  }`}
+                                  title="Click to view full order details in Orders tab"
+                                >
+                                  <div className="space-y-0.5 min-w-0">
+                                    <div className="flex items-center space-x-2 flex-wrap">
+                                      <span className="font-semibold text-sm group-hover:text-[#C5A880] transition-colors">
+                                        {o.customerName}
+                                      </span>
+                                      <span className="opacity-40">•</span>
+                                      <Text type="supporting" size="sm" color="secondary">{o.city}</Text>
+                                      <span className="opacity-40">•</span>
+                                      <span className="font-mono text-[11px] opacity-65">{o.id}</span>
+                                    </div>
+                                    <Text as="p" type="supporting" size="sm" color="secondary" maxLines={1} className="max-w-md">
+                                      {pieceCount} piece{pieceCount !== 1 ? 's' : ''} {pieceTitles ? `(${pieceTitles})` : ''} • {o.date}
+                                    </Text>
+                                  </div>
 
-                          return (
-                            <div
-                              key={o.id}
-                              onClick={() => {
-                                setActiveTab('orders');
-                                setOrderSearch(o.id);
-                              }}
-                              className={`py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 rounded-xl transition-all cursor-pointer group ${
-                                isDark ? 'hover:bg-[#1A1918]' : 'hover:bg-[#FAF8F5]'
-                              }`}
-                              title="Click to view full order details in Orders tab"
-                            >
-                              <div className="space-y-0.5 min-w-0">
-                                <div className="flex items-center space-x-2 flex-wrap">
-                                  <span className={`font-semibold text-sm group-hover:text-[#C5A880] transition-colors ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>{o.customerName}</span>
-                                  <span className="text-[#C2BCB6]">•</span>
-                                  <span className={isDark ? 'text-stone-400' : 'text-[#78716C]'}>{o.city}</span>
-                                  <span className="text-[#C2BCB6]">•</span>
-                                  <span className="font-mono text-[11px] text-stone-500">{o.id}</span>
+                                  <div className="flex items-center space-x-3 shrink-0">
+                                    <span className="font-bold text-sm tabular-nums">
+                                      ₹{o.total.toLocaleString('en-IN')}
+                                    </span>
+                                    <Badge variant={badgeVariant} label={o.status} />
+                                  </div>
                                 </div>
-                                <p className={`text-[11px] truncate max-w-md ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                                  {pieceCount} piece{pieceCount !== 1 ? 's' : ''} {pieceTitles ? `(${pieceTitles})` : ''} • {o.date}
-                                </p>
-                              </div>
-
-                              <div className="flex items-center space-x-3 shrink-0">
-                                <span className={`font-bold text-sm tabular-nums ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
-                                  ₹{o.total.toLocaleString('en-IN')}
-                                </span>
-                                <span className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold uppercase ${
-                                  o.status === 'Delivered' ? (isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200') :
-                                  o.status === 'Shipped' ? (isDark ? 'bg-[#2A2229] text-[#C4A5C2] border border-[#443542]' : 'bg-[#F5F0F5] text-[#7D5878] border border-[#E5D7E5]') :
-                                  o.status === 'Cancelled' ? (isDark ? 'bg-rose-950/50 text-rose-300 border border-rose-800/40' : 'bg-[#FDF2F0] text-rose-700 border border-[#F8D4CF]') :
-                                  (isDark ? 'bg-[#1C1814] text-[#E0C086] border border-[#EFE3CF]/30' : 'bg-[#FAF5EB] text-[#9A6F26] border border-[#EFE3CF]')
-                                }`}>
-                                  {o.status}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
 
-                  <div className={`pt-3 border-t ${isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'}`}>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('orders')}
-                      className={`w-full py-2.5 rounded-xl border text-xs font-semibold text-center cursor-pointer transition-all shadow-2xs hover:shadow-xs ${
-                        isDark
-                          ? 'border-white/[0.08] bg-[#1A1918] hover:bg-[#141312] text-stone-100'
-                          : 'border-[#E8E2D9] bg-[#FAF8F5] hover:bg-[#F2ECE5] text-[#1E1B18]'
-                      }`}
-                    >
-                      Open Full Customer Orders Console ({orders.length} total orders) →
-                    </button>
-                  </div>
+                      <div className="pt-3 border-t border-white/[0.06]">
+                        <Button
+                          label={`Open Full Customer Orders Console (${orders.length} total orders)`}
+                          variant="secondary"
+                          width="100%"
+                          endContent={<ArrowRight className="w-3.5 h-3.5" />}
+                          onClick={() => setActiveTab('orders')}
+                        />
+                      </div>
+                    </div>
+                  </Card>
                 </div>
 
-                {/* RIGHT COLUMN (1 Col): Critical Stock Radar + #1 Top Seller */}
+                {/* RIGHT COLUMN: Critical Stock Radar + #1 Top Seller */}
                 <div className="space-y-5">
                   {overviewAnalytics.lowestStockProducts.length > 0 && (() => {
                     const lowestPiece = overviewAnalytics.lowestStockProducts[0];
                     const stockRemaining = lowestPiece.stockCount ?? 0;
+                    const maxRef = Math.max(5, lowestPiece.lowStockThreshold || 3, stockRemaining);
 
                     return (
-                      <div className={`rounded-2xl border shadow-subtle p-5 space-y-3 transition-colors ${
-                        isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-                      }`}>
-                        <div className={`flex items-center justify-between pb-2.5 border-b ${
-                          isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
-                        }`}>
-                          <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
-                            Critical Stock Radar
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTab('products');
-                              setProductSortBy('stock_asc');
-                            }}
-                            className={`text-[11px] font-semibold hover:underline cursor-pointer ${
-                              isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
-                            }`}
-                          >
-                            Manage Stock →
-                          </button>
-                        </div>
-                        <div className={`p-2.5 rounded-xl border flex items-center space-x-3 ${
-                          isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
-                        }`}>
-                          <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-white/[0.08]">
-                            <img
-                              src={getOptimizedImageUrl(lowestPiece.cleanImage || lowestPiece.image)}
-                              alt={lowestPiece.name}
-                              onError={(e) => handleImageError(e, lowestPiece.cleanImage || lowestPiece.image)}
-                              className="w-full h-full object-cover"
+                      <Card variant="default" padding={5} elevation="low">
+                        <div className="space-y-3.5">
+                          <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+                            <Heading level={4} className="text-xs uppercase tracking-[0.08em] font-semibold">
+                              Critical Stock Radar
+                            </Heading>
+                            <Button
+                              label="Manage Stock"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setActiveTab('products');
+                                setProductSortBy('stock_asc');
+                              }}
                             />
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <span className={`font-semibold text-xs block truncate ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
-                              {lowestPiece.name}
-                            </span>
-                            <span className={`text-[11px] block truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                              {lowestPiece.categoryDisplay} • ₹{lowestPiece.price.toLocaleString('en-IN')}
-                            </span>
-                          </div>
-                          <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold tabular-nums shrink-0 ${
-                            stockRemaining <= 1
-                              ? isDark ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40' : 'bg-rose-50 text-rose-800 border border-rose-200'
-                              : isDark ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'bg-amber-50 text-amber-800 border border-amber-200'
+                          <div className={`p-3 rounded-xl border flex items-center space-x-3 ${
+                            isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
                           }`}>
-                            {stockRemaining === 0 ? 'Out of Stock' : `${stockRemaining} Left`}
-                          </span>
+                            <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-white/[0.08]">
+                              <img
+                                src={getOptimizedImageUrl(lowestPiece.cleanImage || lowestPiece.image)}
+                                alt={lowestPiece.name}
+                                onError={(e) => handleImageError(e, lowestPiece.cleanImage || lowestPiece.image)}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <span className="font-semibold text-xs block truncate">
+                                {lowestPiece.name}
+                              </span>
+                              <Text as="p" type="supporting" size="sm" color="secondary" maxLines={1}>
+                                {lowestPiece.categoryDisplay} • ₹{lowestPiece.price.toLocaleString('en-IN')}
+                              </Text>
+                            </div>
+                            <Badge
+                              variant={stockRemaining <= 1 ? 'error' : 'warning'}
+                              label={stockRemaining === 0 ? 'Out' : `${stockRemaining} Left`}
+                            />
+                          </div>
+                          <ProgressBar
+                            label="Stock reserve level"
+                            value={stockRemaining}
+                            max={maxRef}
+                            variant={stockRemaining <= 1 ? 'error' : 'warning'}
+                            hasValueLabel
+                            formatValueLabel={(v, m) => `${v} / ${m} pcs`}
+                          />
                         </div>
-                      </div>
+                      </Card>
                     );
                   })()}
 
-                  {/* 2. VELOCITY LEADER: #1 Most Sold Creation */}
                   {performance && performance[0] && performance[0].unitsSold > 0 && (
-                    <div className={`rounded-2xl border shadow-subtle p-5 space-y-3 transition-colors ${
-                      isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-                    }`}>
-                      <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${
-                        isDark ? 'border-white/[0.06]' : 'border-[#F2ECE5]'
-                      }`}>
-                        <div className="flex items-center space-x-2 min-w-0">
-                          <TrendingUp className="w-4 h-4 text-[#C5A880] shrink-0" />
-                          <h3 className={`text-xs font-semibold uppercase tracking-[0.08em] truncate ${
-                            isDark ? 'text-white' : 'text-[#1E1B18]'
-                          }`}>
-                            #1 Top Seller
-                          </h3>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('performance')}
-                          className={`text-[11px] font-semibold hover:underline cursor-pointer shrink-0 ${
-                            isDark ? 'text-[#C5A880]' : 'text-[#8E6D87]'
-                          }`}
-                        >
-                          Rankings →
-                        </button>
-                      </div>
-
-                      <div className={`p-3 rounded-xl border flex items-center space-x-3.5 ${
-                        isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
-                      }`}>
-                        <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-white/[0.08]">
-                          <img
-                            src={getOptimizedImageUrl(performance[0].imageUrl)}
-                            alt={performance[0].productTitle}
-                            onError={(e) => handleImageError(e, performance[0].imageUrl)}
-                            className="w-full h-full object-cover"
+                    <Card variant="default" padding={5} elevation="low">
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <TrendingUp className="w-4 h-4 text-[#C5A880] shrink-0" />
+                            <Heading level={4} maxLines={1} className="text-xs uppercase tracking-[0.08em] font-semibold">
+                              #1 Top Seller
+                            </Heading>
+                          </div>
+                          <Button
+                            label="Rankings"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setActiveTab('performance')}
                           />
                         </div>
-                        <div className="flex-1 min-w-0 space-y-0.5">
-                          <span className={`font-semibold text-xs block truncate ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
-                            {performance[0].productTitle}
-                          </span>
-                          <span className={`text-[11px] capitalize block truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                            {performance[0].category.replace('-', ' ')}
-                          </span>
-                          <div className="flex items-center justify-between pt-1">
-                            <span className={`font-bold tabular-nums text-xs ${isDark ? 'text-white' : 'text-[#1E1B18]'}`}>
-                              ₹{performance[0].netRevenue.toLocaleString('en-IN')}
+
+                        <div className={`p-3 rounded-xl border flex items-center space-x-3.5 ${
+                          isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
+                        }`}>
+                          <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-white/[0.08]">
+                            <img
+                              src={getOptimizedImageUrl(performance[0].imageUrl)}
+                              alt={performance[0].productTitle}
+                              onError={(e) => handleImageError(e, performance[0].imageUrl)}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <span className="font-semibold text-xs block truncate">
+                              {performance[0].productTitle}
                             </span>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums ${
-                              isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                            }`}>
-                              {performance[0].unitsSold} Sold
-                            </span>
+                            <Text as="p" type="supporting" size="sm" color="secondary" className="capitalize" maxLines={1}>
+                              {performance[0].category.replace('-', ' ')}
+                            </Text>
+                            <div className="flex items-center justify-between pt-0.5">
+                              <span className="font-bold tabular-nums text-xs">
+                                ₹{performance[0].netRevenue.toLocaleString('en-IN')}
+                              </span>
+                              <Badge variant="success" label={`${performance[0].unitsSold} Sold`} />
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </Card>
                   )}
-                </div>
-
-              </div>
+                </div>              </div>
             </div>
             );
           })()}
@@ -2413,56 +2309,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {(activeTab === 'products' || (activeTab as string) === 'inventory') && (
             <div className="space-y-6">
               
-              {/* Top Stock Valuation & Health Summary Bar */}
+              {/* Top Stock Valuation & Health Summary Bar (Astryx Cards) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs font-sans">
-                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-colors ${
-                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-                }`}>
-                  <span className={`block font-semibold uppercase text-[10.5px] tracking-[0.08em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                <Card variant="default" padding={5} elevation="low">
+                  <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em] block">
                     Total Products
-                  </span>
-                  <span className={`text-2xl font-bold tabular-nums tracking-tight mt-1 block ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                  </Text>
+                  <span className="text-2xl font-bold tabular-nums tracking-tight mt-1 block">
                     {products.length}
                   </span>
-                  <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                  <Text type="supporting" size="sm" color="secondary" className="mt-1 block">
                     {products.filter((p) => p.status === 'published' || !p.status).length} published • {filteredProducts.length} shown
-                  </span>
-                </div>
+                  </Text>
+                </Card>
 
-                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-colors ${
-                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-                }`}>
-                  <span className={`block font-semibold uppercase text-[10.5px] tracking-[0.08em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                <Card variant="default" padding={5} elevation="low">
+                  <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em] block">
                     Total Pieces in Stock
-                  </span>
-                  <span className={`text-2xl font-bold tabular-nums tracking-tight mt-1 block ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                  </Text>
+                  <span className="text-2xl font-bold tabular-nums tracking-tight mt-1 block">
                     {stockValuation.totalUnits} pcs
                   </span>
-                  <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                  <Text type="supporting" size="sm" color="secondary" className="mt-1 block">
                     Across all {products.length} catalog designs
-                  </span>
-                </div>
+                  </Text>
+                </Card>
 
-                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-colors ${
-                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-                }`}>
-                  <span className={`block font-semibold uppercase text-[10.5px] tracking-[0.08em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                <Card variant="default" padding={5} elevation="low">
+                  <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em] block">
                     Total Stock Value
-                  </span>
-                  <span className={`text-2xl font-bold tabular-nums tracking-tight mt-1 block ${isDark ? 'text-stone-100' : 'text-[#1E1B18]'}`}>
+                  </Text>
+                  <span className="text-2xl font-bold tabular-nums tracking-tight mt-1 block">
                     ₹{stockValuation.retailValuation.toLocaleString('en-IN')}
                   </span>
-                  <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                  <Text type="supporting" size="sm" color="secondary" className="mt-1 block">
                     Current retail value of available jewellery
-                  </span>
-                </div>
+                  </Text>
+                </Card>
 
-                <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs transition-colors ${
-                  isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-                }`}>
-                  <span className={`block font-semibold uppercase text-[10.5px] tracking-[0.08em] ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                <Card variant="default" padding={5} elevation="low">
+                  <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em] block">
                     Low Stock Alerts
-                  </span>
+                  </Text>
                   <div className="flex items-center flex-wrap gap-2 mt-1">
                     <span className={`text-2xl font-bold tabular-nums tracking-tight ${
                       stockValuation.lowStockSKUs > 0 ? (isDark ? 'text-rose-300' : 'text-rose-600') : 'text-emerald-600'
@@ -2470,55 +2358,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {stockValuation.lowStockSKUs} {stockValuation.lowStockSKUs === 1 ? 'piece' : 'pieces'}
                     </span>
                     {stockValuation.lowStockSKUs > 0 && (
-                      <button
-                        type="button"
+                      <Button
+                        label={productSortBy === 'stock_asc' ? 'Least First' : 'Sort Low Stock'}
+                        variant={productSortBy === 'stock_asc' ? 'destructive' : 'secondary'}
+                        size="sm"
                         onClick={() => setProductSortBy('stock_asc')}
-                        className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold border transition-all cursor-pointer ${
-                          productSortBy === 'stock_asc'
-                            ? 'bg-[#8F3B30] text-white border-[#8F3B30]'
-                            : isDark
-                              ? 'bg-amber-950/60 text-amber-300 border-amber-800/40 hover:bg-amber-900/60'
-                              : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-                        }`}
-                      >
-                        {productSortBy === 'stock_asc' ? 'Sorting: Least First' : 'Low Stock First'}
-                      </button>
+                      />
                     )}
                   </div>
-                  <span className={`text-[11px] mt-1 block ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
+                  <Text type="supporting" size="sm" color="secondary" className="mt-1 block">
                     {stockValuation.lowStockSKUs > 0
                       ? 'Designs with 3 or fewer units remaining'
                       : 'All jewellery pieces are well-stocked'}
-                  </span>
-                </div>
+                  </Text>
+                </Card>
               </div>
 
-              {/* Product Filters & Sorting Bar */}
-              <div className={`p-4 rounded-2xl border shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs transition-colors ${
-                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-              }`}>
-                
-                {/* Search Input */}
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                  <input
-                    type="text"
-                    placeholder="Search by name, SKU or code..."
-                    value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    className={`w-full pl-8 pr-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#B49A6C] transition-colors ${
-                      isDark ? 'border-white/[0.08] bg-[#1A1918] text-stone-100' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#1E1B18]'
-                    }`}
-                  />
-                  {productSearch && (
-                    <button
-                      onClick={() => setProductSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-100"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+              {/* Product Filters & Sorting Bar (Astryx Card + TextInput) */}
+              <Card variant="default" padding={4} elevation="low">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="w-full sm:w-72">
+                    <TextInput
+                      type="search"
+                      label="Search products"
+                      isLabelHidden
+                      placeholder="Search by name, SKU or code..."
+                      value={productSearch}
+                      onChange={(val) => setProductSearch(val)}
+                      startIcon={<Search className="w-3.5 h-3.5 opacity-60" />}
+                      hasClear
+                      size="md"
+                      width="100%"
+                    />
+                  </div>
 
                 {/* Filter & Sort Controls */}
                 <div className="flex flex-wrap items-center gap-3">
@@ -2577,13 +2449,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </select>
                   </div>
                 </div>
-
-              </div>
+                </div>
+              </Card>
 
               {/* Products List (Mobile Card View + Desktop Table) */}
-              <div className={`rounded-2xl border shadow-subtle overflow-hidden transition-colors ${
-                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-              }`}>
+              <Card variant="default" padding={0} elevation="low" className="overflow-hidden">
                 {/* Mobile Card View */}
                 <div className={`md:hidden divide-y ${isDark ? 'divide-white/[0.08]' : 'divide-[#F2ECE5]'}`}>
                   {paginatedProducts.length === 0 ? (
@@ -2933,7 +2803,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
                 )}
-              </div>
+              </Card>
             </div>
           )}
 {/* ----------------------------------------------------------------- */}
@@ -2941,70 +2811,58 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* ----------------------------------------------------------------- */}
           {activeTab === 'orders' && (
             <div className="space-y-6">
-              {/* Order Controls */}
-              <div className={`p-4 rounded-2xl border shadow-subtle flex flex-wrap items-center justify-between gap-3 text-xs transition-colors ${
-                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-              }`}>
-                <div className="flex items-center space-x-3 w-full sm:w-auto">
-                  <button
-                    onClick={handleOpenManualOrderModal}
-                    className={`inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-xs shrink-0 ${
-                      isDark 
-                        ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110' 
-                        : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
-                    }`}
-                  >
-                    <Plus className={`w-3.5 h-3.5 stroke-[2.5] ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
-                    <span>Create Client Order</span>
-                  </button>
-                </div>
-                <div className="relative w-full sm:w-72">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                  <input
-                    type="text"
-                    placeholder="Search by Order ID, customer, phone..."
-                    value={orderSearch}
-                    onChange={(e) => setOrderSearch(e.target.value)}
-                    className={`w-full pl-8 pr-3 py-2 rounded-xl border text-xs focus:outline-none transition-colors ${
-                      isDark 
-                        ? 'bg-[#1A1918] border-white/[0.1] text-white focus:border-[#C5A880]' 
-                        : 'bg-white border-[#E8E2D9] text-[#1E1B18] focus:border-[#1E1B18]'
-                    }`}
-                  />
-                  {orderSearch && (
-                    <button
-                      onClick={() => setOrderSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-200"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+              {/* Order Controls (Astryx Card + Button + TextInput) */}
+              <Card variant="default" padding={4} elevation="low">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center space-x-3 w-full sm:w-auto">
+                    <Button
+                      label="Create Client Order"
+                      variant="primary"
+                      size="sm"
+                      icon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={handleOpenManualOrderModal}
+                    />
+                  </div>
+                  <div className="w-full sm:w-72">
+                    <TextInput
+                      type="search"
+                      label="Search orders"
+                      isLabelHidden
+                      placeholder="Search by Order ID, customer, phone..."
+                      value={orderSearch}
+                      onChange={(val) => setOrderSearch(val)}
+                      startIcon={<Search className="w-3.5 h-3.5 opacity-60" />}
+                      hasClear
+                      size="md"
+                      width="100%"
+                    />
+                  </div>
 
-                <div className="flex items-center space-x-2">
-                  <span className={`font-semibold uppercase text-[10.5px] tracking-wider ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>Status:</span>
-                  <select
-                    value={orderStatusFilter}
-                    onChange={(e) => setOrderStatusFilter(e.target.value)}
-                    className={`border rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
-                      isDark 
-                        ? 'bg-[#1A1918] border-white/[0.1] text-white focus:border-[#C5A880]' 
-                        : 'bg-white border-[#E8E2D9] text-[#1E1B18] focus:border-[#1E1B18]'
-                    }`}
-                  >
-                    <option value="all">All Orders ({orders.length})</option>
-                    <option value="Processing">Processing</option>
-                    <option value="Shipped">Shipped</option>
-                    <option value="Delivered">Delivered</option>
-                    <option value="Cancelled">Cancelled</option>
-                  </select>
+                  <div className="flex items-center space-x-2">
+                    <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-wider">
+                      Status:
+                    </Text>
+                    <select
+                      value={orderStatusFilter}
+                      onChange={(e) => setOrderStatusFilter(e.target.value)}
+                      className={`border rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                        isDark 
+                          ? 'bg-[#1A1918] border-white/[0.1] text-white focus:border-[#C5A880]' 
+                          : 'bg-white border-[#E8E2D9] text-[#1E1B18] focus:border-[#1E1B18]'
+                      }`}
+                    >
+                      <option value="all">All Orders ({orders.length})</option>
+                      <option value="Processing">Processing</option>
+                      <option value="Shipped">Shipped</option>
+                      <option value="Delivered">Delivered</option>
+                      <option value="Cancelled">Cancelled</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
+              </Card>
 
               {/* Orders List (Mobile Card View + Desktop Table) */}
-              <div className={`rounded-2xl border shadow-subtle overflow-hidden transition-colors ${
-                isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-              }`}>
+              <Card variant="default" padding={0} elevation="low" className="overflow-hidden">
                 {/* Mobile Order Cards */}
                 <div className={`md:hidden divide-y ${isDark ? 'divide-white/[0.08]' : 'divide-[#F2ECE5]'}`}>
                   {paginatedOrders.length === 0 ? (
@@ -3305,7 +3163,7 @@ Tracking Number: ${o.awbNumber}` : '') +
                     </div>
                   </div>
                 )}
-              </div>
+              </Card>
             </div>
           )}
 
@@ -3337,52 +3195,44 @@ Tracking Number: ${o.awbNumber}` : '') +
                         </div>
                         <div>
                           <div className="flex items-center space-x-3">
-                            <h3 className="font-serif text-lg sm:text-xl font-bold text-stone-100">
+                            <Heading level={3} className="font-serif text-lg sm:text-xl font-bold">
                               Welcome Offer Popup
-                            </h3>
+                            </Heading>
                             {festiveCampaign.isEnabled ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/60 text-emerald-300 border border-emerald-800/40">
-                                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-                                <span>Live on Website</span>
-                              </span>
+                              <Badge
+                                variant="success"
+                                label="Live on Website"
+                                icon={<StatusDot variant="success" label="Live" isPulsing />}
+                              />
                             ) : (
-                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F2EFEA] text-stone-400 border border-white/[0.08]">
-                                Paused
-                              </span>
+                              <Badge variant="neutral" label="Paused" />
                             )}
                           </div>
-                          <p className="text-xs text-stone-400 mt-0.5">
+                          <Text as="p" type="supporting" size="sm" color="secondary" className="mt-0.5">
                             The welcome offer shown to new visitors when they arrive on your site.
-                          </p>
+                          </Text>
                         </div>
                       </div>
 
                       <div className="flex items-center space-x-2.5 shrink-0">
-                        <button
-                          type="button"
+                        <Button
+                          label="Fullscreen View"
+                          variant="secondary"
+                          size="sm"
+                          icon={<Eye className="w-3.5 h-3.5" />}
                           onClick={() => setIsPreviewFestiveOpen(true)}
-                          className="px-4 py-2 rounded-xl border border-white/[0.08] bg-[#141312] hover:bg-[#1A1918] text-xs font-semibold text-stone-100 flex items-center space-x-1.5 cursor-pointer transition-all active:scale-95"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-stone-400" />
-                          <span>Fullscreen View</span>
-                        </button>
-
-                        <button
-                          type="button"
+                        />
+                        <Button
+                          label={festiveCampaign.isEnabled ? 'Turn OFF' : 'Turn ON'}
+                          variant={festiveCampaign.isEnabled ? 'destructive' : 'primary'}
+                          size="sm"
                           onClick={() => {
                             const next = !festiveCampaign.isEnabled;
                             const updated = couponService.saveFestiveCampaign({ isEnabled: next });
                             setFestiveCampaign(updated);
                             showNotification(next ? 'Welcome popup is now LIVE on website' : 'Welcome popup paused');
                           }}
-                          className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all active:scale-95 ${
-                            festiveCampaign.isEnabled
-                              ? 'bg-[#8F3B30] text-white hover:bg-[#783026]'
-                              : 'bg-[#3B5432] text-white hover:bg-[#2C3F25]'
-                          }`}
-                        >
-                          {festiveCampaign.isEnabled ? 'Turn OFF' : 'Turn ON'}
-                        </button>
+                        />
                       </div>
                     </div>
 
@@ -3679,47 +3529,44 @@ Tracking Number: ${o.awbNumber}` : '') +
           {activeTab === 'performance' && (
             <div className="space-y-6">
               
-              {/* Header & Controls */}
-              <div className="p-4 bg-[#141312] rounded-lg border border-white/[0.08] shadow-subtle flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <h3 className="font-semibold text-sm text-stone-100">Best Sellers</h3>
-                  <p className="text-xs text-stone-400">Product rankings by sales volume and net revenue</p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  {/* Search */}
-                  <div className="relative w-full sm:w-48">
-                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
-                    <input
-                      type="text"
-                      placeholder="Search design or SKU..."
-                      value={perfSearch}
-                      onChange={(e) => setPerfSearch(e.target.value)}
-                      className="w-full pl-8 pr-2.5 py-1.5 rounded border border-white/[0.08] bg-[#141312] text-xs text-stone-100 focus:outline-none focus:border-[#B49A6C]"
-                    />
+              {/* Header & Controls (Astryx Card + TextInput + SegmentedControl) */}
+              <Card variant="default" padding={4} elevation="low">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <Heading level={3} className="font-semibold text-sm">Best Sellers</Heading>
+                    <Text as="p" type="supporting" size="sm" color="secondary">
+                      Product rankings by sales volume and net revenue
+                    </Text>
                   </div>
 
-                  {/* Sort */}
-                  <div className="flex items-center space-x-1 border border-white/[0.08] rounded p-0.5 text-xs bg-[#1A1918]">
-                    <button
-                      onClick={() => setPerfSortBy('units')}
-                      className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer transition-colors ${
-                        perfSortBy === 'units' ? 'bg-[#292624] text-white shadow-xs' : 'text-stone-400 hover:text-stone-100'
-                      }`}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="w-full sm:w-56">
+                      <TextInput
+                        type="search"
+                        label="Search best sellers"
+                        isLabelHidden
+                        placeholder="Search design or SKU..."
+                        value={perfSearch}
+                        onChange={(val) => setPerfSearch(val)}
+                        startIcon={<Search className="w-3.5 h-3.5 opacity-60" />}
+                        hasClear
+                        size="sm"
+                        width="100%"
+                      />
+                    </div>
+
+                    <SegmentedControl
+                      label="Sort rankings by"
+                      size="sm"
+                      value={perfSortBy}
+                      onChange={(val) => setPerfSortBy(val as 'netRevenue' | 'units')}
                     >
-                      Units Sold
-                    </button>
-                    <button
-                      onClick={() => setPerfSortBy('netRevenue')}
-                      className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer transition-colors ${
-                        perfSortBy === 'netRevenue' ? 'bg-[#292624] text-white shadow-xs' : 'text-stone-400 hover:text-stone-100'
-                      }`}
-                    >
-                      Revenue
-                    </button>
+                      <SegmentedControlItem value="units" label="Units Sold" />
+                      <SegmentedControlItem value="netRevenue" label="Revenue" />
+                    </SegmentedControl>
                   </div>
                 </div>
-              </div>
+              </Card>
 
               {/* Visual Sales & Revenue Performance Chart Suite */}
               {(() => {
@@ -3800,32 +3647,15 @@ Tracking Number: ${o.awbNumber}` : '') +
                             </h4>
                           </div>
 
-                          <div className={`flex items-center p-0.5 rounded-lg border text-xs ${
-                            isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-[#FAF8F5] border-[#E8E2D9]'
-                          }`}>
-                            <button
-                              type="button"
-                              onClick={() => setBestsellerChartMode('revenue')}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                                isRevenueMode
-                                  ? isDark ? 'bg-[#C5A880] text-[#0C0B0A] shadow-xs' : 'bg-[#181615] text-white shadow-xs'
-                                  : isDark ? 'text-stone-400 hover:text-white' : 'text-[#78716C] hover:text-[#1E1B18]'
-                              }`}
-                            >
-                              Revenue (₹)
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setBestsellerChartMode('units')}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                                !isRevenueMode
-                                  ? isDark ? 'bg-[#C5A880] text-[#0C0B0A] shadow-xs' : 'bg-[#181615] text-white shadow-xs'
-                                  : isDark ? 'text-stone-400 hover:text-white' : 'text-[#78716C] hover:text-[#1E1B18]'
-                              }`}
-                            >
-                              Units (Pcs)
-                            </button>
-                          </div>
+                          <SegmentedControl
+                            label="Category chart metric"
+                            size="sm"
+                            value={bestsellerChartMode}
+                            onChange={(val) => setBestsellerChartMode(val as 'revenue' | 'units')}
+                          >
+                            <SegmentedControlItem value="revenue" label="Revenue (₹)" />
+                            <SegmentedControlItem value="units" label="Units (Pcs)" />
+                          </SegmentedControl>
                         </div>
 
                         {/* Donut Chart & Legend Visual Suite */}
@@ -3976,15 +3806,14 @@ Tracking Number: ${o.awbNumber}` : '') +
                                     </div>
                                   </div>
 
-                                  {/* Refined Luxury Progress Track */}
-                                  <div className={`w-full h-1.5 rounded-full overflow-hidden ${
-                                    isDark ? 'bg-white/[0.08]' : 'bg-[#EAE4DC]'
-                                  }`}>
-                                    <div
-                                      className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-[#C5A880] to-[#8E6D87]"
-                                      style={{ width: `${pct}%` }}
-                                    />
-                                  </div>
+                                  {/* Astryx Progress Bar */}
+                                  <ProgressBar
+                                    label={item.productTitle}
+                                    isLabelHidden
+                                    value={pct}
+                                    max={100}
+                                    variant={idx === 0 ? 'success' : 'accent'}
+                                  />
                                 </div>
                               );
                             })
@@ -4129,7 +3958,7 @@ Tracking Number: ${o.awbNumber}` : '') +
           {/* ----------------------------------------------------------------- */}
           {activeTab === 'ledger' && (
             <div className="space-y-6">
-              <div className="bg-[#141312] rounded-lg border border-white/[0.08] shadow-subtle overflow-hidden">
+              <Card variant="default" padding={0} elevation="low" className="overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs min-w-[820px]">
                     <thead className="bg-[#1A1918] text-stone-400 uppercase font-semibold text-[11px] tracking-wider border-b border-white/[0.08]">
@@ -4193,7 +4022,7 @@ Tracking Number: ${o.awbNumber}` : '') +
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </Card>
             </div>
           )}
 
@@ -4203,8 +4032,8 @@ Tracking Number: ${o.awbNumber}` : '') +
             <AdminHomeMediaManager onPreviewStorefront={onBackToStore} />
           )}
 
-        </main>
-      </div>
+          </div>
+        </AppShell>
 
       {/* ===================================================================== */}
       {/* 3. MODAL: INVOICE PREVIEW & PRINT DIALOG (IMPROVED DESIGN) */}
@@ -6296,9 +6125,7 @@ Tracking Number: ${o.awbNumber}` : '') +
           {/* ===================================================================== */}
       {/* 4. MOBILE BOTTOM ACTION BAR (Sticky luxury quick navigation for mobile) */}
       {/* ===================================================================== */}
-      <nav aria-label="Mobile Admin Navigation" className={`fixed bottom-0 left-0 right-0 z-40 md:hidden border-t backdrop-blur-xl transition-colors duration-200 px-3 py-2 ${
-        isDark ? 'bg-[#100F0E]/95 border-white/[0.1] text-stone-300' : 'bg-white/95 border-[#E8E2D9] text-[#1E1B18]'
-      }`}>
+      <nav aria-label="Mobile Admin Navigation" className="admin-mobile-dock fixed bottom-0 left-0 right-0 z-40 md:hidden backdrop-blur-xl transition-colors duration-200 px-3 py-2">
         <div className="flex items-center justify-around max-w-lg mx-auto">
           {/* 1. Overview */}
           <button
@@ -6384,6 +6211,7 @@ Tracking Number: ${o.awbNumber}` : '') +
           </button>
         </div>
       </nav>
+      </Theme>
     </div>
   );
 };
