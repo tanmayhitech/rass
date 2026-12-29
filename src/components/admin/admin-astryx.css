@@ -1,35 +1,107 @@
 /* ============================================================================
- * Astryx by Meta — Native Neutral Theme Layer (Admin Portal Only)
+ * Astryx by Meta — High-Contrast Neutral Layer (Admin Portal Only)
  * Imported ONLY by lazy-loaded AdminDashboard.tsx and AdminLogin.tsx.
  * Storefront pages never download Astryx JS/CSS or Figtree fonts.
- *
- * Cascade order (declared first in src/index.css):
- *   @layer reset, base, astryx-base, astryx-theme;
- * Tailwind v3 Preflight is wrapped inside @layer base by postcss.config.js so
- * ALL native Astryx component styles (@layer astryx-base) and Neutral theme
- * tokens (@layer astryx-theme) win cleanly.
  * ============================================================================ */
 
 @import '@astryxdesign/theme-neutral/fonts.css';
 @import '@astryxdesign/core/astryx.css';
 @import '@astryxdesign/theme-neutral/theme.css';
 
-/* Full-viewport Astryx shell container */
+/* ----------------------------------------------------------------------------
+ * 3-Tier Surface Elevation & Crisp Borders (Fixes flat #1b1b1b dark slab!)
+ * Ensures every section, card, rail, and button reads instantaneously in
+ * both Dark Mode and Light Mode.
+ * ---------------------------------------------------------------------------- */
+.admin-astryx-root,
+.admin-astryx-root [data-astryx-theme="neutral"] {
+  --shadow-low: none;
+  --shadow-med: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-high: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.admin-theme-dark,
+.admin-theme-dark [data-astryx-theme="neutral"],
+.admin-theme-dark[data-astryx-theme="neutral"] {
+  color-scheme: dark;
+  --color-background-body: #0D0D0F;
+  --color-background-surface: #141417;
+  --color-background-card: #1C1C20;
+  --color-background-popover: #222227;
+  --color-background-muted: #242429;
+  --color-background-inverted: #F4F4F5;
+  --color-accent: #FAFAFA;
+  --color-on-accent: #09090B;
+  --color-accent-muted: rgba(255, 255, 255, 0.08);
+  --color-neutral: rgba(255, 255, 255, 0.08);
+  --color-overlay-hover: rgba(255, 255, 255, 0.07);
+  --color-overlay-pressed: rgba(255, 255, 255, 0.12);
+  --color-text-primary: #F4F4F5;
+  --color-text-secondary: #A1A1AA;
+  --color-text-disabled: #52525B;
+  --color-icon-primary: #F4F4F5;
+  --color-icon-secondary: #A1A1AA;
+  --color-border: rgba(255, 255, 255, 0.12);
+  --color-border-control: rgba(255, 255, 255, 0.18);
+  --color-border-emphasized: rgba(255, 255, 255, 0.28);
+  --color-track: rgba(255, 255, 255, 0.12);
+  --color-success-muted: rgba(16, 185, 129, 0.18);
+  --color-text-success: #6EE7B7;
+  --color-warning-muted: rgba(245, 158, 11, 0.18);
+  --color-text-warning: #FCD34D;
+  --color-error-muted: rgba(244, 63, 94, 0.18);
+  --color-text-error: #FDA4AF;
+  --color-info-muted: rgba(59, 130, 246, 0.18);
+  --color-text-info: #93C5FD;
+}
+
+.admin-theme-light,
+.admin-theme-light [data-astryx-theme="neutral"],
+.admin-theme-light[data-astryx-theme="neutral"] {
+  color-scheme: light;
+  --color-background-body: #F3F4F6;
+  --color-background-surface: #FFFFFF;
+  --color-background-card: #FFFFFF;
+  --color-background-popover: #FFFFFF;
+  --color-background-muted: #F6F7F9;
+  --color-background-inverted: #111827;
+  --color-accent: #111827;
+  --color-on-accent: #FFFFFF;
+  --color-accent-muted: rgba(17, 24, 39, 0.06);
+  --color-neutral: rgba(17, 24, 39, 0.06);
+  --color-overlay-hover: rgba(17, 24, 39, 0.05);
+  --color-overlay-pressed: rgba(17, 24, 39, 0.1);
+  --color-text-primary: #111827;
+  --color-text-secondary: #525866;
+  --color-text-disabled: #9CA3AF;
+  --color-icon-primary: #111827;
+  --color-icon-secondary: #6B7280;
+  --color-border: #E2E4E9;
+  --color-border-control: #D1D5DB;
+  --color-border-emphasized: #9CA3AF;
+  --color-track: #E5E7EB;
+}
+
+/* Full-viewport Astryx shell container with distinct canvas vs rail */
 .admin-astryx-shell {
   height: 100vh;
   height: 100dvh;
   width: 100%;
   overflow: hidden;
+  background-color: var(--color-background-body);
 }
 
-/* Flat architectural precision — eliminate puffy card drop shadows */
-.admin-astryx-root,
-.admin-astryx-root [data-astryx-theme="neutral"] {
-  --shadow-low: none;
-  --shadow-med: 0 2px 10px rgba(0, 0, 0, 0.08);
-  --shadow-high: 0 12px 32px rgba(0, 0, 0, 0.16);
+.admin-astryx-shell [role="main"] {
+  background-color: var(--color-background-body);
 }
 
+.admin-astryx-shell aside,
+.admin-astryx-shell nav[aria-label="Admin Navigation"],
+.admin-astryx-shell header {
+  background-color: var(--color-background-surface);
+}
+
+/* Eliminate weak/muddy shadows inside dashboard */
 .admin-astryx-root .shadow-subtle,
 .admin-astryx-root .shadow-2xs,
 .admin-astryx-root .shadow-xs,
@@ -38,24 +110,163 @@
   box-shadow: none !important;
 }
 
-.admin-theme-light .admin-astryx-shell [role="main"] {
-  background-color: var(--color-background-surface);
+/* Unlayered defensive Astryx styles — guarantees crisp buttons, cards, and
+ * active nav rows even under aggressive extensions or stale unlayered CSS. */
+.admin-astryx-root .astryx-card {
+  background-color: var(--color-background-card);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
 }
 
-.admin-theme-dark .admin-astryx-shell [role="main"] {
-  background-color: var(--color-background-body);
+.admin-astryx-root .astryx-card[data-variant="muted"] {
+  background-color: var(--color-background-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.admin-astryx-root .astryx-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.admin-astryx-root .astryx-button[data-size="sm"] {
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.admin-astryx-root .astryx-button[data-size="md"] {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.admin-astryx-root .astryx-button[data-size="lg"] {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.admin-astryx-root .astryx-button[data-icon-only="true"],
+.admin-astryx-root .astryx-button:has(> svg:only-child) {
+  padding: 0;
+  min-width: 30px;
+}
+
+.admin-astryx-root .astryx-button[data-variant="primary"] {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  border-color: var(--color-accent);
+}
+
+.admin-astryx-root .astryx-button[data-variant="primary"]:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.admin-astryx-root .astryx-button[data-variant="secondary"] {
+  background-color: var(--color-background-card);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-control);
+}
+
+.admin-astryx-root .astryx-button[data-variant="secondary"]:hover:not(:disabled) {
+  background-color: var(--color-overlay-hover);
+  border-color: var(--color-border-emphasized);
+}
+
+.admin-astryx-root .astryx-button[data-variant="ghost"] {
+  background-color: transparent;
+  color: var(--color-text-primary);
+  border-color: transparent;
+}
+
+.admin-astryx-root .astryx-button[data-variant="ghost"]:hover:not(:disabled) {
+  background-color: var(--color-overlay-hover);
+}
+
+.admin-astryx-root .astryx-button[data-variant="destructive"] {
+  background-color: var(--color-error-muted);
+  color: var(--color-text-error);
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+.admin-astryx-root .astryx-side-nav-item[data-selected="selected"] {
+  background-color: var(--color-accent-muted);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.admin-astryx-root .astryx-segmented-control {
+  background-color: var(--color-background-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 2px;
+}
+
+.admin-astryx-root .astryx-segmented-control-item[data-selected="selected"] {
+  background-color: var(--color-background-card);
+  color: var(--color-text-primary);
 }
 
 .admin-astryx-root .astryx-badge {
   font-weight: 500;
+  border-radius: 9999px;
 }
 
-/* Ensure <Text as="p"> stays block-level across browsers */
 .admin-astryx-root p.astryx-text {
   display: block;
 }
 
-/* Replace chunky mauve storefront scrollbars with quiet Neutral scrollbars */
+/* Reusable clear section header & structured Studio card classes */
+.admin-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-secondary);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.admin-panel {
+  background-color: var(--color-background-card);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.admin-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background-color: var(--color-background-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.admin-panel-body {
+  padding: 18px;
+}
+
+.admin-panel-footer {
+  padding: 12px 18px;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-background-muted);
+}
+
+/* Neutral thin scrollbars inside admin */
 .admin-astryx-root,
 .admin-astryx-root * {
   scrollbar-width: thin;
@@ -85,9 +296,9 @@
 /* Floating Astryx Banner toast placement */
 .admin-astryx-toast {
   position: fixed;
-  top: 64px;
+  top: 60px;
   right: 20px;
-  z-index: 60;
+  z-index: 80;
   max-width: min(420px, calc(100vw - 32px));
 }
 
@@ -103,12 +314,13 @@
   padding-right: 2.75rem;
 }
 
-/* Crisp visible borders on legacy native selects/inputs inside tabs & modals */
+/* Crisp visible borders on native selects/inputs/textareas inside tabs & studio */
 .admin-astryx-root select,
 .admin-astryx-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.astryx-text-input input),
 .admin-astryx-root textarea {
   border-color: var(--color-border-control);
   color: var(--color-text-primary);
+  background-color: var(--color-background-surface);
 }
 
 .admin-astryx-root select:focus,
@@ -125,10 +337,7 @@
 }
 
 /* ----------------------------------------------------------------------------
- * Full Neutral Theme Mapping for Legacy Table, Coupon & Modal Markup
- * Neutralizes remaining hardcoded storefront beige, mauve, gold, and dark hex
- * utilities strictly inside .admin-astryx-root so every tab & modal stays
- * cohesive in both Light and Dark Mode.
+ * Neutral Theme Mapping for Legacy Table, Coupon & Modal Markup
  * ---------------------------------------------------------------------------- */
 .admin-astryx-root .bg-\[\#141312\],
 .admin-astryx-root .bg-\[\#12100F\] {
@@ -161,14 +370,10 @@
 .admin-astryx-root .bg-\[\#292624\],
 .admin-astryx-root .bg-\[\#18181B\],
 .admin-astryx-root .bg-\[\#C5A880\],
+.admin-astryx-root .bg-\[\#8E6D87\],
 .admin-astryx-root .bg-gradient-to-r.from-\[\#C5A880\],
 .admin-astryx-root .bg-gradient-to-r.from-\[\#A783A2\] {
   background-image: none;
-  background-color: var(--color-background-inverted);
-  color: var(--color-background-surface);
-}
-
-.admin-astryx-root .bg-\[\#8E6D87\] {
   background-color: var(--color-background-inverted);
   color: var(--color-background-surface);
 }
