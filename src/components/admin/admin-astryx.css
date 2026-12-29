@@ -1,13 +1,13 @@
 /* ============================================================================
  * Astryx by Meta — Native Neutral Theme Layer (Admin Portal Only)
  * Imported ONLY by lazy-loaded AdminDashboard.tsx and AdminLogin.tsx.
- * Storefront pages never download Astryx JS/CSS or fonts.
+ * Storefront pages never download Astryx JS/CSS or Figtree fonts.
  *
  * Cascade order (declared first in src/index.css):
  *   @layer reset, base, astryx-base, astryx-theme;
  * Tailwind v3 Preflight is wrapped inside @layer base by postcss.config.js so
  * ALL native Astryx component styles (@layer astryx-base) and Neutral theme
- * tokens (@layer astryx-theme) win cleanly without manual component hacks.
+ * tokens (@layer astryx-theme) win cleanly.
  * ============================================================================ */
 
 @import '@astryxdesign/theme-neutral/fonts.css';
@@ -22,19 +22,19 @@
   overflow: hidden;
 }
 
-/* Flat architectural precision — eliminate puffy low-elevation card shadows */
+/* Flat architectural precision — eliminate puffy card drop shadows */
 .admin-astryx-root,
 .admin-astryx-root [data-astryx-theme="neutral"] {
   --shadow-low: none;
   --shadow-med: 0 2px 10px rgba(0, 0, 0, 0.08);
-  --shadow-high: 0 10px 28px rgba(0, 0, 0, 0.14);
+  --shadow-high: 0 12px 32px rgba(0, 0, 0, 0.16);
 }
 
-/* Calm, restrained borders & subtle badge fills matching Neutral minimalism */
 .admin-astryx-root .shadow-subtle,
 .admin-astryx-root .shadow-2xs,
 .admin-astryx-root .shadow-xs,
-.admin-astryx-root .shadow-sm {
+.admin-astryx-root .shadow-sm,
+.admin-astryx-root .shadow-card {
   box-shadow: none !important;
 }
 
@@ -50,15 +50,42 @@
   font-weight: 500;
 }
 
-/* Keep <Text as="p"> block-level across browsers */
+/* Ensure <Text as="p"> stays block-level across browsers */
 .admin-astryx-root p.astryx-text {
   display: block;
+}
+
+/* Replace chunky mauve storefront scrollbars with quiet Neutral scrollbars */
+.admin-astryx-root,
+.admin-astryx-root * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-emphasized) transparent;
+}
+.admin-astryx-root::-webkit-scrollbar,
+.admin-astryx-root *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.admin-astryx-root::-webkit-scrollbar-track,
+.admin-astryx-root *::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-astryx-root::-webkit-scrollbar-thumb,
+.admin-astryx-root *::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-emphasized);
+  border-radius: 9999px;
+}
+
+/* Keep admin headings and inputs in crisp Figtree sans (preserve serif on paper invoices) */
+.admin-astryx-root .font-serif:not(.printable-invoice *):not(.printable-courier-slip *),
+.admin-astryx-root .font-editorial:not(.printable-invoice *):not(.printable-courier-slip *) {
+  font-family: var(--font-family-heading) !important;
 }
 
 /* Floating Astryx Banner toast placement */
 .admin-astryx-toast {
   position: fixed;
-  top: 72px;
+  top: 64px;
   right: 20px;
   z-index: 60;
   max-width: min(420px, calc(100vw - 32px));
@@ -76,10 +103,32 @@
   padding-right: 2.75rem;
 }
 
+/* Crisp visible borders on legacy native selects/inputs inside tabs & modals */
+.admin-astryx-root select,
+.admin-astryx-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.astryx-text-input input),
+.admin-astryx-root textarea {
+  border-color: var(--color-border-control);
+  color: var(--color-text-primary);
+}
+
+.admin-astryx-root select:focus,
+.admin-astryx-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.astryx-text-input input):focus,
+.admin-astryx-root textarea:focus {
+  border-color: var(--color-border-emphasized);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-neutral);
+}
+
+.admin-astryx-root select option {
+  background-color: var(--color-background-popover);
+  color: var(--color-text-primary);
+}
+
 /* ----------------------------------------------------------------------------
- * Neutral Theme Mapping for Legacy Table / Modal Markup Inside Admin Tabs
- * Keeps every older table, filter dropdown, and modal outside <main> aligned
- * with Astryx Neutral's exact light & dark surface hierarchy.
+ * Full Neutral Theme Mapping for Legacy Table, Coupon & Modal Markup
+ * Neutralizes remaining hardcoded storefront beige, mauve, gold, and dark hex
+ * utilities strictly inside .admin-astryx-root so every tab & modal stays
+ * cohesive in both Light and Dark Mode.
  * ---------------------------------------------------------------------------- */
 .admin-astryx-root .bg-\[\#141312\],
 .admin-astryx-root .bg-\[\#12100F\] {
@@ -91,7 +140,15 @@
 .admin-astryx-root .bg-\[\#1A1619\],
 .admin-astryx-root .bg-\[\#1C1814\],
 .admin-astryx-root .bg-\[\#1F1D1B\],
-.admin-astryx-root .bg-\[\#2A2229\] {
+.admin-astryx-root .bg-\[\#1B1916\],
+.admin-astryx-root .bg-\[\#1E1C1A\],
+.admin-astryx-root .bg-\[\#2B2724\],
+.admin-astryx-root .bg-\[\#2A2229\],
+.admin-astryx-root .bg-\[\#FAF8F5\],
+.admin-astryx-root .bg-\[\#FAF6F2\],
+.admin-astryx-root .bg-\[\#FAF6FA\],
+.admin-astryx-root .bg-\[\#F5F2EC\],
+.admin-astryx-root .bg-\[\#F2EFEA\] {
   background-color: var(--color-background-muted);
 }
 
@@ -99,29 +156,60 @@
   background-color: var(--color-background-body);
 }
 
+.admin-astryx-root .bg-\[\#181615\],
+.admin-astryx-root .bg-\[\#1E1B18\],
+.admin-astryx-root .bg-\[\#292624\],
+.admin-astryx-root .bg-\[\#18181B\],
+.admin-astryx-root .bg-\[\#C5A880\],
+.admin-astryx-root .bg-gradient-to-r.from-\[\#C5A880\],
+.admin-astryx-root .bg-gradient-to-r.from-\[\#A783A2\] {
+  background-image: none;
+  background-color: var(--color-background-inverted);
+  color: var(--color-background-surface);
+}
+
+.admin-astryx-root .bg-\[\#8E6D87\] {
+  background-color: var(--color-background-inverted);
+  color: var(--color-background-surface);
+}
+
 .admin-astryx-root .hover\:bg-\[\#1A1918\]:hover,
 .admin-astryx-root .hover\:bg-\[\#1A1918\]\/60:hover,
 .admin-astryx-root .hover\:bg-\[\#141312\]:hover,
+.admin-astryx-root .hover\:bg-\[\#1E1C1A\]:hover,
+.admin-astryx-root .hover\:bg-\[\#F5F2EC\]:hover,
+.admin-astryx-root .hover\:bg-\[\#F2EFEA\]:hover,
+.admin-astryx-root .hover\:bg-\[\#E8E2D9\]:hover,
 .admin-astryx-root .hover\:bg-white\/\[0\.08\]:hover,
-.admin-astryx-root .hover\:bg-white\/\[0\.06\]:hover {
+.admin-astryx-root .hover\:bg-white\/\[0\.06\]:hover,
+.admin-astryx-root .hover\:bg-white\/\[0\.03\]:hover {
   background-color: var(--color-overlay-hover);
 }
 
 .admin-astryx-root .text-stone-100,
 .admin-astryx-root .text-stone-200,
-.admin-astryx-root .text-stone-300 {
+.admin-astryx-root .text-stone-300,
+.admin-astryx-root .text-\[\#1E1B18\],
+.admin-astryx-root .text-\[\#292624\],
+.admin-astryx-root .text-\[\#5B3D55\] {
   color: var(--color-text-primary);
 }
 
 .admin-astryx-root .text-stone-400,
 .admin-astryx-root .text-stone-500,
-.admin-astryx-root .text-\[\#78716C\] {
+.admin-astryx-root .text-\[\#78716C\],
+.admin-astryx-root .text-\[\#5C5652\],
+.admin-astryx-root .text-\[\#6E6761\],
+.admin-astryx-root .text-\[\#9C948C\] {
   color: var(--color-text-secondary);
 }
 
 .admin-astryx-root .text-\[\#C5A880\],
 .admin-astryx-root .text-\[\#C4A5C2\],
-.admin-astryx-root .text-\[\#E0C086\] {
+.admin-astryx-root .text-\[\#E0C086\],
+.admin-astryx-root .text-\[\#8E6D87\],
+.admin-astryx-root .text-\[\#A783A2\],
+.admin-astryx-root .text-\[\#8B5E86\] {
   color: var(--color-text-primary);
 }
 
@@ -130,13 +218,24 @@
 .admin-astryx-root .border-white\/\[0\.08\],
 .admin-astryx-root .border-white\/\[0\.1\],
 .admin-astryx-root .border-white\/\[0\.12\],
+.admin-astryx-root .border-white\/\[0\.18\],
 .admin-astryx-root .border-\[\#2D2926\],
-.admin-astryx-root .border-\[\#443542\] {
+.admin-astryx-root .border-\[\#443542\],
+.admin-astryx-root .border-\[\#E8E2D9\],
+.admin-astryx-root .border-\[\#E4DFD8\],
+.admin-astryx-root .border-\[\#D6CFC5\],
+.admin-astryx-root .border-\[\#E2D5E5\],
+.admin-astryx-root .border-\[\#C5A880\]\/50,
+.admin-astryx-root .border-\[\#C5A880\]\/40,
+.admin-astryx-root .border-\[\#8E6D87\]\/40,
+.admin-astryx-root .border-\[\#A783A2\]\/30,
+.admin-astryx-root .border-\[\#A783A2\]\/50 {
   border-color: var(--color-border);
 }
 
 .admin-astryx-root .divide-white\/\[0\.08\] > :not([hidden]) ~ :not([hidden]),
-.admin-astryx-root .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]) {
+.admin-astryx-root .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]),
+.admin-astryx-root .divide-\[\#F2ECE5\] > :not([hidden]) ~ :not([hidden]) {
   border-color: var(--color-border);
 }
 
@@ -168,7 +267,7 @@
   background-color: var(--color-success-muted);
 }
 
-.admin-theme-light .text-white:not(button):not(.bg-\[\#181615\] *):not(.bg-\[\#292624\] *):not(.bg-\[\#18181B\] *):not(.bg-\[\#8F3B30\] *):not(.bg-\[\#3B5432\] *):not(.bg-rose-500 *):not(.bg-emerald-600 *):not(.printable-invoice *):not(.printable-courier-slip *) {
+.admin-theme-light .text-white:not(button):not(.bg-\[\#181615\] *):not(.bg-\[\#292624\] *):not(.bg-\[\#18181B\] *):not(.bg-\[\#8E6D87\] *):not(.bg-\[\#8F3B30\] *):not(.bg-\[\#3B5432\] *):not(.bg-rose-500 *):not(.bg-emerald-600 *):not(.printable-invoice *):not(.printable-courier-slip *) {
   color: var(--color-text-primary);
 }
 .admin-theme-light .bg-\[\#1F1D1B\] .text-white {
@@ -178,20 +277,21 @@
 .admin-theme-light .bg-\[\#181615\].text-white,
 .admin-theme-light .bg-\[\#292624\].text-white,
 .admin-theme-light .bg-\[\#18181B\].text-white,
+.admin-theme-light .bg-\[\#8E6D87\].text-white,
 .admin-theme-light .bg-\[\#8F3B30\].text-white,
 .admin-theme-light .bg-\[\#3B5432\].text-white {
   color: #FFFFFF;
 }
 
-.admin-astryx-root select option {
-  background-color: var(--color-background-popover);
-  color: var(--color-text-primary);
-}
-
-.admin-theme-light select,
-.admin-theme-light input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-.admin-theme-light textarea {
-  color: var(--color-text-primary);
+.admin-theme-dark .bg-\[\#181615\],
+.admin-theme-dark .bg-\[\#1E1B18\],
+.admin-theme-dark .bg-\[\#292624\],
+.admin-theme-dark .bg-\[\#18181B\],
+.admin-theme-dark .bg-\[\#C5A880\],
+.admin-theme-dark .bg-\[\#8E6D87\],
+.admin-theme-dark .bg-gradient-to-r.from-\[\#C5A880\],
+.admin-theme-dark .bg-gradient-to-r.from-\[\#A783A2\] {
+  color: #111111;
 }
 
 /* Preserve crisp white paper contrast for printable invoices & shipping labels */

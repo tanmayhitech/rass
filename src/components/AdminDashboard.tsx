@@ -1517,7 +1517,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     window.print();
   };
 
-  const activeNavTitle = activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media Manager' : activeTab === 'products' ? `Products & Stock (${products.length})` : activeTab === 'orders' ? `Orders (${orders.length})` : activeTab.replace('_', ' ');
+  const activeNavTitle = activeTab === 'performance' ? 'Best Sellers' : activeTab === 'home_media' ? 'Home Media' : activeTab === 'ledger' ? 'Order Ledger' : activeTab === 'products' ? `Products & Stock (${products.length})` : activeTab === 'orders' ? `Orders (${orders.length})` : activeTab.replace('_', ' ');
 
   const adminSideNav = (
     <SideNav
@@ -1536,80 +1536,65 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       header={
         <SideNavHeading
           heading="Rass Admin"
-          superheading="BY RIDDHIMA"
-          subheading="Atelier Command"
+          subheading="by Riddhima"
           icon={
             <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 font-semibold text-xs"
               style={{
-                backgroundColor: 'var(--color-background-inverted)',
-                color: 'var(--color-background-surface)',
+                backgroundColor: 'var(--color-background-muted)',
+                border: '1px solid var(--color-border)',
+                color: 'var(--color-text-primary)',
               }}
             >
-              <Sparkles className="w-4 h-4" />
+              R
             </div>
           }
         />
       }
+      topContent={<Divider />}
       footer={
-        <div className="space-y-2 p-1">
-          <div className="grid grid-cols-2 gap-1.5">
-            <Button
-              label="CSV"
-              variant="secondary"
-              size="sm"
-              width="100%"
-              tooltip="Export order ledger CSV"
-              icon={<Download className="w-3.5 h-3.5" />}
-              onClick={() => {
-                AnalyticsService.downloadLedgerCSV(orders);
-                setIsMobileMenuOpen(false);
-              }}
-            />
-            <Button
-              label="DB"
-              variant="secondary"
-              size="sm"
-              width="100%"
-              tooltip="Database diagnostics & live sync"
-              icon={
-                <StatusDot
-                  variant={
-                    realtimeStatus === 'connected'
-                      ? 'success'
-                      : realtimeStatus === 'error'
-                        ? 'warning'
-                        : 'neutral'
-                  }
-                  label="Database connection status"
-                  isPulsing={realtimeStatus !== 'connected'}
-                />
-              }
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                setIsDiagnosticsOpen(true);
-              }}
-            />
-          </div>
-          <Divider />
-          <Button
+        <div className="space-y-0.5">
+          <SideNavItem
+            label="Export CSV"
+            icon={<Download className="w-4 h-4" />}
+            onClick={() => {
+              AnalyticsService.downloadLedgerCSV(orders);
+              setIsMobileMenuOpen(false);
+            }}
+          />
+          <SideNavItem
+            label="DB Diagnostics"
+            icon={<Database className="w-4 h-4" />}
+            endContent={
+              <StatusDot
+                variant={
+                  realtimeStatus === 'connected'
+                    ? 'success'
+                    : realtimeStatus === 'error'
+                      ? 'warning'
+                      : 'neutral'
+                }
+                label="Database connection status"
+                isPulsing={realtimeStatus !== 'connected'}
+              />
+            }
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              setIsDiagnosticsOpen(true);
+            }}
+          />
+          <SideNavItem
             label="Back to Store"
-            variant="ghost"
-            size="sm"
-            width="100%"
-            icon={<ArrowLeft className="w-3.5 h-3.5" />}
+            icon={<ArrowLeft className="w-4 h-4" />}
             onClick={() => {
               setIsMobileMenuOpen(false);
               onBackToStore();
             }}
           />
           {onLogout && (
-            <Button
+            <SideNavItem
               label="Log Out"
-              variant="ghost"
-              size="sm"
-              width="100%"
-              icon={<LogOut className="w-3.5 h-3.5" />}
+              icon={<LogOut className="w-4 h-4" />}
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 if (window.confirm('Log out of administrative session and return to storefront?')) {
@@ -1815,23 +1800,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
 
-          {onLogout && (
-            <span className="hidden sm:inline-flex">
-              <Button
-                label="Log Out"
-                variant="ghost"
-                size="sm"
-                isIconOnly
-                icon={<LogOut className="w-3.5 h-3.5" />}
-                tooltip="Log out"
-                onClick={() => {
-                  if (window.confirm('Log out of administrative session and return to storefront?')) {
-                    onLogout();
-                  }
-                }}
-              />
-            </span>
-          )}
+
         </div>
       }
     />
@@ -2326,28 +2295,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </Card>
 
                 <Card variant="default" padding={5} elevation="none">
-                  <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em] block">
-                    Low Stock Alerts
-                  </Text>
-                  <div className="flex items-center flex-wrap gap-2 mt-1">
-                    <span className={`text-2xl font-bold tabular-nums tracking-tight ${
-                      stockValuation.lowStockSKUs > 0 ? (isDark ? 'text-rose-300' : 'text-rose-600') : 'text-emerald-600'
-                    }`}>
-                      {stockValuation.lowStockSKUs} {stockValuation.lowStockSKUs === 1 ? 'piece' : 'pieces'}
-                    </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <Text type="supporting" size="sm" weight="semibold" color="secondary" className="uppercase tracking-[0.08em]">
+                      Low Stock
+                    </Text>
                     {stockValuation.lowStockSKUs > 0 && (
                       <Button
-                        label={productSortBy === 'stock_asc' ? 'Least First' : 'Sort Low Stock'}
-                        variant={productSortBy === 'stock_asc' ? 'destructive' : 'secondary'}
+                        label={productSortBy === 'stock_asc' ? 'Sorted' : 'Filter'}
+                        variant="ghost"
                         size="sm"
                         onClick={() => setProductSortBy('stock_asc')}
                       />
                     )}
                   </div>
+                  <span className="text-2xl font-bold tabular-nums tracking-tight mt-1 block">
+                    {stockValuation.lowStockSKUs} pcs
+                  </span>
                   <Text type="supporting" size="sm" color="secondary" className="mt-1 block">
                     {stockValuation.lowStockSKUs > 0
-                      ? 'Designs with 3 or fewer units remaining'
-                      : 'All jewellery pieces are well-stocked'}
+                      ? '3 or fewer units remaining'
+                      : 'All pieces well-stocked'}
                   </Text>
                 </Card>
               </div>
@@ -2583,33 +2550,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <table className="w-full text-left text-xs min-w-[700px]">
                     <thead className="bg-[#1A1918] text-stone-400 uppercase font-semibold text-[11px] tracking-wider border-b border-white/[0.08]">
                       <tr>
-                        <th className="py-3 px-4">Design &amp; SKU</th>
-                        <th className="py-3 px-4">Category</th>
-                        <th className="py-3 px-4">
+                        <th className="py-3 px-4 whitespace-nowrap">Design &amp; SKU</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Category</th>
+                        <th className="py-3 px-4 whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => setProductSortBy(prev => prev === 'price_asc' ? 'price_desc' : 'price_asc')}
-                            className="flex items-center space-x-1 uppercase hover:text-stone-100 cursor-pointer"
+                            className="flex items-center space-x-1 uppercase cursor-pointer"
                           >
-                            <span>Selling Price</span>
+                            <span>Price</span>
                             {productSortBy === 'price_asc' && <span>↑</span>}
                             {productSortBy === 'price_desc' && <span>↓</span>}
                           </button>
                         </th>
-                        <th className="py-3 px-4">
+                        <th className="py-3 px-4 whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => setProductSortBy(prev => prev === 'stock_asc' ? 'stock_desc' : 'stock_asc')}
-                            className="flex items-center space-x-1 uppercase hover:text-stone-100 cursor-pointer"
+                            className="flex items-center space-x-1 uppercase cursor-pointer"
                             title="Click to sort by stock units"
                           >
-                            <span>Stock on Hand</span>
-                            {productSortBy === 'stock_asc' && <span className="text-rose-300 font-bold">↑ (Least First)</span>}
-                            {productSortBy === 'stock_desc' && <span className="text-emerald-700 font-bold">↓ (Most First)</span>}
+                            <span>Stock</span>
+                            {productSortBy === 'stock_asc' && <span className="font-bold">↑</span>}
+                            {productSortBy === 'stock_desc' && <span className="font-bold">↓</span>}
                           </button>
                         </th>
-                        <th className="py-3 px-4">Website Status</th>
-                        <th className="py-3 px-4 text-right">Actions</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/[0.08]">
@@ -2806,7 +2773,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="search"
                       label="Search orders"
                       isLabelHidden
-                      placeholder="Search by Order ID, customer, phone..."
+                      placeholder="Search ID, customer, phone..."
                       value={orderSearch}
                       onChange={(val) => setOrderSearch(val)}
                       startIcon={<Search className="w-3.5 h-3.5 opacity-60" />}
@@ -2947,19 +2914,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* Desktop Orders Table */}
                 <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left text-xs font-sans min-w-[1040px]">
-                    <thead className={`text-[11px] font-sans font-semibold uppercase tracking-[0.08em] border-b transition-colors ${
+                  <table className="w-full text-left text-xs font-sans">
+                    <thead className={`text-[11px] font-sans font-semibold uppercase tracking-[0.06em] border-b transition-colors ${
                       isDark ? 'bg-[#181716] text-stone-400 border-white/[0.08]' : 'bg-[#F5F2EC] text-[#78716C] border-[#E8E2D9]'
                     }`}>
                       <tr>
-                        <th className="py-3 px-4 whitespace-nowrap min-w-[170px]">Order ID & Date</th>
-                        <th className="py-3 px-4 min-w-[150px]">Customer</th>
-                        <th className="py-3 px-4 min-w-[200px]">Items</th>
-                        <th className="py-3 px-4 whitespace-nowrap min-w-[110px]">Paid Total</th>
-                        <th className="py-3 px-4 whitespace-nowrap min-w-[120px]">Payment</th>
-                        <th className="py-3 px-4 whitespace-nowrap min-w-[130px]">Fulfilment Status</th>
-                        <th className="py-3 px-4 whitespace-nowrap min-w-[150px]">Courier & AWB</th>
-                        <th className="py-3 px-4 whitespace-nowrap text-right min-w-[150px]">Documents</th>
+                        <th className="py-3 px-3 whitespace-nowrap">Order</th>
+                        <th className="py-3 px-3 whitespace-nowrap">Customer</th>
+                        <th className="py-3 px-3">Items</th>
+                        <th className="py-3 px-3 whitespace-nowrap">Total</th>
+                        <th className="py-3 px-3 whitespace-nowrap">Payment</th>
+                        <th className="py-3 px-3 whitespace-nowrap">Status</th>
+                        <th className="py-3 px-3 whitespace-nowrap">Courier</th>
+                        <th className="py-3 px-3 whitespace-nowrap text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className={`divide-y transition-colors ${isDark ? 'divide-white/[0.06]' : 'divide-[#F2ECE5]'}`}>
@@ -2991,11 +2958,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider uppercase inline-flex items-center gap-1.5 ${
                               o.paymentStatus === 'captured'
                                 ? isDark ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                : o.paymentStatus === 'refunded'
+                                : o.paymentStatus === 'refunded' || o.paymentStatus === 'failed'
                                 ? isDark ? 'bg-rose-950/60 text-rose-300 border border-rose-800/40' : 'bg-rose-50 text-rose-800 border border-rose-200'
                                 : isDark ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'bg-amber-50 text-amber-800 border border-amber-200'
                             }`}>
-                              <span className={`w-1.5 h-1.5 rounded-full ${o.paymentStatus === 'captured' ? 'bg-emerald-400' : o.paymentStatus === 'refunded' ? 'bg-rose-400' : 'bg-amber-400'}`} />
+                              <span className={`w-1.5 h-1.5 rounded-full ${o.paymentStatus === 'captured' ? 'bg-emerald-400' : (o.paymentStatus === 'refunded' || o.paymentStatus === 'failed') ? 'bg-rose-400' : 'bg-amber-400'}`} />
                               <span>{o.paymentStatus || 'CAPTURED'}</span>
                             </span>
                           </td>
@@ -3302,16 +3269,15 @@ Tracking Number: ${o.awbNumber}` : '') +
 
                         {/* Save Button */}
                         <div className="pt-2">
-                          <button
-                            type="button"
+                          <Button
+                            label="Save Settings"
+                            variant="primary"
+                            size="md"
                             onClick={() => {
                               couponService.saveFestiveCampaign(festiveCampaign);
                               showNotification('Popup settings saved successfully!');
                             }}
-                            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110 font-semibold shadow-xs text-xs font-bold uppercase tracking-wider cursor-pointer transition-all shadow-xs active:scale-95"
-                          >
-                            Save Settings
-                          </button>
+                          />
                         </div>
 
                       </div>
@@ -3578,14 +3544,14 @@ Tracking Number: ${o.awbNumber}` : '') +
                   }));
 
                 const sliceColors = [
-                  '#B49A6C', // Gold
-                  '#18181B', // Charcoal
-                  '#A783A2', // Mauve
-                  '#869E7B', // Sage Forest
-                  '#8F3B30', // Rust
-                  '#475569', // Slate
+                  '#18181B', // Primary Neutral
+                  '#52525B', // Slate 600
+                  '#71717A', // Zinc 500
+                  '#A1A1AA', // Zinc 400
+                  '#2563EB', // Blue
+                  '#059669', // Emerald
                   '#D97706', // Amber
-                  '#0D9488', // Teal
+                  '#D4D4D8', // Zinc 300
                 ];
 
                 const radius = 38;
@@ -3790,7 +3756,7 @@ Tracking Number: ${o.awbNumber}` : '') +
                                     isLabelHidden
                                     value={pct}
                                     max={100}
-                                    variant={idx === 0 ? 'success' : 'accent'}
+                                    variant="accent"
                                   />
                                 </div>
                               );
@@ -3935,32 +3901,47 @@ Tracking Number: ${o.awbNumber}` : '') +
           {/* TAB: FINANCIAL ORDER LEDGER */}
           {/* ----------------------------------------------------------------- */}
           {activeTab === 'ledger' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <Heading level={1}>Order Ledger</Heading>
+                  <Text as="p" display="block" type="supporting" size="sm" color="secondary">
+                    {orders.length} orders · GST &amp; financial settlement log
+                  </Text>
+                </div>
+                <Button
+                  label="Export CSV"
+                  variant="secondary"
+                  size="sm"
+                  icon={<Download className="w-3.5 h-3.5" />}
+                  onClick={() => AnalyticsService.downloadLedgerCSV(orders)}
+                />
+              </div>
               <Card variant="default" padding={0} elevation="none" className="overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs min-w-[820px]">
+                  <table className="w-full text-left text-xs min-w-[920px]">
                     <thead className="bg-[#1A1918] text-stone-400 uppercase font-semibold text-[11px] tracking-wider border-b border-white/[0.08]">
                       <tr>
-                        <th className="py-2.5 px-4">Order Ref</th>
-                        <th className="py-2.5 px-4">Date</th>
-                        <th className="py-2.5 px-4">Patron</th>
-                        <th className="py-2.5 px-4">Subtotal</th>
-                        <th className="py-2.5 px-4">Discounts</th>
-                        <th className="py-2.5 px-4">Shipping</th>
-                        <th className="py-2.5 px-4">Total Paid</th>
-                        <th className="py-2.5 px-4">Net Contribution</th>
-                        <th className="py-2.5 px-4 text-right">Documents</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Order Ref</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Date</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Customer</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Subtotal</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Discounts</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Shipping</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Total Paid</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Net</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-right">Documents</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/[0.08] font-mono text-[11px]">
                       {orders.map((o) => (
                         <tr key={o.id} className="hover:bg-[#1A1918]/60 transition-colors">
-                          <td className="py-2.5 px-4 font-bold text-stone-100">{o.id}</td>
-                          <td className="py-2.5 px-4 text-stone-400">
+                          <td className="py-3 px-4 font-bold text-stone-100 whitespace-nowrap">{o.id}</td>
+                          <td className="py-3 px-4 text-stone-400 whitespace-nowrap">
                             <div>{o.date}</div>
                             <div className="text-[10px] text-stone-500 font-sans">{o.orderTime || '02:30 PM'}</div>
                           </td>
-                          <td className="py-2.5 px-4 font-sans font-medium text-stone-100">{o.customerName}</td>
+                          <td className="py-3 px-4 font-sans font-medium text-stone-100 whitespace-nowrap">{o.customerName}</td>
                           <td className="py-2.5 px-4 text-stone-100">₹{o.subtotal.toLocaleString('en-IN')}</td>
                           <td className="py-2.5 px-4 text-emerald-300">{o.discount > 0 ? `-₹${o.discount.toLocaleString('en-IN')}` : '₹0'}</td>
                           <td className="py-2.5 px-4 text-stone-100">₹{o.shippingFee}</td>
@@ -4351,31 +4332,38 @@ Tracking Number: ${o.awbNumber}` : '') +
       {/* CHARCOAL, BLACK & WHITE EYE-FRIENDLY LUXURY SUITE                   */}
       {/* ===================================================================== */}
       {isNewProductModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className={`relative w-full sm:max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92vh] sm:rounded-2xl border shadow-2xl overflow-hidden flex flex-col transition-colors ${
-            isDark ? 'bg-[#141312] border-white/[0.1] text-white' : 'bg-[#FAF8F5] border-[#E8E2D9] text-[#1E1B18]'
-          }`}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-product-modal-title"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-xs animate-fadeIn"
+        >
+          <div
+            className="relative w-full sm:max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[90vh] sm:rounded-xl overflow-hidden flex flex-col"
+            style={{
+              backgroundColor: 'var(--color-background-card)',
+              border: '1px solid var(--color-border)',
+              color: 'var(--color-text-primary)',
+            }}
+          >
             
             {/* Modal Header */}
-            <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b flex items-center justify-between shrink-0 gap-3 ${
-              isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-            }`}>
-              <div className="flex items-center space-x-3 min-w-0">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  isDark ? 'bg-[#1F1D1B] border border-white/[0.08]' : 'bg-[#FAF6F2] border border-[#E8E2D9]'
-                }`}>
-                  <Sparkles className="w-4 h-4 text-[#C5A880]" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-serif font-bold text-sm sm:text-base truncate">
-                    {editingProductId ? 'Edit Creation' : 'Add New Creation'}
-                  </h3>
-                  <p className={`text-[11px] truncate ${isDark ? 'text-stone-400' : 'text-[#78716C]'}`}>
-                    {editingProductId
-                      ? 'Update title, pricing, photo, or status • Stock managed via Products & Stock'
-                      : 'Quick-publish in seconds • Auto-fills artisan specs'}
-                  </p>
-                </div>
+            <div
+              className="px-5 py-3.5 flex items-center justify-between shrink-0 gap-3"
+              style={{
+                backgroundColor: 'var(--color-background-card)',
+                borderBottom: '1px solid var(--color-border)',
+              }}
+            >
+              <div className="min-w-0">
+                <Heading level={3} id="add-product-modal-title" maxLines={1}>
+                  {editingProductId ? 'Edit Product' : 'Add Product'}
+                </Heading>
+                <Text as="p" display="block" type="supporting" size="sm" color="secondary" maxLines={1}>
+                  {editingProductId
+                    ? 'Update title, pricing, photos, or visibility'
+                    : 'Upload photos and essentials — artisan specs auto-fill below'}
+                </Text>
               </div>
 
               <div className="flex items-center space-x-2 shrink-0">
@@ -4408,29 +4396,31 @@ Tracking Number: ${o.awbNumber}` : '') +
                   </button>
                 </div>
 
-                <button
-                  type="button"
+                <Button
+                  label="Close Add Product Modal"
+                  variant="ghost"
+                  size="sm"
+                  isIconOnly
+                  icon={<X className="w-4 h-4" />}
                   onClick={handleCloseProductModal}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                    isDark ? 'text-stone-400 hover:text-white hover:bg-white/[0.08]' : 'text-[#78716C] hover:text-[#1E1B18] hover:bg-[#F2EFEA]'
-                  }`}
-                  aria-label="Close Add Product Modal"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                />
               </div>
             </div>
 
-            {/* Split Screen Grid: Form (7 cols) + Live Preview (5 cols) */}
-            <div className="grid grid-cols-1 md:grid-cols-12 flex-1 overflow-y-auto">
+            {/* Split Screen Grid: Independently Scrollable Form + Static Live Preview */}
+            <div className="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-hidden">
               
               {/* LEFT COLUMN: ESSENTIALS-FIRST FORM */}
               <form
                 id="new-product-form"
                 onSubmit={(e) => handleSaveNewProduct(e, false)}
-                className={`p-4 sm:p-6 md:col-span-7 space-y-4 sm:space-y-5 text-xs md:border-r ${
+                className={`p-5 sm:p-6 md:col-span-7 space-y-5 text-xs overflow-y-auto min-h-0 md:border-r ${
                   addProductMobileTab === 'preview' ? 'hidden md:block' : 'block'
-                } ${isDark ? 'border-white/[0.08] bg-[#141312]' : 'border-[#E8E2D9] bg-white'}`}
+                }`}
+                style={{
+                  backgroundColor: 'var(--color-background-card)',
+                  borderColor: 'var(--color-border)',
+                }}
               >
                 
                 {/* 1. Multi-Angle Photo Upload / URL / Category Default + Gallery Manager */}
@@ -5116,14 +5106,15 @@ Tracking Number: ${o.awbNumber}` : '') +
               </form>
 
               {/* RIGHT COLUMN: LIVE STOREFRONT CARD PREVIEW */}
-              <div className={`p-6 md:col-span-5 flex flex-col items-center justify-center ${
-                addProductMobileTab === 'form' ? 'hidden md:flex' : 'flex'
-              } ${isDark ? 'bg-[#181716]' : 'bg-[#F5F2EC]'}`}>
-                <span className={`text-[10px] uppercase font-bold tracking-widest block mb-3 ${
-                  isDark ? 'text-stone-300' : 'text-[#78716C]'
-                }`}>
+              <div
+                className={`p-6 pb-8 md:col-span-5 flex flex-col items-center justify-center overflow-y-auto min-h-0 ${
+                  addProductMobileTab === 'form' ? 'hidden md:flex' : 'flex'
+                }`}
+                style={{ backgroundColor: 'var(--color-background-muted)' }}
+              >
+                <Text type="supporting" size="sm" weight="medium" color="secondary" className="mb-3">
                   Live Storefront Preview
-                </span>
+                </Text>
 
                 {/* Replica Product Card */}
                 <div className={`w-full max-w-[260px] rounded-2xl border shadow-card overflow-hidden ${
@@ -5187,60 +5178,49 @@ Tracking Number: ${o.awbNumber}` : '') +
               </div>
             </div>
 
-            {/* Sticky Bottom Action Bar (Always reachable on Mobile & Desktop) */}
-            <div className={`px-4 sm:px-6 py-3 border-t flex items-center justify-between gap-2 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
-              isDark ? 'bg-[#141312] border-white/[0.08]' : 'bg-white border-[#E8E2D9]'
-            }`}>
-              <button
-                type="button"
+            {/* Sticky Bottom Action Bar (Native Astryx Buttons) */}
+            <div
+              className="px-5 py-3 flex items-center justify-between gap-2 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+              style={{
+                backgroundColor: 'var(--color-background-card)',
+                borderTop: '1px solid var(--color-border)',
+              }}
+            >
+              <Button
+                label="Cancel"
+                variant="ghost"
+                size="md"
                 onClick={handleCloseProductModal}
-                className={`px-3.5 py-2.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
-                  isDark
-                    ? 'border-white/[0.1] bg-[#1A1918] text-stone-300 hover:text-white hover:bg-white/[0.08]'
-                    : 'border-[#E8E2D9] bg-white text-[#5C5652] hover:text-[#1E1B18] hover:bg-[#F5F2EC]'
-                }`}
-              >
-                Cancel
-              </button>
+              />
 
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center gap-2">
                 {!editingProductId && (
-                  <button
-                    type="button"
-                    disabled={isPublishingProduct || isOptimizingImage}
-                    onClick={() => handleSaveNewProduct(undefined, true)}
-                    className={`hidden sm:inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
-                      isDark
-                        ? 'border-[#C5A880]/40 bg-[#C5A880]/10 text-[#C5A880] hover:bg-[#C5A880]/20'
-                        : 'border-[#181615]/20 bg-[#FAF8F5] text-[#1E1B18] hover:bg-[#F2EFEA]'
-                    }`}
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Save &amp; Add Another</span>
-                  </button>
+                  <span className="hidden sm:inline-flex">
+                    <Button
+                      label="Save & Add Another"
+                      variant="secondary"
+                      size="md"
+                      icon={<Plus className="w-3.5 h-3.5" />}
+                      isDisabled={isPublishingProduct || isOptimizingImage}
+                      onClick={() => handleSaveNewProduct(undefined, true)}
+                    />
+                  </span>
                 )}
 
-                <button
+                <Button
                   type="submit"
                   form="new-product-form"
-                  disabled={isPublishingProduct || isOptimizingImage}
-                  className={`px-5 py-2.5 rounded-xl text-xs font-bold tracking-wide shadow-sm flex items-center space-x-1.5 cursor-pointer transition-all active:scale-95 disabled:opacity-50 ${
-                    isDark
-                      ? 'bg-gradient-to-r from-[#C5A880] to-[#B8986C] text-[#0C0B0A] hover:brightness-110'
-                      : 'bg-[#181615] hover:bg-[#8E6D87] text-white'
-                  }`}
-                >
-                  {isPublishingProduct ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className={`w-3.5 h-3.5 ${isDark ? 'text-[#0C0B0A]' : 'text-[#C5A880]'}`} />
-                  )}
-                  <span>
-                    {isPublishingProduct
+                  label={
+                    isPublishingProduct
                       ? (editingProductId ? 'Saving...' : 'Publishing...')
-                      : (editingProductId ? 'Save Changes' : 'Publish Creation')}
-                  </span>
-                </button>
+                      : (editingProductId ? 'Save Changes' : 'Publish Product')
+                  }
+                  variant="primary"
+                  size="md"
+                  isLoading={isPublishingProduct}
+                  isDisabled={isOptimizingImage}
+                  icon={<Plus className="w-3.5 h-3.5" />}
+                />
               </div>
             </div>
 
