@@ -1,5 +1,5 @@
 /* ============================================================================
- * Astryx by Meta — Calm Eye-Friendly Neutral Theme Layer (Admin Portal Only)
+ * Astryx by Meta — High-Contrast Neutral Layer (Admin Portal Only)
  * Imported ONLY by lazy-loaded AdminDashboard.tsx and AdminLogin.tsx.
  * Storefront pages never download Astryx JS/CSS or Figtree fonts.
  * ============================================================================ */
@@ -9,15 +9,15 @@
 @import '@astryxdesign/theme-neutral/theme.css';
 
 /* ----------------------------------------------------------------------------
- * 3-Tier Surface Elevation & Eye-Comforting Palettes
- * Dark Mode: Calm obsidian tiers (zero #1b1b1b flat slab)
- * Light Mode: Soft warm alabaster/stone paper tones (zero #FFFFFF glare)
+ * 3-Tier Surface Elevation & Crisp Borders (Fixes flat #1b1b1b dark slab!)
+ * Ensures every section, card, rail, and button reads instantaneously in
+ * both Dark Mode and Light Mode.
  * ---------------------------------------------------------------------------- */
 .admin-astryx-root,
 .admin-astryx-root [data-astryx-theme="neutral"] {
   --shadow-low: none;
-  --shadow-med: 0 4px 12px rgba(28, 25, 23, 0.08);
-  --shadow-high: 0 12px 32px rgba(28, 25, 23, 0.14);
+  --shadow-med: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-high: 0 12px 32px rgba(0, 0, 0, 0.22);
 }
 
 .admin-theme-dark,
@@ -55,64 +55,34 @@
   --color-text-info: #93C5FD;
 }
 
-/* Warm, soft, glare-free Light Mode (easy on the eyes for long sessions) */
 .admin-theme-light,
 .admin-theme-light [data-astryx-theme="neutral"],
 .admin-theme-light[data-astryx-theme="neutral"] {
   color-scheme: light;
-  --color-background-body: #F1EFEA;
-  --color-background-surface: #EAE6DF;
-  --color-background-card: #FAF9F6;
-  --color-background-popover: #FCFBFA;
-  --color-background-muted: #EFECE5;
-  --color-background-inverted: #2B2825;
-  --color-accent: #2B2825;
-  --color-on-accent: #FAF9F6;
-  --color-accent-muted: rgba(43, 40, 37, 0.08);
-  --color-neutral: rgba(43, 40, 37, 0.07);
-  --color-overlay-hover: rgba(43, 40, 37, 0.055);
-  --color-overlay-pressed: rgba(43, 40, 37, 0.1);
-  --color-text-primary: #23211E;
-  --color-text-secondary: #5C5750;
-  --color-text-disabled: #9B958C;
-  --color-icon-primary: #2B2825;
-  --color-icon-secondary: #686259;
-  --color-border: #DCD7CE;
-  --color-border-control: #CBC4B8;
-  --color-border-emphasized: #A49C8F;
-  --color-track: #E1DCD3;
-
-  /* Soft, low-glare harmonious semantic badge palettes */
-  --color-background-green: #E5EFE7;
-  --color-border-green: #C0D6C4;
-  --color-text-green: #2A5736;
-  --color-success: #3E734B;
-  --color-success-muted: #E5EFE7;
-  --color-text-success: #2A5736;
-
-  --color-background-yellow: #F5EBD6;
-  --color-border-yellow: #E2CFA4;
-  --color-text-yellow: #75501A;
-  --color-warning: #B07C28;
-  --color-warning-muted: #F5EBD6;
-  --color-text-warning: #75501A;
-
-  --color-background-blue: #E6EDF4;
-  --color-border-blue: #C4D3E3;
-  --color-text-blue: #2C4E70;
-  --color-info: #466E96;
-  --color-info-muted: #E6EDF4;
-  --color-text-info: #2C4E70;
-
-  --color-background-red: #F6E6E5;
-  --color-border-red: #E2BFBC;
-  --color-text-red: #86322E;
-  --color-error: #AD4C47;
-  --color-error-muted: #F6E6E5;
-  --color-text-error: #86322E;
+  --color-background-body: #F3F4F6;
+  --color-background-surface: #FFFFFF;
+  --color-background-card: #FFFFFF;
+  --color-background-popover: #FFFFFF;
+  --color-background-muted: #F6F7F9;
+  --color-background-inverted: #111827;
+  --color-accent: #111827;
+  --color-on-accent: #FFFFFF;
+  --color-accent-muted: rgba(17, 24, 39, 0.06);
+  --color-neutral: rgba(17, 24, 39, 0.06);
+  --color-overlay-hover: rgba(17, 24, 39, 0.05);
+  --color-overlay-pressed: rgba(17, 24, 39, 0.1);
+  --color-text-primary: #111827;
+  --color-text-secondary: #525866;
+  --color-text-disabled: #9CA3AF;
+  --color-icon-primary: #111827;
+  --color-icon-secondary: #6B7280;
+  --color-border: #E2E4E9;
+  --color-border-control: #D1D5DB;
+  --color-border-emphasized: #9CA3AF;
+  --color-track: #E5E7EB;
 }
 
-/* Full-viewport Astryx shell container */
+/* Full-viewport Astryx shell container with distinct canvas vs rail */
 .admin-astryx-shell {
   height: 100vh;
   height: 100dvh;
@@ -125,52 +95,13 @@
   background-color: var(--color-background-body);
 }
 
-/* Unified crisp Top Navbar & Sidebar Rail */
-.admin-astryx-shell .astryx-app-shell-header {
+.admin-astryx-shell aside,
+.admin-astryx-shell nav[aria-label="Admin Navigation"],
+.admin-astryx-shell header {
   background-color: var(--color-background-surface);
-  border-bottom: 1px solid var(--color-border);
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
 }
 
-.admin-astryx-shell .astryx-top-nav {
-  background-color: transparent;
-  border-bottom: none;
-  min-height: 52px;
-  padding: 8px 16px;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.admin-astryx-shell .astryx-app-shell-sidenav {
-  background-color: var(--color-background-surface);
-  border-right: 1px solid var(--color-border);
-}
-
-.admin-astryx-shell .astryx-side-nav {
-  background-color: var(--color-background-surface);
-  border-right: none;
-}
-
-/* Ensure SideNav footer collapse toggle sits cleanly aligned & visible */
-.admin-astryx-shell .astryx-side-nav button[aria-label*="sidebar"] {
-  border: 1px solid var(--color-border);
-  background-color: var(--color-background-card);
-  color: var(--color-icon-secondary);
-  border-radius: 8px;
-  min-width: 30px;
-  min-height: 30px;
-}
-
-.admin-astryx-shell .astryx-side-nav button[aria-label*="sidebar"]:hover {
-  background-color: var(--color-overlay-hover);
-  color: var(--color-text-primary);
-  border-color: var(--color-border-control);
-}
-
-/* Eliminate muddy shadows inside dashboard */
+/* Eliminate weak/muddy shadows inside dashboard */
 .admin-astryx-root .shadow-subtle,
 .admin-astryx-root .shadow-2xs,
 .admin-astryx-root .shadow-xs,
@@ -208,21 +139,18 @@
 
 .admin-astryx-root .astryx-button[data-size="sm"] {
   min-height: 30px;
-  height: 30px;
   padding: 0 11px;
   font-size: 12px;
 }
 
 .admin-astryx-root .astryx-button[data-size="md"] {
   min-height: 34px;
-  height: 34px;
   padding: 0 14px;
   font-size: 13px;
 }
 
 .admin-astryx-root .astryx-button[data-size="lg"] {
   min-height: 38px;
-  height: 38px;
   padding: 0 16px;
   font-size: 14px;
 }
@@ -230,7 +158,6 @@
 .admin-astryx-root .astryx-button[data-icon-only="true"],
 .admin-astryx-root .astryx-button:has(> svg:only-child) {
   padding: 0;
-  width: 30px;
   min-width: 30px;
 }
 
@@ -268,87 +195,38 @@
 .admin-astryx-root .astryx-button[data-variant="destructive"] {
   background-color: var(--color-error-muted);
   color: var(--color-text-error);
-  border-color: var(--color-border-red);
+  border-color: rgba(244, 63, 94, 0.35);
 }
 
-/* Active SideNav row */
 .admin-astryx-root .astryx-side-nav-item[data-selected="selected"] {
-  background-color: var(--color-background-card);
+  background-color: var(--color-accent-muted);
   color: var(--color-text-primary);
   font-weight: 600;
   border-radius: 8px;
-  box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
-/* Match SegmentedControl exact 30px height with adjacent TopNav buttons */
 .admin-astryx-root .astryx-segmented-control {
   background-color: var(--color-background-muted);
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 2px;
-  height: 30px;
-  min-height: 30px;
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-}
-
-.admin-astryx-root .astryx-segmented-control-item {
-  height: 24px;
-  min-height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
 }
 
 .admin-astryx-root .astryx-segmented-control-item[data-selected="selected"] {
   background-color: var(--color-background-card);
   color: var(--color-text-primary);
-  box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
-/* Calm, eye-friendly Light Mode badges */
 .admin-astryx-root .astryx-badge {
   font-weight: 500;
   border-radius: 9999px;
-}
-
-.admin-theme-light .astryx-badge[data-variant="warning"] {
-  background-color: var(--color-warning-muted);
-  color: var(--color-text-warning);
-  border: 1px solid var(--color-border-yellow);
-}
-
-.admin-theme-light .astryx-badge[data-variant="info"] {
-  background-color: var(--color-info-muted);
-  color: var(--color-text-info);
-  border: 1px solid var(--color-border-blue);
-}
-
-.admin-theme-light .astryx-badge[data-variant="success"] {
-  background-color: var(--color-success-muted);
-  color: var(--color-text-success);
-  border: 1px solid var(--color-border-green);
-}
-
-.admin-theme-light .astryx-badge[data-variant="error"] {
-  background-color: var(--color-error-muted);
-  color: var(--color-text-error);
-  border: 1px solid var(--color-border-red);
-}
-
-.admin-theme-light .astryx-badge[data-variant="neutral"] {
-  background-color: var(--color-neutral);
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
 }
 
 .admin-astryx-root p.astryx-text {
   display: block;
 }
 
-/* Clear section header & structured panel classes */
+/* Reusable clear section header & structured Studio card classes */
 .admin-section-label {
   font-size: 11px;
   font-weight: 600;
@@ -418,13 +296,13 @@
 /* Floating Astryx Banner toast placement */
 .admin-astryx-toast {
   position: fixed;
-  top: 62px;
+  top: 60px;
   right: 20px;
   z-index: 80;
   max-width: min(420px, calc(100vw - 32px));
 }
 
-/* Sticky mobile bottom quick-nav dock */
+/* Sticky mobile bottom quick-nav dock using pure Astryx Neutral tokens */
 .admin-mobile-dock {
   background-color: var(--color-background-surface);
   border-top: 1px solid var(--color-border);
@@ -436,13 +314,13 @@
   padding-right: 2.75rem;
 }
 
-/* Crisp visible borders on native selects/inputs/textareas */
+/* Crisp visible borders on native selects/inputs/textareas inside tabs & studio */
 .admin-astryx-root select,
 .admin-astryx-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.astryx-text-input input),
 .admin-astryx-root textarea {
   border-color: var(--color-border-control);
   color: var(--color-text-primary);
-  background-color: var(--color-background-card);
+  background-color: var(--color-background-surface);
 }
 
 .admin-astryx-root select:focus,
@@ -459,7 +337,7 @@
 }
 
 /* ----------------------------------------------------------------------------
- * Soft Token Mapping for Legacy Table, Coupon & Modal Markup
+ * Neutral Theme Mapping for Legacy Table, Coupon & Modal Markup
  * ---------------------------------------------------------------------------- */
 .admin-astryx-root .bg-\[\#141312\],
 .admin-astryx-root .bg-\[\#12100F\] {
@@ -497,7 +375,7 @@
 .admin-astryx-root .bg-gradient-to-r.from-\[\#A783A2\] {
   background-image: none;
   background-color: var(--color-background-inverted);
-  color: var(--color-on-accent);
+  color: var(--color-background-surface);
 }
 
 .admin-astryx-root .hover\:bg-\[\#1A1918\]:hover,
@@ -607,7 +485,7 @@
 .admin-theme-light .bg-\[\#8E6D87\].text-white,
 .admin-theme-light .bg-\[\#8F3B30\].text-white,
 .admin-theme-light .bg-\[\#3B5432\].text-white {
-  color: #FAF9F6;
+  color: #FFFFFF;
 }
 
 .admin-theme-dark .bg-\[\#181615\],
